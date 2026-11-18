@@ -4,10 +4,10 @@ Reverse-engineering and eventual porting project for the DOS flight simulator
 *Falcon 3.0*, version 3.05 (Spectrum HoloByte, 1995).
 
 Porting follows [the Comanche-aligned policy](analysis/porting-policy.md):
-recovered DOS contracts → DOS-validated JavaScript reference → native 68030,
+recovered DOS contracts → headless JavaScript replay validated against DOS → native 68030,
 with RGB565 presentation and measured, parity-checked DSP acceleration. The
 project remains reverse-engineering-only; adopting the policy does not establish
-a working browser reference or Falcon runtime.
+a working JavaScript replay or Falcon runtime.
 
 The source distribution currently available in this workspace is
 `assets/FALCON3.ISO`. It is local reference material and is intentionally not
@@ -96,6 +96,6 @@ tools/re/     MZ and 16-bit x86 analysis helpers
 work/         shared DOS oracle plus per-game build/scratch scripts
 ```
 
-Read [`../F030Method/METHOD.md`](../F030Method/METHOD.md) and the generated
+Read [`../F030Method/METHOD.md`](../../method/METHOD.md) and the generated
 [`analysis/cross-project.md`](analysis/cross-project.md) before changing the
 analysis model.

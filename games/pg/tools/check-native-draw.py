@@ -42,11 +42,11 @@ for case in fixture['cases']:
 (out / 'draw-input.bin').write_bytes(inputs)
 (out / 'draw-input.inc').write_text(f'NUM_CASES equ {len(fixture["cases"])}\nRESULT_LEN equ {len(expected)}\n')
 (out / 'expected.bin').write_bytes(expected)
-toolroot = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+toolroot = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm = Path(os.environ.get('VASM', toolroot / 'vasmm68k_mot_mac')).resolve()
 vlink = Path(os.environ.get('VLINK', toolroot / 'vlink_mac')).resolve()
 hatari = Path(shutil.which(os.environ.get('HATARI', 'hatari'))).resolve()
-tos = Path(os.environ.get('TOS', ROOT.parent / 'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 assemble = [str(vasm), str(ROOT / 'src/target/falcon/draw-fixture.s'), '-quiet', '-Felf',
             '-m68000', '-I' + str(ROOT / 'src/common'), '-o', str(out / 'draw.o'),
             '-L', str(out / 'draw.lst')]

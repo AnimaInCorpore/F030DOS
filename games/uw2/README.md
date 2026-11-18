@@ -21,6 +21,6 @@ Semantic function/VM recovery and connected menu/gameplay contracts remain open.
 
 [PORTING.md](PORTING.md) owns the roadmap, fixture commands and fidelity
 boundaries. [AGENTS.md](AGENTS.md) owns detailed findings; the shared
-[method](../F030Method/METHOD.md) governs new slices. This status review did
+[method](../../method/METHOD.md) governs new slices. This status review did
 not rerun the original or target captures. Generated game assets and emulator
 outputs are not new source changes.

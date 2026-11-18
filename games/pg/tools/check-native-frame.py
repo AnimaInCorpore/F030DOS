@@ -52,11 +52,11 @@ if hashlib.sha256(pixels).hexdigest() != meta['pixelsSha256']:
     struct.pack('>L', palette[3 * i] << 16 | palette[3 * i + 1] << 8 | palette[3 * i + 2]) for i in range(256)))
 expected = planar(pixels)
 (out / 'expected.bin').write_bytes(expected)
-toolroot = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+toolroot = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm = Path(os.environ.get('VASM', toolroot / 'vasmm68k_mot_mac')).resolve()
 vlink = Path(os.environ.get('VLINK', toolroot / 'vlink_mac')).resolve()
 hatari = Path(shutil.which(os.environ.get('HATARI', 'hatari'))).resolve()
-tos = Path(os.environ.get('TOS', ROOT.parent / 'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 assemble = [str(vasm), str(ROOT / 'src/target/falcon/showframe.s'), '-quiet', '-Felf',
             '-m68000', '-I' + str(ROOT / 'src/common'), '-o', str(out / 'frame.o'),
             '-L', str(out / 'frame.lst')]

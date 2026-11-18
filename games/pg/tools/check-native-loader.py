@@ -58,11 +58,11 @@ for read in fixture['output']['reads']:
 (out / 'loader-spans.bin').write_bytes(spans)
 (out / 'loader-input.inc').write_text(f'NUM_SPANS equ {len(ranges)}\nNUM_READS equ {len(fixture["output"]["reads"])}\nNUM_STRINGS equ {len(fixture["strings"])}\n')
 (out / 'expected.bin').write_bytes(expected)
-toolroot = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+toolroot = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm = Path(os.environ.get('VASM', toolroot / 'vasmm68k_mot_mac')).resolve()
 vlink = Path(os.environ.get('VLINK', toolroot / 'vlink_mac')).resolve()
 hatari = Path(shutil.which(os.environ.get('HATARI', 'hatari'))).resolve()
-tos = Path(os.environ.get('TOS', ROOT.parent / 'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 assemble = [str(vasm), str(ROOT / 'src/target/falcon/loader-fixture.s'), '-quiet', '-Felf',
             '-m68000', '-I' + str(ROOT / 'src/common'), '-o', str(out / 'loader.o'),
             '-L', str(out / 'loader.lst')]
@@ -86,7 +86,7 @@ command = [str(hatari), '--machine', 'falcon', '--cpulevel', '3', '--cpuclock', 
            '--fast-forward', 'true', '--confirm-quit', 'off', '--disable-video', 'on',
            '--run-vbls', '1800', '--alert-level', 'fatal', 'PGLOAD.TOS']
 sources = [ROOT / 'src/common' / name for name in ('geometry.s', 'strings.s', 'loader.s')]
-sources.append(ROOT.parent / 'F030Method/validation/flags.py')
+sources.append(ROOT.parents[1] / 'method/validation/flags.py')
 sources += [ROOT / 'src/target/falcon/loader-fixture.s', Path(__file__), fixture_path,
             ROOT / 'src/common/x86rt.i', ROOT / 'tools/x86x/translate.py']
 if args.translated:

@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent / 'F030Method'))
+sys.path.insert(0, str(ROOT.parents[1] / 'method'))
 from validation.checkpoints import compare as compare_checkpoints, byte_difference
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -37,11 +37,11 @@ for case in fixture['cases']:
 (out / 'rng-input.bin').write_bytes(inputs)
 (out / 'rng-input.inc').write_text(f'NUM_CASES equ {len(fixture["cases"])}\n')
 (out / 'expected.bin').write_bytes(expected)
-toolroot = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+toolroot = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm = Path(os.environ.get('VASM', toolroot / 'vasmm68k_mot_mac')).resolve()
 vlink = Path(os.environ.get('VLINK', toolroot / 'vlink_mac')).resolve()
 hatari = Path(shutil.which(os.environ.get('HATARI', 'hatari'))).resolve()
-tos = Path(os.environ.get('TOS', ROOT.parent / 'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 assemble = [str(vasm), str(ROOT / 'src/target/falcon/rng-fixtures.s'), '-quiet', '-Felf',
             '-m68000', '-I' + str(ROOT / 'src/common'), '-o', str(out / 'rng.o'),
             '-L', str(out / 'rng.lst')]
@@ -62,7 +62,7 @@ command = [str(hatari), '--machine', 'falcon', '--cpulevel', '3', '--cpuclock', 
            '--fast-forward', 'true', '--confirm-quit', 'off', '--disable-video', 'on',
            '--run-vbls', '1200', '--alert-level', 'fatal', 'PGRNG.TOS']
 sources = [ROOT / 'src/common/rng.s', ROOT / 'src/common/x86rt.i', ROOT / 'tools/x86x/translate.py',
-           ROOT.parent / 'F030Method/validation/flags.py', ROOT.parent / 'F030Method/validation/checkpoints.py',
+           ROOT.parents[1] / 'method/validation/flags.py', ROOT.parents[1] / 'method/validation/checkpoints.py',
            ROOT / 'src/target/falcon/rng-fixtures.s', Path(__file__)]
 if args.translated:
     sources.append(out / 'rng.s')

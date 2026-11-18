@@ -387,6 +387,46 @@
   }
 
   // The key FIFO at [00001B70]: four scancode bytes with the newest in byte 0.
+  // DOS: FUN_0002615C [0002616B-0002628D]; record: analysis/functions/browser-attract.md#menu-options-bar-exit
+  // The options bar's way out - Return to Game (00026E1C jmp 0002615C) and Esc
+  // (00026153 falls into 0002615C) - after its presentation (00016E41 and the
+  // retrace 00015B78, platform). `settings` is the 35-byte block at 00025DBC,
+  // `cached` the detail byte last loaded [00025DAB]. The result is what the
+  // sequence leaves; the host does the effects it names:
+  //   keyLatchClear  0002616B-00026178 and again 00001C85-00001C8A: the 0x80
+  //                  bytes of the make-code latch at 00001AF0 to zero
+  //   flag, device   0002617A-000261A8: [00025DD2] = controller != '3' (setne);
+  //                  [00025DD3] = 3, 0x0B when the controller is <= '1' (ja),
+  //                  | 4 with the pedals ('}' at [00025DDE])
+  //   pointers       [00019C94] marcher, [00019C98..00019CA0] the sky fills:
+  //                  000261AF-000261EA and 000261F4-00026207
+  //   load           00026211-0002626E: the .DTL to read, or null when the
+  //                  detail byte equals the cache; '0' high, '1' medium,
+  //                  anything else low (the jne chain)
+  //   cached         00026273-00026278: the detail byte, loaded or not
+  //   musicResend    0002627D-00026283: [00019DF0] to 0002B9CF
+  //   keyQueueClear  00001C7E-00001C80: [00001B70] = 0
+  function optionsBarExit(settings, cached) {
+    const base = 0x25dbc;                                    // the block's first byte
+    const control = settings[0x25dd7 - base] & 0xff;
+    const flag = control !== 0x33 ? 1 : 0;                    // 0002617A-00026181
+    let device = 3;                                          // 00026188
+    if (control <= 0x31) device = 0x0b;                      // 0002618F-00026198
+    if ((settings[0x25dde - base] & 0xff) === 0x7d) device |= 4;                   // 0002619F-000261A8
+    let sky = [0x1757e, 0x1cad0, 0x1757e];                   // 000261AF-000261C3
+    if ((settings[0x25dd8 - base] & 0xff) === 0x7d) sky = [0x17230, 0x1c920, 0x16ec0];   // 000261CD-000261EA
+    const marcher = (settings[0x25dd9 - base] & 0xff) === 0x7d ? 0xd950 : 0x137f0;  // 000261F4-00026207
+    const detail = (settings[0x25dd4 - base] & 0xff);
+    let load = null;
+    if (detail !== (cached & 0xff)) {                        // 00026211-0002621C
+      load = detail === 0x30 ? "high.dtl" : detail === 0x31 ? "medium.dtl" : "low.dtl";
+    }
+    return {
+      keyLatchClear: true, flag, device, pointers: [marcher, ...sky],
+      load, cached: detail, musicResend: true, keyQueueClear: true,
+    };
+  }
+
   // DOS: FUN_00001B80 [00001BE8-00001BFA]; record: analysis/functions/browser-attract.md#pilot-name-entry
   // The ISR's queue step for a make code (a release code, bit 7 set, is never
   // queued: 00001B9E js 00001C00): the dword moves up one byte
@@ -512,6 +552,7 @@
     yourStatsScreen,
     optionsToggle,
     optionsGameAction,
+    optionsBarExit,
     keyFifoPush,
     keyFifoPop,
     nameEntryStart,

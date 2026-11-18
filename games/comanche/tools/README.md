@@ -29,6 +29,11 @@ TARGET_CPU=68060 bash tools/build-run.sh
   `OPLDATA.BIN`; run only with the 68060 image so far); `HWTEST=1` links
   `src/hwtest.s`, the report written to `HWTEST.TXT` at quit (see
   `docs/HARDWARE-TEST.md`); `OUTDIR` stages the build elsewhere.
+  For `OPL2=1`, point `OPL2_ROOT` at an F030OPL2 checkout with the 68k host
+  and its generated `tools/opl/dsp/oplrt_image.i`. F030OPL2's `bank-tuning`
+  commit `2dd7267` provides the host sources and DSP build recipe. The
+  `v0.2.2` release and `main` at `b762940` lack the 68k host sources.
+  Build the DSP image in that checkout before running `tools/build-run.sh`.
 - `run.sh` launches the CPU-only program in Hatari as a Falcon030 with DSP off.
 - `grab-frame.sh` captures the active Videl framebuffer at a chosen VBL.
   **Do not lower the VBL count below roughly 1200** for a standalone build,

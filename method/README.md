@@ -1,54 +1,29 @@
-# F030Method — the shared method layer of the F030 DOS-game ports
+# Shared development method
 
-Thirteen sibling projects reverse-engineer a DOS game in order to port it to the
-Atari Falcon030. This repo is the family's parent: it owns the documents and
-tools that are shared, so that no single game project has to. The hashed,
-shipped DOS executable for the selected build is the behavioural authority in
-every project; a recovered source tree is supporting evidence, never a
-replacement for the DOS oracle.
+The ports under [games/](../games/) share the policy, tools and
+validation code in this directory. The shipped DOS executable for the
+selected build is the behavioural authority. A recovered source tree
+supplies supporting evidence.
 
-| Repo | Game | Origin |
-|---|---|---|
-| `../F030POR` | Pool of Radiance (1988) | `git@github.com:AnimaInCorpore/F030POR.git` |
-| `../F030Underworld` | Ultima Underworld (1992) | `git@github.com:AnimaInCorpore/F030Underworld.git` |
-| `../F030Underworld2` | Ultima Underworld 2 (1993) | `git@github.com:AnimaInCorpore/F030Underworld2.git` |
-| `../F030TieFighter` | TIE Fighter CD (1995) | `git@github.com:AnimaInCorpore/F030TieFighter.git` |
-| `../F030F29` | F29 Retaliator (1990) | `git@github.com:AnimaInCorpore/F030F29.git` |
-| `../F030Comanche` | Comanche: Maximum Overkill (1992) | `git@github.com:AnimaInCorpore/F030Comanche.git` |
-| `../F030Falcon3` | Falcon 3.0 (1995) | `git@github.com:AnimaInCorpore/F030Falcon3.git` |
-| `../F030Links386` | Links 386 CD (1995) | `git@github.com:AnimaInCorpore/F030Links386.git` |
-| `../F030LOL` | Lands of Lore: The Throne of Chaos (1994) | `git@github.com:AnimaInCorpore/F030LOL.git` |
-| `../F030MagicCarpet` | Magic Carpet (1994/1995) | `git@github.com:AnimaInCorpore/F030MagicCarpet.git` |
-| `../F030WC1` | Wing Commander (1990) | *local Git repository since 2026-10-14, no remote* |
-| `../F030ICR` | IndyCar Racing v1.05 (1994) | `git@github.com:AnimaInCorpore/F030ICR.git` |
-| `../F030PanzerGeneral` | Panzer General (1994) | `git@github.com:AnimaInCorpore/F030PanzerGeneral.git` |
-
-**Layout assumption:** all repos are checked out side by side under one
-directory — every `../F030*` cross-reference in the docs relies on it, and both
-tools resolve the siblings from their own file location, so the workspace can
-be `C:\Arbeit`, `~/Work` or anything else. There are no submodules on purpose:
-the working tree is the workspace, and this table is the manifest.
-
-The one place the manifest is *executable* is `gen_cross_project.py`'s
-`TARGETS`; `dos/sync.py` imports it rather than keeping a second list, so a
-project registered in one is known to the other. Sibling `F030*` directories
-that are not in `TARGETS` (`F030Arcade`, `F030MXDRV`, `F030TREX`, …) are not
-family members and neither tool touches them.
+The [publication inventory](../docs/publication-inventory.json) records the
+port directories and their former standalone revisions. The DOS harness
+synchronizer reads that inventory. The technique ledger generator's
+`TARGETS` lists the ports that maintain generated ledger copies.
 
 **WC1 is the odd one out only in the evidence it can reuse.** Its plan pairs
-`../wc1-re`, a reconstruction of the 1996 *Kilrathi Saga* build — which helps
+`../../wc1-re`, a reconstruction of the 1996 *Kilrathi Saga* build — which helps
 read code but cannot establish behaviour for the 1990 DOS target — with
 `WC.EXE` and the DOS oracle deciding every disagreement. `METHOD.md` §4.2
 requires the reconstruction's build and fidelity grade to be recorded in each
 function record alongside that DOS evidence. **Correction, 2026-10-10:** the
 2026-08-26 description of the local checkout as a "stub" is historical. It now
 contains native title/flight/combat sources, resource tools and function records;
-see [its current plan](../F030WC1/PORTING.md). The flight depth merge remains
+see [its current plan](../games/wc1/PORTING.md). The flight depth merge remains
 Unproven, and a complete DOS-validated browser/game route is not established.
 Source availability does not establish fidelity. **Correction, 2026-10-14:**
 "no Git repository, publication skipped at the owner's request" is historical;
-the checkout is a local Git repository (no remote) and, at the owner's request,
-is part of the F030DOS publication copy. The generated ledger (§0 and the WC1
+the port was imported into F030DOS from a local Git repository (no remote).
+The generated ledger (§0 and the WC1
 tail) carries the same correction since 2026-10-17.
 
 ## Porting status — reviewed 2026-10-10 (Comanche row 2026-10-17)
@@ -61,19 +36,19 @@ percentages. The linked project records own the details and next experiments.
 
 | Port | Current milestone | Remaining boundary |
 |---|---|---|
-| [Comanche](../F030Comanche/docs/PORTING-PLAN.md) | CPU attract, menus, briefing, live flight, combat and debrief; all 20 mission starts equal the original's; tables read from the player's `COMANCHE.EXE`; ported music driver, played through F030OPL2 in a 68060 build; a playing bot; a 68060 hardware-test build | Overall NOT CERTIFIED; full frames/sequences and live parity open; never run on a real Falcon (`docs/HARDWARE-TEST.md` is the procedure); DSP renderer dormant |
-| [Wing Commander](../F030WC1/PORTING.md) | Native title, flight, cockpit, mission loading and cannon combat prototype | Campaign/navigation/missiles and DOS/browser validation incomplete; depth merge Unproven |
-| [F29 Retaliator](../F030F29/docs/ENGINE.md) | Hatari-running DSP/blitter scene renderer, flight-state core, custom menu/HUD | Original presentation and complete mission/game behaviour unproven |
-| [Pool of Radiance](../F030POR/PORTING.md#slice-status) | Falcon title/image endpoint matches host expansion at 4 MB and 14 MB | Layout/text, dungeon view, script semantics and gameplay unfinished |
-| [Ultima Underworld II](../F030Underworld2/PORTING.md) | Browser intro/display slice; separately checked Falcon RGB565 seam | Input/game loop, 3D gameplay and physical scanout not integrated/proven |
-| [Panzer General](../F030PanzerGeneral/docs/PORTING-PLAN.md) | DOS/JS/native loader, geometry, RNG and drawing contracts; static Poland-screen demonstration | No playable route; scenario producers, input/timers, movement/combat/turns open |
-| [Ultima Underworld](../F030Underworld/README.md) | Byte-exact executable rebuild, asset recovery and original DOS gameplay/save route | Frame/state semantics and first browser/native slice open |
-| [TIE Fighter](../F030TieFighter/analysis/todo.md) | Byte-exact executable rebuild, extensive LFD decoding and function identification | Original CD-check execution, renderer/resource semantics and first port slice open |
-| [Falcon 3.0](../F030Falcon3/README.md) | DOS overlay loader, dispatch, reload and eviction recovery | No browser reference or Falcon game runtime |
-| [Links386](../F030Links386/analysis/executable.md) | P3/EXP recovery and measured startup-loader path; partial resource formats | QEMU segment-override defect blocks trustworthy execution past the gate; no port runtime |
-| [Lands of Lore](../F030LOL/README.md) | Startup/resource analysis, EMC2 script framing and exact palette-blend recovery | Live loader/script contracts and first browser/native slice open |
-| [Magic Carpet](../F030MagicCarpet/README.md) | LE/fixup recovery, live placement, decoded screen/font/sprite families | Original stops at mouse-driver gate; game route and first port slice open |
-| [IndyCar Racing](../F030ICR/README.md) | Verified install/track layout; DOS practice driving; textured-span hot loop identified | Camera/polygon setup and gameplay contracts open; no browser/native runtime |
+| [Comanche](../games/comanche/docs/PORTING-PLAN.md) | CPU attract, menus, briefing, live flight, combat and debrief; all 20 mission starts equal the original's; tables read from the player's `COMANCHE.EXE`; ported music driver, played through F030OPL2 in a 68060 build; a playing bot; a 68060 hardware-test build | Overall NOT CERTIFIED; full frames/sequences and live parity open; never run on a real Falcon (`docs/HARDWARE-TEST.md` is the procedure); DSP renderer dormant |
+| [Wing Commander](../games/wc1/PORTING.md) | Native title, flight, cockpit, mission loading and cannon combat prototype | Campaign/navigation/missiles and DOS/browser validation incomplete; depth merge Unproven |
+| [F29 Retaliator](../games/f29/docs/ENGINE.md) | Hatari-running DSP/blitter scene renderer, flight-state core, custom menu/HUD | Original presentation and complete mission/game behaviour unproven |
+| [Pool of Radiance](../games/por/PORTING.md#slice-status) | Falcon title/image endpoint matches host expansion at 4 MB and 14 MB | Layout/text, dungeon view, script semantics and gameplay unfinished |
+| [Ultima Underworld II](../games/uw2/PORTING.md) | Browser intro/display slice; separately checked Falcon RGB565 seam | Input/game loop, 3D gameplay and physical scanout not integrated/proven |
+| [Panzer General](../games/pg/docs/PORTING-PLAN.md) | DOS/JS/native loader, geometry, RNG and drawing contracts; static Poland-screen demonstration | No playable route; scenario producers, input/timers, movement/combat/turns open |
+| [Ultima Underworld](../games/uw/README.md) | Byte-exact executable rebuild, asset recovery and original DOS gameplay/save route | Frame/state semantics and first browser/native slice open |
+| [TIE Fighter](../games/tie/analysis/todo.md) | Byte-exact executable rebuild, extensive LFD decoding and function identification | Original CD-check execution, renderer/resource semantics and first port slice open |
+| [Falcon 3.0](../games/falcon3/README.md) | DOS overlay loader, dispatch, reload and eviction recovery | No browser reference or Falcon game runtime |
+| [Links386](../games/links386/analysis/executable.md) | P3/EXP recovery and measured startup-loader path; partial resource formats | QEMU segment-override defect blocks trustworthy execution past the gate; no port runtime |
+| [Lands of Lore](../games/lol/README.md) | Startup/resource analysis, EMC2 script framing and exact palette-blend recovery | Live loader/script contracts and first browser/native slice open |
+| [Magic Carpet](../games/magiccarpet/README.md) | LE/fixup recovery, live placement, decoded screen/font/sprite families | Original stops at mouse-driver gate; game route and first port slice open |
+| [IndyCar Racing](../games/icr/README.md) | Verified install/track layout; DOS practice driving; textured-span hot loop identified | Camera/polygon setup and gameplay contracts open; no browser/native runtime |
 
 The STEArcade-derived work is recorded in
 [analysis/stearcade-implementation.md](analysis/stearcade-implementation.md).
@@ -98,12 +73,12 @@ does not establish a game-speed gain or promote any game's acceptance status.
 
 ## Start the next porting slice
 
-Agent rule: **DOS → recovered contracts → DOS-validated JavaScript reference →
-native m68k**, as specified in [METHOD.md §4.3a](METHOD.md#43a-a-browserjavascript-game-reference-is-mandatory).
-JavaScript is the executable semantic reference, not a runtime dependency of
-the Falcon. DOS remains authoritative over both implementations; neither
-matching reference/target results nor a C-like reconstruction can replace DOS
-evidence.
+Use **DOS → recovered contracts → headless JavaScript reference → native
+target**. Validate the reference and each target against the same observed DOS
+contracts. Choose native reuse, semantic reimplementation or bounded lowering
+by route and CPU. The connected headless replay is the shared gate. Browser
+presentation uses the same core when browser support is in scope.
+[Method §4.3a](METHOD.md#43a-use-javascript-as-the-executable-semantic-reference)
 
 1. Read the game's current plan and latest evidence. Name the next connected
    player-visible result and the last verified checkpoint; preserve the game's
@@ -127,11 +102,16 @@ evidence.
    [F030CT review](analysis/f030ct-translator-review.md) explains the evidence
    behind this strategy and which SNES assumptions must stay local.
 5. Carry that dependency closure through decode, disassembly proof and DOS
-   contracts into browser and target parity. Leave unrelated recovered
+   contracts into headless JavaScript and target parity. Leave unrelated recovered
    functions explicitly identified, unproven or deferred with scope evidence.
    Check target feasibility early; optimize measured bottlenecks after
    correctness. Mark the slice supported only after its cumulative connected
    route and resource gates pass.
+
+The [F030Frontier cockpit fixture](../games/frontier/analysis/startup-route.md#repeatable-dos-fixture)
+shows the DOS side of the workflow. It captures the indexed VGA page and
+DAC palette at the same guest update and verifies keyboard input through
+the source handler. The JavaScript and native replays are separate gates.
 
 ## Editing rules
 
@@ -204,7 +184,7 @@ entry here (with what settled it) rather than deleting it.
    of `BODY`, an `ADOPT` entry (a short "What to adopt here" list — start with
    METHOD.md §1's unwrap-and-CRC and §2.1's compiler identification), and a
    `TARGETS` line. Re-run the generator.
-4. Seed the DOS oracle: `python dos/sync.py --init F030<Game>`, then write the
+4. Seed the DOS oracle: `python dos/sync.py --init <port>`, then write the
    per-game `build_dos_hdd.py` from a sibling's as template
    (`F030Underworld2/work/build_dos_hdd.py` is the cleanest). `--init` writes a
    skeleton with the per-game decisions marked, so this is filling in a block
@@ -223,4 +203,4 @@ entry here (with what settled it) rather than deleting it.
    *looked at*. Record the first connected route and its dependency closure in
    the local plan using `templates/port-slice.md`. At the first ported function,
    create its DOS contract and difference record plus the deterministic
-   browser-reference fixture; grow both with every supported slice.
+   headless JavaScript fixture; grow both with every supported slice.

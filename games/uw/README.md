@@ -24,6 +24,6 @@ browser/native slice are the next work.
 [analysis/qemu-boot.md](analysis/qemu-boot.md) records original DOS execution.
 This review reads existing evidence and does not rerun those captures.
 
-Follow the shared [method](../F030Method/METHOD.md) for DOS → recovered
+Follow the shared [method](../../method/METHOD.md) for DOS → recovered
 contracts → DOS-validated JavaScript → native m68k. Original media, extracted
 data, listings and emulator artifacts remain local.

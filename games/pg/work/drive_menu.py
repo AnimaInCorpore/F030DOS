@@ -24,8 +24,13 @@ from probe_draw_contracts import DrawProbe
 from probe_writers import WriterProbe
 from probe_loader_state import LoaderStateProbe
 from probe_rng_contracts import RngProbe
+from probe_layer_contracts import LayerProbe
+from probe_layer_dispatch import LayerDispatchProbe
+from probe_objectives import ObjectiveProbe
+from probe_unit_producers import UnitProducerProbe
 from probe_shape_contracts import ShapeProbe
 from probe_compose_contracts import ComposeProbe
+from probe_present_contracts import PresentProbe
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,10 +80,21 @@ def main():
     ap.add_argument('--compose-contracts', nargs='?', const='start',
                     help='capture entry/exit witnesses of the static-frame compositor sub_00014BF6 '
                          '(not together with --shape-contracts), optionally from a route checkpoint')
+    ap.add_argument('--present-contracts', nargs='?', const='start',
+                    help='capture entry/exit witnesses of the present function sub_000481AB (whole data window and '
+                         'screen before/after, driver calls); not with the other primitive probes')
+    ap.add_argument('--time-scale', type=float, default=1.0,
+                    help='stretch the route schedule (event times and waits) for a slower host or guest; default 1')
     ap.add_argument('--loader-state', action='store_true')
     ap.add_argument('--rng-contracts', action='store_true')
+    ap.add_argument('--layer-contracts', action='store_true')
+    ap.add_argument('--layer-dispatch-contracts', action='store_true')
+    ap.add_argument('--objective-contracts', action='store_true')
+    ap.add_argument('--unit-producers', action='store_true')
     args = ap.parse_args()
-    args.open_files = args.open_files or args.file_io or args.geometry_contracts or args.draw_contracts or args.writers or args.loader_state or args.rng_contracts or args.shape_contracts or args.compose_contracts
+    if args.layer_dispatch_contracts and args.layer_contracts:
+        ap.error('select one layer probe')
+    args.open_files = args.unit_producers or args.objective_contracts or args.layer_dispatch_contracts or args.layer_contracts or args.open_files or args.file_io or args.geometry_contracts or args.draw_contracts or args.writers or args.loader_state or args.rng_contracts or args.shape_contracts or args.compose_contracts or args.present_contracts
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     hdd = args.hdd.resolve()
@@ -92,8 +108,10 @@ def main():
                '-qmp', f'tcp:127.0.0.1:{port},server=on,wait=off']
     if args.open_files:
         command += ['-gdb', f'tcp:127.0.0.1:{gdb_port}']
+    if args.objective_contracts:
+        command += ['-S']
     if args.trace:
-        plugin = ROOT.parent / 'F030Method/dos/trace/x86trace.so'
+        plugin = ROOT.parents[1] / 'method/dos/trace/x86trace.so'
         command += ['-accel', 'tcg', '-plugin',
                     f'{plugin},lo=0,hi=0x400000,out={out}/exec.trace,int21log={out}/int21.log,int21callers={out}/int21.callers',
                     '-d', 'plugin']
@@ -113,17 +131,36 @@ def main():
         record['writers_probe_sha256'] = digest(ROOT / 'work/probe_writers.py')
     if args.shape_contracts and args.compose_contracts:
         raise SystemExit('--shape-contracts and --compose-contracts both use the shape primitive breakpoint')
+    if args.present_contracts and (args.shape_contracts or args.compose_contracts):
+        raise SystemExit('--present-contracts cannot be combined with --shape-contracts or --compose-contracts')
+    if args.present_contracts:
+        record['present_probe_sha256'] = digest(ROOT / 'work/probe_present_contracts.py')
     if args.compose_contracts:
         record['compose_probe_sha256'] = digest(ROOT / 'work/probe_compose_contracts.py')
     if args.shape_contracts:
         record['shape_probe_sha256'] = digest(ROOT / 'work/probe_shape_contracts.py')
     if args.loader_state:
         record['loader_state_probe_sha256'] = digest(ROOT / 'work/probe_loader_state.py')
+    if args.layer_contracts:
+        record['layer_probe_sha256'] = digest(ROOT / 'work/probe_layer_contracts.py')
+    if args.unit_producers:
+        record['unit_producer_probe_sha256'] = digest(ROOT / 'work/probe_unit_producers.py')
+    if args.objective_contracts:
+        record['objective_probe_sha256'] = digest(ROOT / 'work/probe_objectives.py')
+    if args.layer_dispatch_contracts:
+        record['layer_dispatch_probe_sha256'] = digest(ROOT / 'work/probe_layer_dispatch.py')
     if args.rng_contracts:
         record['rng_probe_sha256'] = digest(ROOT / 'work/probe_rng_contracts.py')
     if args.trace:
         record['plugin_sha256'] = digest(plugin)
     source_script = json.loads(args.script.read_text()) if args.script else None
+    if source_script is not None and args.time_scale != 1.0:
+        scaled = source_script['events'] if isinstance(source_script, dict) else source_script
+        for event in scaled:
+            event['at'] = round(event['at'] * args.time_scale, 3)
+            if 'seconds' in event:
+                event['seconds'] = round(event['seconds'] * args.time_scale, 3)
+        record['time_scale'] = args.time_scale
     script = validate_script(source_script, args.seconds) if source_script is not None else None
     record['script_sha256'] = digest(args.script) if args.script else None
     record['status'] = 'Unproven'
@@ -137,16 +174,24 @@ def main():
         geometry_probe = None
         loader_probe = None
         rng_probe = None
+        layer_probe = None
         draw_probe = None
         writer_probe = None
         shape_probe = None
         compose_probe = None
+        present_probe = None
+        objective_probe = None
+        unit_probe = None
         try:
             qmp = run_qemu.Qmp(port)
             if args.open_files:
                 rsp = Rsp(gdb_port)
                 rsp.command('qSupported:multiprocess+;xmlRegisters=i386')
                 rsp.command('?')
+                if args.objective_contracts:
+                    objective_probe = ObjectiveProbe(rsp, qmp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record, out)
+                    objective_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
                 qmp.hmp('cont')
             started = time.monotonic()
 
@@ -162,7 +207,7 @@ def main():
                               if rsp and open_entry else None)
                     if status and not status.get('return', {}).get('running', True):
                         regs = rsp_registers(rsp.command('g'))
-                        probes = [p for p in (io_probe, geometry_probe, loader_probe, rng_probe, draw_probe, writer_probe, shape_probe, compose_probe) if p]
+                        probes = [p for p in (io_probe, geometry_probe, loader_probe, rng_probe, layer_probe, draw_probe, writer_probe, shape_probe, compose_probe, present_probe, objective_probe, unit_probe) if p]
                         if (writer_probe and regs['EIP'] != open_entry and
                                 not any(regs['EIP'] in p.points for p in probes) and writer_probe.owns_stop()):
                             writer_probe.hit_watch(regs, round(time.monotonic() - started, 3))
@@ -207,7 +252,7 @@ def main():
                     delay = event.get('at', 0) - (time.monotonic() - started)
                     if delay > 0:
                         wait_until(min(started + args.seconds, time.monotonic() + delay))
-                    elif writer_probe:
+                    elif writer_probe or present_probe or compose_probe or shape_probe:
                         wait_until(time.monotonic() + 0.05)   # service pending watchpoint stops
                 else:
                     remaining = args.seconds - (time.monotonic() - started)
@@ -229,7 +274,7 @@ def main():
                                                       'down': event['down']}}])
                     reply = qmp._cmd({'execute': 'input-send-event', 'arguments': {'events': inputs}})
                     for _ in range(400):  # a probe stop may land just before the input; service it and retry
-                        if not (writer_probe and reply and 'VM not running' in str(reply)):
+                        if not ((writer_probe or present_probe or compose_probe or shape_probe) and reply and 'VM not running' in str(reply)):
                             break
                         wait_until(time.monotonic() + 0.0005)
                         reply = qmp._cmd({'execute': 'input-send-event', 'arguments': {'events': inputs}})
@@ -275,6 +320,8 @@ def main():
                             shape_probe.activate()
                         if compose_probe and name == compose_probe.activate_at:
                             compose_probe.activate()
+                        if present_probe and name == present_probe.activate_at:
+                            present_probe.activate()
                         if rsp and name == 'main_menu':
                             segments = parse_segment_dump(registers)
                             cr0 = re.search(r'\bCR0=([0-9a-fA-F]+)', registers)
@@ -292,6 +339,9 @@ def main():
                             if args.file_io:
                                 io_probe = FileIoProbe(rsp, read_memory, out, record)
                                 io_probe.arm(exe, delta)
+                            if args.unit_producers:
+                                unit_probe = UnitProducerProbe(rsp, qmp, read_memory, record)
+                                unit_probe.arm(exe, delta)
                             if args.geometry_contracts:
                                 geometry_probe = GeometryProbe(rsp, qmp, read_memory, record)
                                 geometry_probe.arm(exe, delta)
@@ -301,6 +351,10 @@ def main():
                             if args.writers:
                                 writer_probe = WriterProbe(rsp, qmp, read_memory, record, args.writers)
                                 writer_probe.arm(exe, delta)
+                            if args.present_contracts:
+                                present_probe = PresentProbe(rsp, qmp, read_memory, record, out,
+                                                             None if args.present_contracts == 'start' else args.present_contracts)
+                                present_probe.arm(exe, delta)
                             if args.compose_contracts:
                                 compose_probe = ComposeProbe(rsp, qmp, read_memory, record, out,
                                                              None if args.compose_contracts == 'start' else args.compose_contracts)
@@ -312,6 +366,12 @@ def main():
                             if args.loader_state:
                                 loader_probe = LoaderStateProbe(rsp, read_memory, out, record)
                                 loader_probe.arm(exe, delta)
+                            if args.layer_dispatch_contracts:
+                                layer_probe = LayerDispatchProbe(rsp, qmp, read_memory, record)
+                                layer_probe.arm(exe, delta)
+                            if args.layer_contracts:
+                                layer_probe = LayerProbe(rsp, qmp, read_memory, record)
+                                layer_probe.arm(exe, delta)
                             if args.rng_contracts:
                                 rng_probe = RngProbe(rsp, qmp, read_memory, record)
                                 rng_probe.arm(exe, delta)
@@ -328,12 +388,18 @@ def main():
                 print(f"{event['at']:7.3f} {kind}: {reply}", flush=True)
             if script:
                 record['problems'].append('deadline or guest exit before all scripted events')
+            if unit_probe:
+                unit_probe.finish()
+            if objective_probe:
+                objective_probe.finish()
             if io_probe:
                 io_probe.finish()
             if geometry_probe:
                 geometry_probe.finish()
             if loader_probe:
                 loader_probe.finish()
+            if layer_probe:
+                layer_probe.finish()
             if rng_probe:
                 rng_probe.finish()
             if draw_probe:
@@ -344,6 +410,8 @@ def main():
                 shape_probe.finish()
             if compose_probe:
                 compose_probe.finish()
+            if present_probe:
+                present_probe.finish()
             expected = source_script.get('expected_file_opens') if isinstance(source_script, dict) else None
             if expected is not None and [item['path'] for item in record['file_opens']] != expected:
                 record['problems'].append('file-open sequence differs from the captured route')

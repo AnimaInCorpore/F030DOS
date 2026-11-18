@@ -277,6 +277,21 @@ const CHECKS = {
     }
   },
 
+  "bar-exit": (fixture, failures) => {
+    for (const [index, c] of fixture.cases.entries()) {
+      const settings = new Uint8Array(35);
+      const put = (address, value) => { settings[address - 0x25dbc] = value; };
+      put(0x25dd4, c.detail); put(0x25dd7, c.control); put(0x25dd8, c.sky);
+      put(0x25dd9, c.lowres); put(0x25dde, c.pedals);
+      const out = MENU.optionsBarExit(settings, c.cached);
+      const want = { flag: c.flag_out, device: c.device_out, cached: c.cached_out, load: c.loaded };
+      for (const [k, v] of Object.entries(want)) {
+        if (out[k] !== v) failures.push(`case ${index} ${k}: js ${out[k]} dos ${v}`);
+      }
+      if (out.pointers.join() !== c.pointers_out.join()) failures.push(`case ${index} pointers: js ${out.pointers} dos ${c.pointers_out}`);
+    }
+  },
+
   "name-entry": (fixture, failures) => {
     for (const [index, c] of fixture.cases.entries()) {
       const roster = hex(c.roster);

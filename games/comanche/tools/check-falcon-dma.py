@@ -40,7 +40,7 @@ RATE = 25175000 / 2048          # 12,292.48 Hz
 def tool(env, mac, win):
     if os.environ.get(env):
         return os.environ[env]
-    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parent / "F030Arcade"))
+    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parents[2] / "F030Arcade"))
     mac_path = arcade / "third_party" / "chorensha" / "tools" / mac
     if sys.platform == "darwin" and mac_path.exists():
         return str(mac_path)

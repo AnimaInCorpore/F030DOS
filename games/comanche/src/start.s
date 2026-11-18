@@ -16,11 +16,17 @@
         global  _main
         global  work_screen, display_screen
         global  vector_base
+        global  videl_monitor
 
 SCREEN_WIDTH  = 320
 SCREEN_HEIGHT = 240
-SCREEN_BYTES  = SCREEN_WIDTH*SCREEN_HEIGHT*2*2
-SCREEN_ALLOC_BYTES = SCREEN_BYTES+$ff
+SCREEN_PAGE_BYTES = SCREEN_WIDTH*SCREEN_HEIGHT*2
+SCREEN_ALLOC_BYTES = SCREEN_PAGE_BYTES*2+$ff
+MONITOR_VGA   = 2
+MONITOR_TV    = 3
+SYNC_PAL      = 1                       ; $ffff820a bit number
+MODE_BPP_MASK = 7                       ; XBIOS VsetMode mode code
+MODE_ST_COMPAT = $80
 
         xref    orig_exe_load, orig_exe_status
 
@@ -55,11 +61,14 @@ _main
         bsr     deinit
         Pterm0
 .init_failed
+        lea     unsupported_monitor_text,a0
+        cmpi.w  #2,init_failed
+        beq.s   .startup_message
         Pterm0
 .no_original
-        ; Target artefact: the one message the port prints. The game needs
-        ; the player's own copy, so say which file is missing or wrong.
-        pea     no_original_text
+        lea     no_original_text,a0
+.startup_message
+        move.l  a0,-(sp)
         move.w  #9,-(sp)                        ; Cconws
         trap    #1
         addq.l  #6,sp
@@ -73,8 +82,29 @@ _main
 ; Port: saves TOS/Falcon video, vectors, palette, and supervisor state.
 ; Preserved: resources are restored on exit; PC hardware setup is replaced.
 ; Kind: replaced.
-; Status: ported; debugger/capture validation pending.
+; Status: ported; monitor selection and scanout checked in Hatari (docs/VIDEL.md).
 init
+        ; Atari's XBIOS 89 distinguishes mono, RGB, VGA and TV. Refuse an
+        ; unsupported monitor before allocating pages or taking the display.
+        Montype
+        tst.w   d0
+        beq     .unsupported_monitor
+        cmpi.w  #MONITOR_TV,d0
+        bhi     .unsupported_monitor
+        move.w  d0,videl_monitor
+
+        ; TOS 4 selects STSHIFT for 2 bpp or ST-compatible 4 bpp. The
+        ; shifter selector depends on which register was last written.
+        Vsetmode #-1
+        andi.w  #MODE_ST_COMPAT+MODE_BPP_MASK,d0
+        cmpi.w  #MODE_ST_COMPAT+2,d0
+        beq.s   .save_st_shifter
+        andi.w  #MODE_BPP_MASK,d0
+        cmpi.w  #1,d0
+        bne.s   .allocate_pages
+.save_st_shifter
+        st      old_st_shifter
+.allocate_pages
         ; VIDEL can only scan ST-RAM.  Allocate both RGB565 pages explicitly
         ; before entering supervisor mode, since executable BSS may be placed
         ; in TT-RAM on an accelerator-equipped Falcon.
@@ -83,15 +113,25 @@ init
         ble     .screen_alloc_failed
         add.l   #$ff,d0
         clr.b   d0
-        move.l  d0,scanout_base
         move.l  d0,work_screen
-        move.l  d0,d1
-        add.l   #SCREEN_WIDTH*SCREEN_HEIGHT*2,d1
-        move.l  d1,display_screen
+        add.l   #SCREEN_PAGE_BYTES,d0
+        move.l  d0,display_screen
+
+        ; The first scanout must be an initialized page in ST-RAM. The
+        ; attract renderer paints the work page before its first flip.
+        move.l  d0,a0
+        move.w  #SCREEN_PAGE_BYTES/4-1,d1
+        moveq   #0,d0
+.clear_initial_page
+        move.l  d0,(a0)+
+        dbra    d1,.clear_initial_page
 
         bra     .screen_allocated
 .screen_alloc_failed
         move.w  #1,init_failed
+        rts
+.unsupported_monitor
+        move.w  #2,init_failed
         rts
 .screen_allocated
 
@@ -115,6 +155,7 @@ init
         lea     main_stack,sp
         move.l  a0,-(sp)
 
+        Vsync
         move    #$2700,sr
 
         lea     $ffff9800.w,a0
@@ -125,15 +166,11 @@ init
         dbra    d7,.copy_palette
         clr.l   $ffff9800.w
 
-        ; The ST palette, shift mode and line width are separate from the
-        ; Falcon palette saved above. A desktop left in ST-compatible mode
-        ; reads all three, so restoring only the Falcon side hands back a
-        ; machine that looks wrong in exactly the modes this program does not
-        ; use itself - which is why the gap was easy to miss.
+        ; ST-compatible desktops also need the ST palette and shift mode.
         movem.l $ffff8240.w,d0-d7
         movem.l d0-d7,old_st_palette
         move.b  $ffff8260.w,old_res
-        move.b  $ffff820f.w,old_linewid
+        move.b  $ffff820a.w,old_sync
 
         move.b  $ffff8201.w,old_screen+1
         move.b  $ffff8203.w,old_screen+2
@@ -144,8 +181,40 @@ init
         movem.l $ffff8282.w,d2-d5
         movem.l $ffff82a2.w,d6-a0
         move.l  $ffff82c0.w,a1
-        move    $ffff820a.w,a2
-        movem.l d0-a2,old_videl
+        movem.l d0-a1,old_videl
+
+        ; N/A - Falcon monitor timing. Use the firmware's 320-pixel
+        ; true-colour horizontal timing and a 240-row vertical window.
+        ; See docs/VIDEL.md for the register values and derivation.
+        moveq   #0,d1
+        lea     videl_vga,a0
+        cmpi.w  #MONITOR_VGA,videl_monitor
+        beq.s   .set_video
+        lea     videl_ntsc,a0
+        btst    #SYNC_PAL,old_sync
+        beq.s   .set_video
+        lea     videl_pal,a0
+        moveq   #1<<SYNC_PAL,d1
+.set_video
+        ScreenCachePush
+        move.b  display_screen+1,$ffff8201.w
+        move.b  display_screen+2,$ffff8203.w
+        move.b  display_screen+3,$ffff820d.w
+        move.b  d1,$ffff820a.w
+        movem.l (a0)+,d2-d7
+        movem.l d2-d4,$ffff8282.w
+        movem.l d5-d7,$ffff82a2.w
+        ; Writing the ST shifter can set width and video mode itself.
+        clr.b   $ffff8260.w
+        clr.w   $ffff8266.w
+        clr.w   $ffff8264.w
+        clr.w   $ffff820e.w
+        move.w  #SCREEN_WIDTH,$ffff8210.w
+        move.w  (a0)+,d0
+        or.w    videl_monitor,d0                ; VCO monitor ID bits
+        move.w  d0,$ffff82c0.w
+        move.w  (a0),$ffff82c2.w
+        move.w  #$100,$ffff8266.w               ; packed RGB565
 
         ; Take the exception vectors this port can actually trip, and the two
         ; interrupt vectors TOS owns that are not the VBL. Saved first so
@@ -173,39 +242,6 @@ init
         ; as the fallback. The original owns its keyboard gate too (00001921).
         bsr     input_init
 
-; 320x240 true colour. RGB/TV and VGA use different timing values on VIDEL.
-        btst    #6,$ffff8006.w
-        beq     .set_vga_mode
-
-        move.l  #$10800b1,$ffff8282.w
-        move.l  #$3b001a,$ffff8286.w
-        move.l  #$b100e3,$ffff828a.w
-        move.l  #$1f601ec,$ffff82a2.w
-        move.l  #$c000c,$ffff82a6.w
-        move.l  #$1ec01f0,$ffff82aa.w
-        move.w  #$200,$ffff820a.w
-        move.w  #$181,$ffff82c0.w
-        clr.w   $ffff8266.w
-        move.w  #$100,$ffff8266.w
-        clr.w   $ffff82c2.w
-        bra     .video_ready
-
-.set_vga_mode
-        move.l  #$fc00a9,$ffff8282.w
-        move.l  #$2502f3,$ffff8286.w
-        move.l  #$a800c0,$ffff828a.w
-        move.l  #$41a0406,$ffff82a2.w
-        move.l  #$460046,$ffff82a6.w
-        move.l  #$4060416,$ffff82aa.w
-        move.w  #$200,$ffff820a.w
-        move.w  #$182,$ffff82c0.w
-        clr.w   $ffff8266.w
-        move.w  #$100,$ffff8266.w
-        move.w  #5,$ffff82c2.w
-
-.video_ready
-        move.w  #SCREEN_WIDTH,$ffff8210.w
-        clr.w   $ffff820e.w
     ifne HWTEST
         jsr     hwtest_begin                    ; target diagnostic (src/hwtest.s)
     endc
@@ -217,7 +253,7 @@ init
 ; Port: restores TOS vectors, VIDEL state, palettes, and supervisor stack.
 ; Preserved: the host desktop is returned to its pre-game state.
 ; Kind: replaced.
-; Status: ported; validation is the native teardown path.
+; Status: ported; desktop registers and shifter selection checked in Hatari.
 deinit
         move    #$2700,sr
     ifne HWTEST
@@ -225,8 +261,12 @@ deinit
     endc
         jsr     snd_shutdown                    ; 00006B28-00006B2A MODE(0); the sound system is released
         jsr     music_shutdown                  ; 00006B2F-00006B38 stop, device 0
-        clr.w   $ffff820e.w
-        clr.b   $ffff8265.w
+
+        bsr     input_deinit
+        jsr     vbl_remove
+        move    #$2300,sr
+        Vsync
+        move    #$2700,sr
 
         lea     old_palette,a0
         lea     $ffff9800.w,a1
@@ -237,8 +277,6 @@ deinit
 
         movem.l old_st_palette,d0-d7
         movem.l d0-d7,$ffff8240.w
-        move.b  old_res,$ffff8260.w
-        move.b  old_linewid,$ffff820f.w
 
         move.l  vector_base,a0
         move.l  old_bus_error,$8(a0)
@@ -248,20 +286,22 @@ deinit
         move.l  old_timer_a,$134(a0)
         ScreenCachePush
 
-        bsr     input_deinit
-        jsr     vbl_remove
-        Vsync
+        move.b  old_sync,$ffff820a.w
+        move.b  old_res,$ffff8260.w
         move.b  old_screen+1,$ffff8201.w
         move.b  old_screen+2,$ffff8203.w
         move.b  old_screen+3,$ffff820d.w
 
-        movem.l old_videl,d0-a2
-        move.l  d0,$ffff820e.w
+        movem.l old_videl,d0-a1
         move.l  d1,$ffff8264.w
+        tst.b   old_st_shifter
+        beq.s   .shifter_restored
+        move.b  old_res,$ffff8260.w
+.shifter_restored
+        move.l  d0,$ffff820e.w
         movem.l d2-d5,$ffff8282.w
         movem.l d6-a0,$ffff82a2.w
         move.l  a1,$ffff82c0.w
-        move    a2,$ffff820a.w
         move    #$2300,sr
 
         move.l  savssp,a0
@@ -443,14 +483,16 @@ old_screen
 old_palette
         ds.l    256
 old_videl
-        ds.l    11
+        ds.l    10
 old_vbl
         ds.l    1
 old_st_palette
         ds.l    8
 old_res
         ds.b    1
-old_linewid
+old_sync
+        ds.b    1
+old_st_shifter
         ds.b    1
         even
 old_bus_error
@@ -468,9 +510,8 @@ old_timer_a
 
 init_failed
         ds.w    1
-        even
-scanout_base
-        ds.l    1
+videl_monitor
+        ds.w    1
 work_screen
         ds.l    1
 display_screen
@@ -483,6 +524,25 @@ no_original_text
         dc.b    13,10,"Comanche needs COMANCHE.EXE of the 1990 DOS game",13,10
         dc.b    "(61,154 bytes) in this folder, with the game's other files.",13,10
         dc.b    "Press a key.",13,10,0
+unsupported_monitor_text
+        dc.b    13,10,"Comanche needs a Falcon RGB, TV or VGA display.",13,10
+        dc.b    "Press a key.",13,10,0
         even
+
+; HHT/HBB/HBE/HDB/HDE/HSS, VFT/VBB/VBE/VDB/VDE/VSS, VCO base, VDM.
+; VGA is the firmware's $114 mode. For RGB/TV, retain the firmware's
+; 320-pixel horizontal window and fit 480 half-lines inside VBE..VBB.
+videl_vga
+        dc.w    $c6,$8d,$15,$2ac,$91,$96
+        dc.w    $419,$3ff,$3f,$3f,$3ff,$415
+        dc.w    $184,$5                         ; 25.175 MHz, line-doubled
+videl_ntsc
+        dc.w    $fe,$c9,$27,$2e,$8f,$d8
+        dc.w    $20d,$201,$16,$201-SCREEN_HEIGHT*2,$201,$207
+        dc.w    $180,0                          ; 32 MHz, progressive
+videl_pal
+        dc.w    $fe,$cb,$27,$2e,$8f,$d8
+        dc.w    $271,$265,$2f,$57,$57+SCREEN_HEIGHT*2,$26b
+        dc.w    $180,0                          ; 32 MHz, progressive
 
         end

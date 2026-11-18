@@ -42,10 +42,10 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `src/`, `include/` | Falcon 68030 sources (`*.s` assembly, `resources.c`/`c2p.c` freestanding C). |
 | `tools/` | Host-side converters, contract checks, smoke tests, frame capture. |
 | `build/` | Captured frames and diagnostics. Ignored. |
-| `docs/CROSS-PROJECT.md` | Shared RE-technique ledger of the sibling F030 projects. **Generated** by `../F030Method/gen_cross_project.py` — edit the body there, never this copy. |
+| `docs/CROSS-PROJECT.md` | Shared RE-technique ledger of the sibling F030 projects. **Generated** by `../../method/gen_cross_project.py` — edit the body there, never this copy. |
 | `../wc1-re/` | Reconstructed WC1 source — graded supporting evidence only; it reconstructs the 1996 Kilrathi Saga Win32 build, not the 1990 DOS target. |
-| `../F030Method/` | The family's parent repo: `METHOD.md` (the four-phase playbook and the phase-4 fidelity/grounding policies), the ledger generator, and the master DOS-oracle harness (`dos/`, with `sync.py`). |
-| `../F030Comanche/` | Falcon 68030/Videl implementation reference. |
+| `../../method/` | Shared F030DOS method: `METHOD.md` (the four-phase playbook and the phase-4 fidelity/grounding policies), the ledger generator, and the master DOS-oracle harness (`dos/`, with `sync.py`). |
+| `../comanche/` | Falcon 68030/Videl implementation reference. |
 | `../F030Arcade/third_party/` | vasm, vlink, TOS images, Hatari support files. |
 
 ## Conventions
@@ -63,7 +63,7 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
   for game semantics or data layouts. DOS VGA, BIOS and extender code is **not**
   translated literally.
 - **Two things about that evidence have to stay visible, because a readable
-  reconstruction is the easiest evidence to overrate** (`../F030Method/METHOD.md`
+  reconstruction is the easiest evidence to overrate** (`../../method/METHOD.md`
   §4.2, fourth rank). First: `wc1-re` reconstructs *Wing Commander* as shipped
   in the **1996 Kilrathi Saga Win32 re-release**, while this port targets the
   **1990 DOS** game and reads DOS data files. The delta between the two builds
@@ -77,9 +77,9 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
   disassembly machinery is available whenever the DOS authority needs reading.
 - **When a finding here is transferable** — a technique, a trap, a correction —
   upstream it in the same session that records it locally: RE technique or tool
-  gotcha to `../F030Method/gen_cross_project.py`'s body (then re-run it), phase
-  or port policy to `../F030Method/METHOD.md`, harness fix to
-  `../F030Method/dos/` (then `python dos/sync.py --push`). Project-local
+  gotcha to `../../method/gen_cross_project.py`'s body (then re-run it), phase
+  or port policy to `../../method/METHOD.md`, harness fix to
+  `../../method/dos/` (then `python dos/sync.py --push`). Project-local
   findings — a format, an address, a routine — stay in `analysis/`.
 - Every ported function gets a DOS function record, browser fixture and Falcon
   validation target before it is folded into a supported main-loop path.

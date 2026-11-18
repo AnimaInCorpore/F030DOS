@@ -147,7 +147,8 @@ def parse_seeds(path: Path):
 
 def known_data() -> list[tuple[int, int, str]]:
     """Regions inside object 1 that must never be decoded."""
-    regions = []
+    regions = [(0x3708F, 0x3709E,
+                "layer selector defaults; analysis/table-initialization.md")]
     # Watcom start stub banner: EB xx then text.
     for m in re.finditer(rb"WATCOM C/C\+\+32 Run-Time system[^\x00]*\x00?", d):
         regions.append((f2v(m.start()), f2v(m.end()), "watcom banner"))

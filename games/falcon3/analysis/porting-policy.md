@@ -2,12 +2,12 @@
 
 Status: requirements adopted from F030Comanche; implementation parity remains
 unestablished. This repository currently contains reverse-engineering tools and
-findings, not a supported browser game reference or Falcon runtime.
+findings, with the headless JavaScript replay and Falcon runtime still pending.
 
-The authoritative method is [F030Method](../../F030Method/METHOD.md), especially
+The authoritative method is [F030Method](../../../method/METHOD.md), especially
 §4.2 and §4.3a. This policy applies the procedure in
-[Comanche's guide](../../F030Comanche/AGENTS.md) and its
-[function policy](../../F030Comanche/docs/FUNCTION-PORTING.md) to Falcon 3. It
+[Comanche's guide](../../comanche/AGENTS.md) and its
+[function policy](../../comanche/docs/FUNCTION-PORTING.md) to Falcon 3. It
 does not import Comanche addresses, memory boundaries, fixed-point scales,
 attract timing or voxel/DSP architecture.
 
@@ -30,11 +30,14 @@ attract timing or voxel/DSP architecture.
    coherent function inputs and outputs. Use the shared DOS harness and record
    the exact breakpoint/capture command; do not assume Comanche-specific probe
    scripts apply here.
-6. Recover the contract and implement the executable JavaScript reference.
+6. Recover the contract and implement the headless JavaScript reference.
    Cite source instruction addresses beside each non-obvious operation, in
    addition to the adjacent function-record link. Confirm reference outputs
    and side effects against DOS fixtures before supporting native m68k code.
-7. Validate the native function with those same fixtures. Then validate call
+7. Validate the native function with those same fixtures. Select native
+   reuse, semantic reimplementation or bounded lowering per route. Preserve
+   attributed source IDs and any intermediate state observed by an overlay
+   caller or interrupt. Then validate call
    ordering, state transitions and complete frames at matching phases. Inspect
    enlarged crops and difference images for visual discrepancies; compare
    canonical pixels, not browser-scaled screenshots.

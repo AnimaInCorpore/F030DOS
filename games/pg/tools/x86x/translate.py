@@ -29,7 +29,7 @@ import capstone
 from capstone import x86
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT.parent / 'F030Method'))
+sys.path.insert(0, str(ROOT.parents[1] / 'method'))
 from validation.flags import Node, liveness
 
 # ---- the 68000 model -----------------------------------------------------------------
@@ -76,6 +76,11 @@ class Unsupported(Exception):
 # supplied by the harness, and the report lists them. A boundary is a substitution: its contract
 # must be verified separately (e.g. by comparing the calls the DOS function received).
 BOUNDARY = set()
+CURRENT_DF = {}        # instruction address -> direction flag (0 forward, 1 backward, 2 either), set by translate()
+CURRENT_DYN = [False]  # the function keeps its direction flag in x86_df at run time
+LOWMEM_SITES = []       # addresses of immediates rebased into the low-memory area (listed in the report)
+SEG_MOVES = set()      # addresses of `mov r32, seg` / `mov seg, r32` pairs accepted by translate()
+USES_DF_VARIABLE = [False]
 
 
 CS = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
@@ -91,6 +96,8 @@ class Build:
     functions: list = field(default_factory=list)   # sorted (vaddr, file offset, name)
     fixups: dict = field(default_factory=dict)      # vaddr of a 32-bit field -> (object, offset)
     arena_object: int = 2                           # the object whose base a0 holds
+    code_delta: int = 0                             # DOS runtime address of a function = vaddr + code_delta
+    lowmem_ranges: list = field(default_factory=list)   # [(start, end)] DOS low-memory addresses used as pointers
 
     def function(self, name):
         i = next((k for k, f in enumerate(self.functions) if f[2] == name), None)
@@ -118,7 +125,9 @@ def pg_build():
         m = re.match(r'(sub_\w+) vaddr=(0x\w+) file=(0x\w+) runtime=(0x\w+)', line)
         if m:
             funcs.append((int(m[2], 16), int(m[3], 16), m[1]))
-    return Build('PANZER.EXE', exe, sha, sorted(funcs), disasm_le.FIX, 2)
+    # 0x4F0..0x4F7: the mouse state the present path polls (button bits at 0x4F0, x at 0x4F2, y at 0x4F4),
+    # written by the DOS mouse callback into low memory (analysis/x86-translation.md, evidence there)
+    return Build('PANZER.EXE', exe, sha, sorted(funcs), disasm_le.FIX, 2, 0x16D000, [(0x4F0, 0x4F8)])
 
 
 # ---- operands ------------------------------------------------------------------------
@@ -221,6 +230,9 @@ def immediate(ins, build, op, size, r):
         if fix[0] != build.arena_object:
             raise Unsupported('immediate relocated to a non-data object')
         return [f'move.l {ARENA},{r}', f'addi.l #${fix[1]:x},{r}']
+    if size == 4 and any(lo <= mask(op.imm, 4) < hi for lo, hi in build.lowmem_ranges):
+        LOWMEM_SITES.append(ins.address)                    # a pointer into DOS low memory: rebased to x86_lowmem
+        return [f'move.l #x86_lowmem+${mask(op.imm, 4):x},{r}']
     return [f'move.{suffix(size)} #${mask(op.imm, size):x},{r}']
 
 
@@ -359,6 +371,11 @@ def keeps_result_nz(producer, between, lowered, captured):
     return True
 
 
+CONTROL_MNEMONICS = set(JCC) | {'jmp', 'call', 'ret', 'jecxz', 'loop'}
+ALIASES = {'eax': ('eax', 'ax', 'al', 'ah'), 'ecx': ('ecx', 'cx', 'cl', 'ch'), 'edx': ('edx', 'dx', 'dl', 'dh'),
+           'ebx': ('ebx', 'bx', 'bl', 'bh'), 'esi': ('esi', 'si'), 'edi': ('edi', 'di')}
+
+
 def lower(ins, build, labels, rename):
     """Lower one instruction (these rules are the whole policy)."""
     mn, ops = ins.mnemonic, ins.operands
@@ -384,7 +401,13 @@ def lower(ins, build, labels, rename):
     if mn == 'push' and kinds == (MEM,) and size == 4:
         pre, disp, ar = ea(ops[0], ins, build)
         return Lowered('push.m32', pre + [load(4, disp, ar, 'd7'), 'PUSH32 d7'])
-    if mn in ('cld', 'nop'):
+    if mn == 'mov' and n == 2 and ins.address in SEG_MOVES:
+        if ops[1].type == REG and rname(ops[1]) in SEGMENTS:           # r32 = segment selector: a placeholder
+            return Lowered('mov.r.seg', [f'moveq #0,{sized(ops[0], 4)}'])
+        return Lowered('mov.seg.r', [])                               # a segment load: flat model, no effect
+    if mn in ('cld', 'std') and CURRENT_DYN[0]:
+        return Lowered(mn + '.dyn', ['clr.b x86_df' if mn == 'cld' else 'move.b #1,x86_df'])
+    if mn in ('cld', 'std', 'nop'):
         return Lowered(mn, [])
 
     if mn == 'mov' and n == 2:
@@ -447,7 +470,8 @@ def lower(ins, build, labels, rename):
             return Lowered('imul.r.m', pre + [load(4, disp, ar, 'd6'), f'IMUL32R d6,{r}'])
 
     if mn in ('add', 'sub') and kinds == (REG, IMM) and rname(ops[0]) == 'esp':
-        k = ops[1].imm if mn == 'add' else -ops[1].imm
+        imm = ops[1].imm - (1 << 32) if ops[1].imm >= 1 << 31 else ops[1].imm       # sign-extended imm32
+        k = imm if mn == 'add' else -imm
         if not fits16(k) or k % 2:
             raise Unsupported('stack adjustment size')
         return Lowered('esp.adjust', [f'lea {k}(sp),sp'])        # no flags: a jump after it is refused
@@ -492,7 +516,7 @@ def lower(ins, build, labels, rename):
         if kinds == (REG, REG):
             return Lowered(mn, [f'{op}.{s} {sized(ops[1], size)},{sized(ops[0], size)}'])
         if kinds == (REG, IMM):                               # move does not change X
-            return Lowered(f'{mn}.imm', [f'move.{s} #${mask(ops[1].imm, size):x},d7', f'{op}.{s} d7,{sized(ops[0], size)}'])
+            return Lowered(f'{mn}.imm', [f'move.{s} #${mask(ops[1].imm, size):x},d6', f'{op}.{s} d6,{sized(ops[0], size)}'])
     if mn in ('mul', 'imul') and n == 1 and size == 4:    # edx:eax = eax * operand (64-bit product)
         macro = 'UMUL64' if mn == 'mul' else 'SMUL64'
         if kinds == (REG,):
@@ -524,6 +548,8 @@ def lower(ins, build, labels, rename):
             return Lowered('test.m.imm', pre + [load(size, disp, ar, 'd7'), f'andi.{s} #${mask(ops[1].imm, size):x},d7'], True)
 
     if mn == 'repne scasb':
+        if CURRENT_DF.get(ins.address):
+            raise Unsupported('repne scasb with the direction flag set')
         # compares al with [edi]; the macro uses al = d0, ecx = d1, edi = d5 and leaves flags undefined
         if rname(ops[0]) != 'al' or not ops[1].mem.base or CS.reg_name(ops[1].mem.base) != 'edi' or ops[1].mem.disp:
             raise Unsupported('repne scasb operand form')
@@ -531,7 +557,11 @@ def lower(ins, build, labels, rename):
     if mn in ('rep stosb', 'rep stosd', 'stosb', 'stosd'):
         if ops[0].mem.base is None or CS.reg_name(ops[0].mem.base) != 'edi' or ops[0].mem.disp:
             raise Unsupported(f'{mn} operand form')
-        return Lowered(mn.replace(' ', '.'), [mn.replace(' ', '_').upper()])   # al/eax = d0, edi d5, ecx d1
+        macro = mn.replace(' ', '_').upper()               # al/eax = d0, edi d5, ecx d1
+        flag = CURRENT_DF.get(ins.address, 0)
+        if flag:
+            return Lowered(mn.replace(' ', '.') + ('.dyn' if flag == 2 else '.back'), [macro + ('_DYN' if flag == 2 else '_BACK')])
+        return Lowered(mn.replace(' ', '.'), [macro])
     if mn == 'xlatb':                                             # al = [ebx + al]
         return Lowered('xlatb', ['movea.l d3,a1', 'moveq #0,d7', 'move.b d0,d7', 'move.b 0(a1,d7.l),d0'])
     if mn in ('rep movsd', 'rep movsw', 'rep movsb', 'movsd', 'movsw', 'movsb'):
@@ -539,6 +569,10 @@ def lower(ins, build, labels, rename):
                 or CS.reg_name(ops[0].mem.base) != 'edi' or CS.reg_name(ops[1].mem.base) != 'esi' or ops[1].mem.segment:
             raise Unsupported(f'{mn} operand form')
         macro = mn.replace(' ', '_').upper()           # REP_MOVSD/W/B, MOVSD/W/B (esi d4, edi d5, ecx d1)
+        if CURRENT_DF.get(ins.address):                 # direction flag set or unknown: copy downwards or at run time
+            if CURRENT_DF[ins.address] == 2:
+                return Lowered(mn.replace(' ', '.') + '.dyn', [macro + '_DYN'])
+            return Lowered(mn.replace(' ', '.') + '.back', [macro + '_BACK'])
         return Lowered(mn.replace(' ', '.'), [macro])
 
     if mn in JCC and kinds == (IMM,):
@@ -564,6 +598,11 @@ def lower(ins, build, labels, rename):
         return Lowered('cwde', ['ext.l d0'])
     if mn == 'cdq':                                                   # edx = sign of eax (0 or -1)
         return Lowered('cdq', ['move.l d0,d2', 'add.l d2,d2', 'subx.l d2,d2'])
+    if mn == 'call' and kinds == (MEM,) and size == 4:            # call dword ptr [mem]: DOS pointer in d7
+        pre, disp, ar = ea(ops[0], ins, build)
+        return Lowered('call.indirect', pre + [load(4, disp, ar, 'd7'), 'bsr x86_icall'])
+    if mn == 'call' and kinds == (REG,) and size == 4:
+        return Lowered('call.indirect', [f'move.l {sized(ops[0], 4)},d7', 'bsr x86_icall'])
     if mn == 'call' and kinds == (IMM,):
         if ops[0].imm not in {f[0] for f in build.functions}:
             raise Unsupported(f'call target {ops[0].imm:#x} is not a recovered function')
@@ -653,6 +692,45 @@ def lower_high8(ins, build):
     return Lowered('alu.r.ah', pre + [f'{ALU[mn]}.b d7,{d}'], True)
 
 
+def call_closure(build, roots):
+    """The roots plus every function reachable through direct calls (boundary functions excluded)."""
+    entries = {f[0] for f in build.functions}
+    names, todo = list(roots), list(roots)
+    while todo:
+        name = todo.pop()
+        vaddr, _, code = build.function(name)
+        try:
+            insns = reachable(vaddr, code, vaddr, entries)
+        except Unsupported:
+            continue                                   # reported when the function itself is translated
+        for ins in insns.values():
+            if ins.mnemonic == 'call' and ins.operands[0].type == IMM and ins.operands[0].imm in entries:
+                callee = build.name_of(ins.operands[0].imm)
+                if callee not in names and callee not in BOUNDARY:
+                    names.append(callee)
+                    todo.append(callee)
+    return names
+
+
+def dispatcher(build, names):
+    """`x86_icall`: map a DOS function pointer (in d7) to a translated function, else to the harness.
+
+    Entered by `bsr` from a translated `call`, so the stack is the DOS layout (return address,
+    then the little-endian arguments); a `jmp` to the target makes its `rts` return to the
+    translated caller. A pointer that is no translated function goes to `icall_extra`, which the
+    harness provides: it resolves a native adapter (same stack layout, x86 register roles) or
+    stops the run with the pointer in d7. Nothing is ever skipped silently.
+    """
+    out = ['; indirect-call dispatcher: DOS function pointer in d7 -> translated function, else icall_extra',
+           'x86_icall:']
+    funcs = {f[2]: f[0] for f in build.functions}
+    for i, name in enumerate(names):
+        body = f'x86_{name}' if name in SHIMS else name
+        out += [f'        cmpi.l #${funcs[name] + build.code_delta:x},d7', f'        bne .i{i}', f'        jmp {body}', f'.i{i}:']
+    out += ['        jmp icall_extra']
+    return out
+
+
 def parallel_moves(moves):
     """Lines that assign every (src, dst) at once (sources read before any destination is written)."""
     pairs = [(s, d) for s, d in moves if s != d]
@@ -680,6 +758,59 @@ def translate(name, build, *, optimize=True):
         callee = build.name_of(v)
         return f'x86_{callee}' if callee in SHIMS else callee
 
+    # Direction flag: dataflow over the reachable instructions from the entry state (clear): cld -> 0,
+    # std -> 1, everything else (calls included: DOS functions return with the flag clear) keeps it.
+    # A string operation reached with both values uses the run-time flag `x86_df`; the flag must be
+    # clear at every ret.
+    state = {order[0]: 1}                                  # bit 0: may be 0, bit 1: may be 1
+    work = [order[0]]
+    while work:
+        a = work.pop()
+        k, cur = insns[a], state[a]
+        out = 1 if k.mnemonic == 'cld' else 2 if k.mnemonic == 'std' else cur
+        succ = []
+        if k.mnemonic != 'ret':
+            if k.mnemonic in JCC or k.mnemonic in ('jmp', 'jecxz', 'loop'):
+                succ.append(k.operands[0].imm)
+            if k.mnemonic != 'jmp':
+                succ.append(a + k.size)
+        for t in succ:
+            if t in insns and state.get(t, 0) | out != state.get(t, 0):
+                state[t] = state.get(t, 0) | out
+                work.append(t)
+    CURRENT_DF.clear()
+    CURRENT_DYN[0] = False
+    for a in order:
+        k = insns[a]
+        if k.mnemonic == 'ret' and state.get(a, 1) & 2:
+            raise Unsupported(f'{a:X}: ret with the direction flag possibly set')
+        if k.mnemonic.startswith(('rep', 'movs', 'stos', 'lods', 'cmps', 'scas')):
+            st = state.get(a, 1)
+            CURRENT_DF[a] = 0 if st == 1 else 1 if st == 2 else 2
+            CURRENT_DYN[0] = CURRENT_DYN[0] or st == 3
+    if CURRENT_DYN[0]:
+        USES_DF_VARIABLE[0] = True
+    # Segment moves: `mov r32, seg` then, with no other use of r32, branch target or control flow in
+    # between, `mov seg, r32`. The selector value is a placeholder (never observable in the flat model).
+    SEG_MOVES.clear()
+    for i, a in enumerate(order):
+        k = insns[a]
+        if k.mnemonic != 'mov' or len(k.operands) != 2 or k.operands[0].type != REG or k.operands[1].type != REG                 or rname(k.operands[1]) not in SEGMENTS or rname(k.operands[0]) in SEGMENTS:
+            continue
+        r = k.operands[0].reg
+        for b in order[i + 1:]:
+            n2 = insns[b]
+            if b in targets or n2.mnemonic in CONTROL_MNEMONICS:
+                break
+            uses = [o for o in n2.operands if o.type == REG and CS.reg_name(o.reg) in ALIASES.get(rname(k.operands[0]), (rname(k.operands[0]),))]
+            uses += [o for o in n2.operands if o.type == MEM and (o.mem.base == r or o.mem.index == r)]
+            if not uses:
+                if n2.mnemonic.startswith(('rep', 'movs', 'stos', 'lods', 'cmps', 'scas')):
+                    break                                          # implicit ecx/esi/edi use: stay conservative
+                continue
+            if n2.mnemonic == 'mov' and n2.operands[1].type == REG and n2.operands[1].reg == r                     and n2.operands[0].type == REG and rname(n2.operands[0]) in SEGMENTS:
+                SEG_MOVES.update((a, b))
+            break
     lowered = {a: lower(insns[a], build, labels, rename) for a in order}
     # Flag rule. A conditional jump reads the flags of the nearest preceding flag-setting
     # instruction (`producer`), whose lowering leaves the same flags in CCR. Between them
@@ -728,14 +859,32 @@ def translate(name, build, *, optimize=True):
                 raise Unsupported(f'{a:X}: a second captured condition after {prod.address:X}')
             capture[prod.address] = (cond, a)
             captured[a] = cond
-    # Carry rule: adc/sbb must directly follow an instruction whose lowering leaves X = CF.
+    # Carry rule: adc/sbb must directly follow an instruction whose lowering leaves X = CF, or follow
+    # one through instructions that leave CF alone (moves, inc/dec, string moves and stores, stack ops):
+    # then CF is captured right after the producer (`scs d7`, `movea.l d7,a2`) and restored just before
+    # the adc (`move.l a2,d7`, `neg.b d7`: X = C = byte != 0). Nothing in between may be a branch target.
+    CF_NEUTRAL = {'mov', 'movzx', 'movsx', 'lea', 'push', 'pop', 'cld', 'std', 'nop', 'inc', 'dec', 'cwde', 'cdq', 'xlatb',
+                  'movsb', 'movsw', 'movsd', 'rep movsb', 'rep movsw', 'rep movsd', 'stosb', 'stosd', 'rep stosb', 'rep stosd'}
+    carry_capture, carry_use = set(), set()
     for i, a in enumerate(order):
         ins = insns[a]
         if ins.mnemonic not in ('adc', 'sbb'):
             continue
-        prev = insns[order[i - 1]] if i else None
-        if a in targets or prev is None or prev.address + prev.size != a or not lowered[prev.address].carry:
+        j = i - 1
+        while j >= 0 and insns[order[j]].mnemonic in CF_NEUTRAL and order[j + 1] not in targets                 and insns[order[j]].address + insns[order[j]].size == order[j + 1]:
+            j -= 1
+        prod = insns[order[j]] if j >= 0 else None
+        if prod is None or order[j + 1] in targets or prod.address + prod.size != order[j + 1]                 or not lowered[prod.address].carry:
             raise Unsupported(f'{a:X}: `{ins.mnemonic}` is not directly after an instruction that leaves X = CF')
+        if j != i - 1:
+            if a in targets or any(order[k] in targets for k in range(j + 1, i + 1)):
+                raise Unsupported(f'{a:X}: a branch target between the carry producer and `{ins.mnemonic}`')
+            carry_capture.add(prod.address)
+            carry_use.add(a)
+    for a in carry_capture:
+        lowered[a] = Lowered(lowered[a].rule, lowered[a].lines + ['scs d7', 'movea.l d7,a2'], lowered[a].flags, lowered[a].carry)
+    for a in carry_use:
+        lowered[a] = Lowered(lowered[a].rule + '.captured', ['move.l a2,d7', 'neg.b d7'] + lowered[a].lines)
     for a, (cond, _) in capture.items():
         lowered[a] = Lowered(lowered[a].rule, lowered[a].lines + [f's{cond} d7', 'movea.l d7,a2'], lowered[a].flags, lowered[a].carry)
     for a, cond in captured.items():
@@ -815,16 +964,20 @@ def main():
     ap.add_argument('--report', type=Path)
     ap.add_argument('--source-map', type=Path, help='machine-readable source labels and lowering costs')
     ap.add_argument('--conservative', action='store_true', help='diagnostic baseline without flag optimizations')
+    ap.add_argument('--closure', action='store_true',
+                    help='also translate every function the listed ones call directly, transitively')
     ap.add_argument('--boundary', action='append', default=[],
                     help='function called through harness symbol boundary_<name> instead of being translated')
     args = ap.parse_args()
     BOUNDARY.update(args.boundary)
     build = pg_build()
+    if args.closure:
+        args.functions = call_closure(build, args.functions)
     source = [f'; Generated by tools/x86x/translate.py from {build.name} sha256 {build.sha256}',
               '; Do not edit. Conventions and limits: analysis/x86-translation.md.',
               '        include "x86rt.i"', '        section text,code']
     source += [f'; boundary (not translated, harness-provided): boundary_{b}' for b in sorted(BOUNDARY)]
-    report, failed, sites = [], 0, []
+    report, failed, sites, translated, indirect = [], 0, [], [], False
     for name in args.functions:
         try:
             lines, info = translate(name, build, optimize=not args.conservative)
@@ -834,8 +987,18 @@ def main():
             continue
         source += lines
         sites += info['sourceMap']
+        translated.append(name)
+        indirect = indirect or 'call.indirect' in info['rules']
         report.append(f'TRANSLATED {name}: {info["instructions"]} instructions, {info["bytes"]} bytes, '
                       f'${info["vaddr"]:x}..${info["end"]:x}; rules {" ".join(info["rules"])}')
+    if LOWMEM_SITES:
+        report.append('LOWMEM rebased immediates (harness symbol x86_lowmem = DOS linear address 0): '
+                      + ' '.join(f'{a:X}' for a in sorted(set(LOWMEM_SITES))))
+        source.insert(3, '; uses x86_lowmem (DOS linear address 0): provided by the harness')
+    if indirect:
+        source += dispatcher(build, translated)
+    if USES_DF_VARIABLE[0]:
+        source += ['        section bss,bss', 'x86_df: ds.w 1', '        section text,code']
     args.out.parent.mkdir(parents=True, exist_ok=True)
     if not failed:
         generated = '\n'.join(source) + '\n'
@@ -845,7 +1008,7 @@ def main():
             args.source_map.write_text(json.dumps({'sourceSha256': build.sha256,
                 'generatedSha256': hashlib.sha256(generated.encode()).hexdigest(),
                 'generatorSha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-                'flagAnalysisSha256': hashlib.sha256((ROOT.parent / 'F030Method/validation/flags.py').read_bytes()).hexdigest(),
+                'flagAnalysisSha256': hashlib.sha256((ROOT.parents[1] / 'method/validation/flags.py').read_bytes()).hexdigest(),
                 'capstoneVersion': capstone.__version__,
                 'optimized': not args.conservative, 'sites': sites}, indent=2) + '\n')
     text = '\n'.join(report) + '\n'

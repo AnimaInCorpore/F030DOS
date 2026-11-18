@@ -16,8 +16,9 @@ been run on a real Falcon yet.
   About 20 frames a second in Hatari's 68060 model. It does not run on a
   68030.
 
-Both need an RGB/TV or VGA monitor. Only the RGB setup has run so far (in
-Hatari).
+Both need an RGB/TV or VGA monitor. The port detects the display and uses
+the desktop's PAL or NTSC timing on RGB/TV. VGA doubles each scanline to
+show the 320×240 picture at VGA scan rates. See [VIDEL modes](VIDEL.md).
 
 ## What you need from the DOS game
 

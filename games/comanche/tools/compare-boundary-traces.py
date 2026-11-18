@@ -21,7 +21,7 @@ SUPPORTED_RECORDS = 284
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent / 'F030Method'))
+sys.path.insert(0, str(ROOT.parents[1] / 'method'))
 from validation.checkpoints import compare as compare_checkpoints
 DEFAULT_DOS = ROOT / "work/replay_dos/flight-current.json"
 DEFAULT_BROWSER = ROOT / "build/acceptance/three-way/browser-demo1.json"
@@ -313,7 +313,7 @@ def main() -> int:
         },
         "identity": source_identity(),
         "comparison_tool_sha256": sha256(Path(__file__)),
-        "shared_comparison_sha256": sha256(ROOT.parent / 'F030Method/validation/checkpoints.py'),
+        "shared_comparison_sha256": sha256(ROOT.parents[1] / 'method/validation/checkpoints.py'),
         "build_identity": build_identity,
         "inputs": {name: {"path": str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path), "sha256": sha256(path)} for name, path in paths.items()},
         "replay_input": {name: {"path": str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path), "sha256": stream_hashes[name]} for name, path in stream_paths.items()},

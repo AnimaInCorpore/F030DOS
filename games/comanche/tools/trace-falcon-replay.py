@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_TOS = ROOT.parent / "F030Arcade" / "third_party" / "tos" / "etos512de.img"
+DEFAULT_TOS = ROOT.parents[2] / "F030Arcade" / "third_party" / "tos" / "etos512de.img"
 
 FIELDS = [
     ("flt_x", 4, True, "x_0x19CD4"),

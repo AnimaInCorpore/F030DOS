@@ -34,18 +34,16 @@ DOS routine that implements it has been read, or not at all. Where a placeholder
 is unavoidable to keep something on screen, it is labelled as one here and in
 the source, and it never becomes the reference.
 
-## Function records and browser discovery
+## Function records and headless replay
 
-For every function represented in browser or Falcon code, maintain the
-`METHOD.md` §4.2 record: DOS file hash/range and evidence, recovered purpose
-and complete contract, DOS fixtures, implementation symbols, and a difference
-ledger against the DOS function. Record and prove even “no difference”; an
-unresolved item is `Unproven` and cannot enter a supported path. The
-deterministic browser reference starts with the first function and lands its
-fixtures before or with the Falcon slice. Use its controlled experiments to
-identify the function's role, inputs, state effects and likely target seam, but
-promote a result to the record only when DOS capture or other graded DOS
-evidence confirms it.
+For each JavaScript or Falcon function, keep the F030Method §4.2 record
+with DOS build and range, observed effects, fixtures, implementation
+symbols and differences. Validate each counterpart and the cumulative
+route with the same DOS-derived fixtures. Start the headless reference
+with the first recovered function. Choose native reuse, implementation
+or bounded lowering per measured slice. Retain logical indexed pixels
+and palette together at the presentation seam.
+[F030Method §4.3a](../../method/METHOD.md#43a-use-javascript-as-the-executable-semantic-reference)
 
 ## Nothing without a source
 

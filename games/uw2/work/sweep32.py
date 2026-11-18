@@ -11,10 +11,13 @@ A function = linear disasm ending at ret/ret-imm with tracked stack balance
 enqueue new candidates. v1 anchors from functable.txt included.
 """
 import sys, bisect
+from pathlib import Path
 from capstone import *
 
+TIE_ROOT = Path(__file__).resolve().parents[2] / "tie"
+
 BASE, RBASE = 0x3F000, 0x7E000
-IMG = open(sys.argv[1] if len(sys.argv) > 1 else r'C:\Arbeit\F030TieFighter\work\z_tie_32.raw','rb').read()
+IMG = open(sys.argv[1] if len(sys.argv) > 1 else TIE_ROOT / 'work/z_tie_32.raw','rb').read()
 IMG_SIZE = len(IMG)
 END = BASE + IMG_SIZE
 assert IMG_SIZE == 0xBCD47, hex(IMG_SIZE)
@@ -23,7 +26,7 @@ assert IMG_SIZE == 0xBCD47, hex(IMG_SIZE)
 # garbage (0x3efff); paddr = image-relative offset (verified: paddr 0xA981A =
 # file 0xE881A = actual "You must run TIE.EXE" location). file = 0x3F000 + paddr.
 regions = []
-for line in open(r'C:\Arbeit\F030TieFighter\analysis\32bit\strings.txt', encoding='latin1'):
+for line in open(TIE_ROOT / 'analysis/32bit/strings.txt', encoding='latin1'):
     p = line.split()
     if len(p) >= 4 and p[1].startswith('0x'):
         off, ln = int(p[1],16), int(p[3])
@@ -38,7 +41,7 @@ def in_str(off_rel):
     return i >= 0 and starts_[i] <= off_rel < regions[i][1]
 
 anchors = {0x3F002:'entry', 0xAAE83:'crt-main'}
-for line in open(r'C:\Arbeit\F030TieFighter\analysis\32bit\functable.txt', encoding='latin1'):
+for line in open(TIE_ROOT / 'analysis/32bit/functable.txt', encoding='latin1'):
     if line.startswith('0x'):
         try: anchors.setdefault(int(line.split()[0],16),'v1')
         except: pass
@@ -155,14 +158,14 @@ def main():
         else:
             merged.append([st, en])
     tot = sum(b-a+1 for a,b in merged)
-    with open(r'C:\Arbeit\F030TieFighter\analysis\32bit\functable_v2.txt','w') as out:
+    with open(TIE_ROOT / 'analysis/32bit/functable_v2.txt','w') as out:
         for st in sorted(fns):
             en, why, origin = fns[st]
             out.write('0x%06x  %7d  %-12s %s\n' % (st, en-st+1, origin, why))
     print('functions: %d (orphans %d), union covered: %d/%d (%.1f%%), merged spans: %d' %
           (len(fns), orphans, tot, IMG_SIZE, 100.0*tot/IMG_SIZE, len(merged)))
     v1 = set()
-    for line in open(r'C:\Arbeit\F030TieFighter\analysis\32bit\functable.txt', encoding='latin1'):
+    for line in open(TIE_ROOT / 'analysis/32bit/functable.txt', encoding='latin1'):
         if line.startswith('0x'):
             try: v1.add(int(line.split()[0],16))
             except: pass

@@ -8,9 +8,15 @@ is scoped below. The captured tactical-screen presentation is a static display
 demonstration; scenario producers, input/timers and the turn loop are not
 connected. Documentation review does not rerun or promote these contracts.
 
+Use the Node fixtures as function-level checks for the headless JavaScript
+reference. Close the connected headless Poland replay before declaring
+gameplay supported. The browser contract lab uses the same recovered modules.
+Keep bounded lowering for measured routines and verify native performance
+separately. [F030Method §4.3a](../../../method/METHOD.md#43a-use-javascript-as-the-executable-semantic-reference)
+
 The translator/checkpoint tooling added on 2026-10-10 is recorded in
 [../analysis/x86-flag-validation.md](../analysis/x86-flag-validation.md) and
-[the shared implementation record](../../F030Method/analysis/stearcade-implementation.md).
+[the shared implementation record](../../../method/analysis/stearcade-implementation.md).
 The synthetic bench establishes no game-speed gain or gameplay support.
 
 DOS route: original launcher, no sound, real CuteMouse `/P`, standalone Poland,
@@ -31,7 +37,10 @@ DOS input/output fixtures. These are prerequisites, not independent gameplay.
 |---|---|---|
 | Selected DOS build, LE map | all functions | validated placement; preserve canonical sub IDs |
 | QEMU, MS-DOS, CuteMouse, no-sound disk | DOS route | pinned hashes and successful fresh-disk replay in loader notes |
-| `sub_00037216` GAME001 loader | `sub_00037E75` | raw reads captured; decoded globals and unit state open |
+| `sub_00038817` / `sub_00038C91` table producers | layer readers / SET/STM | selected boot resource and six surface allocations match DOS/JS/native (2026-10-23); CRT/error/production allocation seams open |
+| `sub_00039244` objective lists | scenario setup | Poland + five private cases match DOS/JS/native; 246 ordered nested layer calls match JS; GAME001 coordinate-list producer remains open |
+| `sub_00037216` GAME001 loader | `sub_00037E75` / class setup | selected inline unit loop: 198 raw reads produce 22 complete records/counters equal DOS/JS/native; header/configuration/equipment producers remain open |
+| `sub_0002A980` unit naming | GAME001 unit loop | 45 DOS cases match JS/native including ordinal wrap, truncation and full virtual pointer returns |
 | `sub_00037E75` SET/STM loader | geometry/rendering | 23 paired reads, globals/six arrays match JS and native; close input producers and other branches |
 | `sub_00010976` | loader centering | 7 shared DOS fixtures pass JS and m68k |
 | `sub_00048105` | display consumers | 5 shared DOS fixtures pass JS and m68k |
@@ -41,6 +50,7 @@ DOS input/output fixtures. These are prerequisites, not independent gameplay.
 | CRT strings/streams and resource allocation | both loaders | canonical inventory retained; contracts/target seams still open |
 | VESA480.DLL exports 6/7/11 | drawing | 16 shared DOS fixtures pass JS and native m68k (`gfx_copy_rect`, unclipped 1:1 copies only); clip/stretch/shadow refused as `Unproven`; Videl/chunky-to-planar display path open |
 | TACMAP.SHP/TGF and VESA480.DLL palette/mode exports | drawing | indirect dependencies remain required; preload/reuse and exports 0-5, 8-10, 12 contracts open |
+| `sub_000484D8` direct-layer reader | `sub_000485BE` / objective lists | 11 fresh DOS cases pass JS/native, including full pointer-bearing EAX/EDX and scratch globals; indirect wrapper and table/allocation producers open; see `analysis/functions/sub_000484D8.md` |
 | Input/timer initialization and callbacks | connected flow | DOS prerequisite understood; browser/m68k contracts not implemented |
 
 No reachable dependency is excluded merely because this trace missed it.
@@ -191,3 +201,156 @@ GAME001's 223 paired reads cover 447 bytes, 22 unit rows and all header fields
 (analysis/scenario-fields.md). Naming/derived-unit fields, country/equipment
 initialization, map-objective lists and complete parent side effects remain
 open. Class setup and its random transition are now implemented prerequisites.
+
+## Direct layer reader closure — 2026-10-10
+
+`sub_000484D8` is now a DOS-validated prerequisite in JavaScript and native
+68000 code. Eleven cases include one connected Poland witness and ten restored
+private DOS experiments. The complete sparse arenas and full EAX/EDX/EBX match
+in 4 MB Falcon030 Hatari (18,256,920 compared bytes); the browser contract lab
+runs the same cases. See [the function record](../analysis/functions/sub_000484D8.md).
+The high half of EAX retains virtual pointer bits after partial AL/AX loads.
+
+The original schedule missed the title-screen input on this run; the retained
+`work/routes/poland-layers.json` adds an 18-second title key and a 20-second
+settling interval before menu input. It reaches the tactical screen and all six
+expected resource opens on an unchanged disk. This is capture transport timing;
+simulation/input cadence remains Unproven.
+
+Next experiment (completed 2026-10-23 below): capture `sub_000485BE` and its indirect reader `sub_00048350`
+on this route, with full register/scratch-pointer output and table producers.
+This will distinguish direct and indirect layer contracts before integrating
+`sub_00039244` objective-list production. No playable route is promoted.
+
+
+## Layer dispatch closure — 2026-10-23
+
+`sub_000485BE` and `sub_00048350` now have JavaScript and native 68000
+counterparts. A fresh unchanged-disk Poland replay reached the tactical screen
+and all six expected resource requests. Twenty-two retained DOS witnesses
+(one connected wrapper call and 21 private calls) pass JavaScript and Falcon030
+4 MB Hatari: 36,513,840 bytes, including sparse arenas and full EAX/EDX/EBX.
+The connected call uses the direct path; indirect behavior is private-call
+evidence, not proof of its live table initialization. Function records:
+`analysis/functions/sub_000485BE.md` and `sub_00048350.md`.
+
+Use `node tests/layer-dispatch-reference.mjs` and
+`python3 tools/check-native-layers.py --dispatch --out build/layer-dispatch-new`.
+The browser lab consumes the same fixture. Existing direct-reader fixtures
+remain separate and are regression checked. No playable route is promoted.
+
+Next discriminating measurement: capture `sub_00039244` objective-list entry,
+return and nested layer requests in Poland, with the count/selector/pointer
+state they consume. Retain resulting lists and identify their table producers;
+then implement against DOS expectations. GAME001 decoded-unit producers and
+input/timers remain required. Go-Explore-style checkpoint/archive exploration
+is a candidate for later route discovery; controlled boundary experiments are
+the current tool. No learned world model supplies expected behavior.
+
+Shared preflight: DOS harness copies match. The ledger check initially found
+all 14 copies missing the generator's 20-line Windows Hatari driving note;
+there were no downstream-only edits. Regeneration preserves that master note
+alongside this session's register-dispatch lesson.
+
+Final regression: browser contract lab reports 118/118 results equal DOS;
+existing direct-reader native gate passes 11 cases/18,256,920 bytes. The four
+menu-route tests pass under `work/venv/bin/python` (system Python lacks
+Capstone). Shared generated-ledger check passes all 14 copies.
+
+
+## Objective lists and table initialization — 2026-10-23
+
+Implemented `sub_00038817`, `sub_00038C91` and `sub_00039244` in JavaScript
+and native 68000 code. Full contracts/differences:
+`analysis/table-initialization.md` and the three canonical function records.
+Fresh boot-to-Poland capture `work/qemu_out/objectives-20261023-3` is CAPTURED,
+unchanged disk, no problems. It witnesses both boot producers, all 16 reads
+covering TACMAP.TGF's 1,348 bytes, allocation/free ordering, and all 246 nested
+layer calls in the objective builder.
+
+Two boot cases pass JS/native (3,361,847 compared bytes); six objective cases
+pass JS/native (10,048,008 bytes). Poland produces eight ten-byte records,
+authored-objective side counts 1/2 and one owner-zero index. Empty maps,
+borders, mixed owners and duplicate authored coordinates have private DOS
+witnesses. The table dependency gate verifies 215 boot-produced count,
+selector, width and pointer bytes unchanged at the connected objective entry.
+This closes the measured producer edges at their function boundaries; it does
+not claim a connected JS/native boot or supported gameplay.
+
+Initialization's default selectors are read-only **object-1** bytes at offset
+2708F, resolved through the executable's LE fixup, not object-2 globals.
+Successful raw stream and zeroed allocation/free adapters remain explicit.
+The native table gate excludes 689 released/allocator-metadata bytes while
+checking every live requested payload. It does not invent DOS heap headers.
+Production executable import, allocator implementation, error paths and physical
+Falcon behavior remain open. Native table multiplication is scoped to maxima
+below FFFF (boot is 68/51; Poland uses 17/15).
+
+```text
+node tests/table-init-reference.mjs
+node tests/table-producer-chain.mjs
+node tests/objectives-reference.mjs
+python3 tools/check-native-layers.py --tables --out build/tables-new
+python3 tools/check-native-layers.py --objectives --out build/objectives-new
+```
+
+Next discriminating measurement: recover `sub_00037216`'s decoded-unit
+producers after its raw 14-byte records: capture `sub_0002A980` naming calls,
+equipment-field copies, derived clears and side counters at their input/return
+boundaries. Retain GAME001's authored-coordinate-list production alongside
+those outputs. The successful raw GAME001 reads are already identified;
+compare complete produced records rather than infer semantics from file fields.
+Input/timer contracts remain a separate required provider before gameplay.
+
+Final browser regression: 126/126 reference results equal DOS. Native checks
+pass the two boot cases, six objective cases, 22 dispatcher cases and eleven
+direct-reader cases. Four menu-route tests pass in the Capstone-enabled venv.
+The selector constant range is protected by the disassembler known-data guard;
+no new indirect seed is inferred from it.
+
+
+## Decoded unit producers — 2026-10-23
+
+The selected normal-scenario unit read/finalization loop now produces the DOS
+records in JS and native 68000 code. Canonical function identity remains
+`sub_00037216`: `_units` and `_unit_finalize` are explicitly bounded inline
+implementation aliases, not whole-loader ports or new DOS functions.
+`sub_0002A980` is a separately recovered complete naming function.
+See `analysis/unit-producers.md` and the two canonical function records.
+
+Fresh capture `work/qemu_out/unit-producers-20261023-4` is CAPTURED, unchanged
+disk, no problems, tactical screen reached. It retains all 198 field reads
+covering the 308 GAME001 row bytes and complete unit/counter boundaries.
+Forty-five naming cases, 32 finalizers and one complete unit-loop case pass
+JS/native (9,426,780 / 6,703,104 / 209,472 bytes). The unit array remains
+byte-identical at the downstream class-setup entry on this same DOS run.
+The browser lab now reports 204/204 results equal DOS.
+
+Naming retains the DOS ordinal rule, 19-byte cap, untouched tail bytes and
+stack-relative EDX return. Finalizers preserve primary/fallback equipment
+attribute selection, exact clears and wrapping side-counter decrements.
+Private cases cover additional active/reserve and campaign distinctions;
+Poland's full read-loop witness has 11/11 active units and no reserves.
+The optional random producer sub_0003AF00 is excluded by the measured mode-zero
+configuration and remains Unproven. Complete campaign temporary destinations,
+nonzero reserve read loops and error/short-read paths are not promoted.
+
+Native aliases compare complete game memory effects; their target call ABI
+does not claim equality of arbitrary inline DOS volatile registers. An explicit
+binary-read adapter supplies only raw bytes and verifies request order/shape/
+stream. Equipment/suffix inputs and pre-loop header state remain captured
+prerequisites until their connected producers are ported. No playable route
+or whole sub_00037216 verification is claimed.
+
+```text
+node tests/unit-producers-reference.mjs
+python3 tools/check-native-layers.py --unit-names --out build/unit-names-new
+python3 tools/check-native-layers.py --unit-finalizers --out build/unit-finalizers-new
+python3 tools/check-native-layers.py --unit-records --out build/unit-records-new
+```
+
+Next discriminating measurement: identify and capture equipment/country-table
+initialization and the two `sub_00038FB1` no-dialog calls immediately preceding
+the unit loop. Retain complete table/pointer outputs and derived globals, then
+close the remaining GAME001 header/date/difficulty/outer-loader effects.
+Input/timer contracts remain required before connecting playable flow.

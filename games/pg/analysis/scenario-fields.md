@@ -46,7 +46,31 @@ It also computes side averages at 1DD92/1DD94. Difficulty dispatch changes
 178CC/178CE through integer arithmetic. Every producer/branch must be closed
 before the complete scenario loader can enter supported connected flow.
 
-Next contract: sub_00063375 seed pointer, sub_0006337B random transition,
-sub_0006339F seed store. An unchanged DOS capture plus boundary seeds and a
-chained sequence will distinguish full 32-bit state from narrowed outputs.
-Never substitute JavaScript Math.random or emulator wall time for these calls.
+RNG and class-setup prerequisites now have DOS/JavaScript/native fixtures (see
+`analysis/functions/sub_0003AFF3.md`). Direct-layer reader `sub_000484D8` also
+passes eleven DOS fixtures; full EAX retains pointer bits after its partial
+loads (`analysis/functions/sub_000484D8.md`). This does not yet close the
+indirect layer wrapper or map-dependent list production.
+
+Next contract: `sub_000485BE` / `sub_00048350` layer dispatch, then
+`sub_00039244` objective-list production. Capture complete register outputs,
+scratch pointers and input table producers on the measured Poland route;
+raw cell values alone cannot establish the wrapper contract.
+
+
+2026-10-23 update: wrapper/indirect dispatch, objective production and the two
+boot table producers now have selected DOS/JavaScript/native contracts. See
+`functions/sub_00039244.md` and `table-initialization.md`. The same-route table
+dependency check closes 215 count/selector/width/pointer bytes; this is not a
+complete GAME001 loader or playable flow. Next measure the named unit/name/
+equipment producers above against complete final records.
+
+
+2026-10-23 decoded-unit update: the normal-scenario inline loop now consumes
+all 198 original row-field reads and produces all 22 complete unit records and
+side counters equal in DOS/JS/native. `sub_0002A980` naming has 45 witnesses;
+active/reserve finalization has 32. The complete record array is unchanged at
+`sub_0003AFF3` entry on the same run. See `unit-producers.md` and
+`functions/sub_00037216.md` for exact subranges, aliases and remaining scope.
+This does not close equipment/country initialization, the preceding
+`sub_00038FB1` calls, header/date/difficulty code or the whole scenario loader.

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Import, sync and check the publication copy of the F030 DOS ports.
+"""Import, register and check sources for the F030 DOS ports.
 
-The development homes are the sibling repositories (../F030Comanche, ../F030POR, ...); this repository holds a
-screened copy of their committed sources under games/<game>/ (and F030Method's shared layer under method/).  Only
-committed content is read, never a private working tree.  docs/publication-inventory.json records a decision for
+Development happens under games/<game>/ and method/. The inventory preserves the provenance of
+their initial imports and tracks publishable paths. docs/publication-inventory.json records a decision for
 every path of every imported commit:
 
     candidate    copied here; source, tool or documentation whose ownership and license review is pending
@@ -11,9 +10,10 @@ every path of every imported commit:
     exclude      text that looks like the game itself (disassembly, decompiler output, data tables) or vendor content
 
     python3 tools/publication.py init <game>|--all          first import of a source's HEAD
-    python3 tools/publication.py sync <game>|--all [--apply] [--accept PATH] [--to REV]
+    python3 tools/publication.py sync <game>|--all [--apply] [--to REV]
+    python3 tools/publication.py register PATH [PATH ...]  screen new files under games/ or method/
     python3 tools/publication.py stage                      index exactly the candidates and the owned files
-    python3 tools/publication.py status                     imported commit vs. each source's HEAD
+    python3 tools/publication.py status                     port development location and import revision
     python3 tools/publication.py check [--history] [--ready]
     python3 tools/publication.py import-local <game>        restore local-only files from the private checkout
 
@@ -46,6 +46,7 @@ SOURCES = {
     "magiccarpet": ("F030MagicCarpet", "games/magiccarpet"),
     "icr": ("F030ICR", "games/icr"),
     "wc1": ("F030WC1", "games/wc1"),
+    "frontier": ("F030Frontier", "games/frontier"),
     "method": ("F030Method", "method"),
 }
 
@@ -62,6 +63,7 @@ LOCAL_PARTS = {
     "assets": "supplied game media",
     "img": "disk images and DOS installation media",
     "captures": "recorded capture of the original",
+    "oracle": "local DOS oracle data",
     "fixtures": "fixture recorded from the original",
     "ghidra": "Ghidra project database",
     "ghidra_export": "decompiler/disassembler export of the game program",
@@ -83,7 +85,8 @@ LOCAL_PARTS = {
 LOCAL_TOP = {"reference": "copy of another repository's files"}
 # Vendored third-party trees: their own licenses, not ours to relicense; recorded as excluded.
 VENDOR_PARTS = {"dos32a": "vendored DOS/32A extender source (own license)",
-                "zrdx": "vendored ZRDX extender source (own license)"}
+                "zrdx": "vendored ZRDX extender source (own license)",
+                "jjffe": "vendored JJFFE source"}
 # File-name patterns (matched against the base name) for content recovered from or recorded off the original.
 NAME_RULES = [
     (re.compile(r"(?i)strings?(?:_decoded)?\.txt$"), "exclude", "string dump extracted from the game program"),
@@ -107,6 +110,10 @@ def git(*args, cwd=ROOT, **kw):
 
 def source_dir(key):
     return ROOT.parent / SOURCES[key][0]
+
+
+def integrated(meta):
+    return meta.get("development") == "integrated"
 
 
 def inventory():
@@ -293,6 +300,9 @@ def sync(keys, to="HEAD", apply=False):
         if not meta:
             print("%s: not imported; use init" % key)
             continue
+        if integrated(meta):
+            print("%-12s develops in %s" % (key, prefix))
+            continue
         src = source_dir(key)
         since = meta["source_commit"]
         target_commit = git("rev-parse", "--verify", to + "^{commit}", cwd=src).decode().strip()
@@ -369,16 +379,54 @@ def accept(pub, note):
     overridden; only a failed content screen can."""
     manifest = inventory()
     r = next((r for r in manifest["files"] if r["path"] == pub), None)
-    if not r or r["decision"] != "exclude" or r["reason"] in VENDOR_PARTS.values():
+    fixed_exclusions = set(VENDOR_PARTS.values()) | {reason for _, _, reason in NAME_RULES}
+    if not r or r["decision"] != "exclude" or r["reason"] in fixed_exclusions:
         raise SystemExit("%s: not an excluded path whose content screen can be reviewed" % pub)
     key = next(k for k, (_, d) in SOURCES.items() if pub.startswith(d + "/"))
-    data = read_blobs(source_dir(key), [r["git_object"]])[r["git_object"]]
+    if integrated(manifest["sources"][key]):
+        target = ROOT / pub
+        if target != target.resolve():
+            raise SystemExit("%s: expected a regular path in this checkout" % pub)
+        data = target.read_bytes()
+        if hashlib.sha256(data).hexdigest() != r["sha256"]:
+            raise SystemExit("%s: changed since screening; register the current file first" % pub)
+    else:
+        data = read_blobs(source_dir(key), [r["git_object"]])[r["git_object"]]
     manifest.setdefault("reviewed", {})[pub] = {"sha256": r["sha256"], "screen": r["reason"], "note": note}
     r["decision"], r["reason"] = "candidate", "accepted after review: " + note
     write_file(ROOT / pub, data, r["git_mode"])
     write_inventory(manifest)
     print("accepted %s; stage it and run check" % pub)
     return 0
+
+
+def register(paths):
+    """Screen new or previously excluded files edited in the development tree."""
+    manifest = inventory()
+    records = {r["path"]: r for r in manifest["files"]}
+    prefixes = [meta["directory"] + "/" for meta in manifest["sources"].values() if integrated(meta)]
+    status = 0
+    for name in paths:
+        target = ROOT / name
+        if not target.is_file() or target.absolute() != target.resolve():
+            raise SystemExit("%s: expected a regular path in this checkout" % name)
+        rel = target.relative_to(ROOT).as_posix()
+        prefix = next((p for p in prefixes if rel.startswith(p)), None)
+        if prefix is None:
+            raise SystemExit("%s: expected a path under an integrated source directory" % name)
+        data = target.read_bytes()
+        decision, reason = classify(rel[len(prefix):], data, rel, manifest.get("reviewed"))
+        prior = records.get(rel)
+        if decision != "candidate":
+            status = 1
+        if not prior or prior["decision"] != "candidate" or decision != "candidate":
+            mode = "100755" if target.stat().st_mode & 0o111 else "100644"
+            oid = git("hash-object", "--stdin", input=data).decode().strip()
+            records[rel] = record(rel, mode, oid, data, decision, reason)
+        print("%s: %s (%s)" % (rel, decision, reason))
+    manifest["files"] = list(records.values())
+    write_inventory(manifest)
+    return status
 
 
 def stage():
@@ -404,12 +452,16 @@ def show_status():
         if not meta:
             print("%-12s not imported" % key)
             continue
-        src = source_dir(key)
-        head = git("rev-parse", "HEAD", cwd=src).decode().strip()
-        behind = int(git("rev-list", "--count", "%s..%s" % (meta["source_commit"], head), cwd=src).decode())
         n = sum(1 for r in manifest["files"] if r["path"].startswith(prefix + "/") and r["decision"] == "candidate")
-        print("%-12s %-18s %s  %4d files  %s" % (key, repo, meta["source_commit"][:12], n,
-                                                 "current" if not behind else "%d commits behind" % behind))
+        src = source_dir(key)
+        if integrated(meta):
+            state = "integrated"
+        elif not (src / ".git").exists():
+            state = "source unavailable"
+        else:
+            behind = int(git("rev-list", "--count", "%s..HEAD" % meta["source_commit"], cwd=src))
+            state = "%d commits behind" % behind if behind else "current"
+        print("%-12s %-18s %s  %4d files  %s" % (key, repo, meta["source_commit"][:12], n, state))
     return 0
 
 
@@ -484,6 +536,8 @@ def import_local(key):
     meta = manifest["sources"].get(key)
     if not meta:
         raise SystemExit("%s is not imported" % key)
+    if integrated(meta):
+        raise SystemExit("%s is integrated; restore local files from its standalone backup" % key)
     src, prefix = source_dir(key), SOURCES[key][1]
     todo, skipped = [], []
     for r in manifest["files"]:
@@ -523,6 +577,8 @@ def main():
     acc = sub.add_parser("accept", help="publish an excluded path after reviewing it; bound to its current content")
     acc.add_argument("path")
     acc.add_argument("note", help="the evidence that it is not game content")
+    reg = sub.add_parser("register", help="screen new files under games/ or method/")
+    reg.add_argument("paths", nargs="+")
     sub.add_parser("status")
     sub.add_parser("stage")
     c = sub.add_parser("check")
@@ -537,6 +593,8 @@ def main():
         return sync(keys_of(a), a.to, a.apply)
     if a.command == "accept":
         return accept(a.path, a.note)
+    if a.command == "register":
+        return register(a.paths)
     if a.command == "status":
         return show_status()
     if a.command == "stage":

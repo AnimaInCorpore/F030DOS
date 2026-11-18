@@ -13,11 +13,12 @@ closure are not automatically slice dependencies.
 
 | Dependency | Authority / owner | Consumer check |
 |---|---|---|
-| Port policy | `F030Method/METHOD.md` | Review the active slice against the relevant gates; no copied policy fork |
-| Technique ledger | `F030Method/gen_cross_project.py`, `BODY` and `ADOPT` | `python3 gen_cross_project.py --check` from F030Method |
-| Shared DOS harness | `F030Method/dos/`, the four files in `dos/sync.py`'s `SHARED` | `python3 dos/sync.py`, then the affected game's build/boot/capture check |
-| Execution telemetry | `F030Method/dos/trace/` | Build against the actual QEMU plugin API and validate a known executed range, address mapping and output flush; see `dos/trace/README.md` |
-| Shared flag/checkpoint/profile analysis | `F030Method/validation/` (import in place) | `python3 -m unittest validation.test_validation`; validate each consumer's graph/trace adapter and retain independent DOS gates; see `validation/README.md` |
+| Port policy | `method/METHOD.md` | Review the active slice against the relevant gates; no copied policy fork |
+| Technique ledger | `method/gen_cross_project.py`, `BODY` and `ADOPT` | `python3 gen_cross_project.py --check` from `method/` |
+| Shared DOS harness | `method/dos/`, the four files in `dos/sync.py`'s `SHARED` | `python3 dos/sync.py`, then the affected game's build/boot/capture check |
+| Execution telemetry | `method/dos/trace/` | Build against the actual QEMU plugin API and validate a known executed range, address mapping and output flush; see `dos/trace/README.md` |
+| Headless JavaScript reference and replay | The game's versioned contracts, pinned JS runtime and source fixtures | Run the documented offline command, verify source build and guest checkpoint phase, and compare the same ordered state, event and video records on every supported target |
+| Shared flag/checkpoint/profile analysis | `method/validation/` (import in place) | `python3 -m unittest validation.test_validation`; validate each consumer's graph/trace adapter and retain independent DOS gates; see `validation/README.md` |
 | Game installation, launch and probes | Each game's builder, launcher and analysis tree | Rebuild from identified media and replay its documented route with the required settings |
 | Source media, DOS, BIOS/TOS and emulator images | Locally supplied inputs and their provenance records | Hash and identify the actual selected files; retain a reproducible staging recipe |
 | Host analysis and target build tools | The selected installation or source checkout | Record executable/version/build options and run the relevant parser, assembly or linking check |
@@ -66,7 +67,7 @@ shell alias is available in a child script. This is a host mechanism boundary,
 not a change to game semantics.
 
 Keep artifact lineage alongside the results: media → installed/unpacked
-executable → loader map → capture → canonical fixture → browser/target result.
+executable → loader map → capture → canonical fixture → headless JavaScript/native result.
 Record converter revision/options, source hashes and target/format tags on
 caches. A changed source, map, capture setting or converter makes dependent
 results stale until rechecked. Keep previous fixtures as evidence; never
@@ -108,7 +109,7 @@ project-specific target requirements remain binding.
 ## Change a shared dependency in a reviewable order
 
 1. **Inspect before writing.** Check git status in the provider and affected
-   consumers. From F030Method, run `python3 gen_cross_project.py --check` and
+   consumers. From `method/`, run `python3 gen_cross_project.py --check` and
    `python3 dos/sync.py`. Diff every unexpected mismatch and upstream local
    corrections before regenerating or pushing.
 2. **Define the impact.** Name changed contracts, affected consumers, the

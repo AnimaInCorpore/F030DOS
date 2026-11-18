@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 DOSBOX=${DOSBOX:-$(command -v dosbox-staging || command -v dosbox || true)}
-ASM56K=${ASM56K:-"$ROOT/../F030Comanche/tools/toolchain/asm56k"}
+ASM56K=${ASM56K:-"$ROOT/../../../F030Arcade/third_party/asm56k"}
 BUILD="$ROOT/build/dsp-c2p"
 
 [ -n "$DOSBOX" ] && [ -x "$DOSBOX" ] || {

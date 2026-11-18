@@ -53,7 +53,7 @@ by evidence. The LE object table, page map, fixups and measured placement are
 now recorded in [analysis/executable.md](analysis/executable.md); use that map
 for bounded 32-bit listings rather than inferring an origin from bytes.
 
-Read [`../F030Method/METHOD.md`](../F030Method/METHOD.md) and the generated
+Read [`../F030Method/METHOD.md`](../../method/METHOD.md) and the generated
 [`analysis/cross-project.md`](analysis/cross-project.md) before widening the
 analysis.
 

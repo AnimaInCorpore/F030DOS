@@ -1,5 +1,44 @@
 # DOS-to-Falcon porting plan
 
+## Every menu option worked once, and the bar's way out ported (2026-10-19)
+
+`work/bot/menu_sweep.py` works every line of the main menu, the mission flow
+and the in-flight options bar once, on the 68060 OPL2 image under the
+F030Arcade Hatari (build-ucrt64, 2.6.1-devel of 2026-09-09, EmuTOS 060
+profile, `--dsp emu`), and records the settings block, the variables each
+option drives, a screenshot and, for picture options, a pixel difference
+against an unchanged interval. It runs on Windows through `work/bot/fsession.py`
+(see `work/bot/README.md`). Result after the fix below: 43 pass, 4 inert by
+design.
+
+* **Pass:** Your Stats, RAH-66 Overview, Credits, Demo, Choose Another Pilot
+  and the name box, campaign select, the mission list with its locked-row box,
+  briefing reject and accept; in flight Esc and Return to Game, About, Save
+  Menu Settings (`COMANCHE.MNU` rewritten, 35 bytes), Abort Mission (the
+  debrief, Esc to the menu), both Exit to DOS (the program ends through
+  GEMDOS), Detail High/Medium/Low, Clouds and Small Pixels (3,100-6,300
+  pixels of the flight picture change once the bar closes), the three Sound
+  and three Music radios (`snd_mode`/`snd_curve`, the music master 0xFA/0x73
+  and 0x5000/0x4000), Keyboard, ThrustMaster WCS, Artificial Horizon, HID
+  Indicators and HID Compass, and the KYLE column with Fix Damage and Reload.
+* **Inert by design:** the three joystick radios and Calibrate Joystick "J" -
+  stored, the port reads the keyboard only. Rotor Control flips its byte,
+  which nothing reads (no pedal device, `demo.s`).
+* **Fixed - the bar's way out.** The first sweep found Detail, Clouds and Small
+  Pixels without effect in flight: the settings byte changed but
+  `dtl_cached`, `sky_enabled` and `terrain_lowres` did not. In the original
+  both exits, Return to Game (`00026E1C jmp 0002615C`) and Esc (`00026153`
+  falls into `0002615C`), run `0002615C-0002628D`: the make-code latch clear,
+  the controller bytes, the sky fills, the 96/192-column marcher and the
+  `.DTL` reload against its cache, the music resend and `00001C79`; the Esc
+  handler then restarts the rotor sound (`0001999D`). The port ran only the
+  resend (and Return to Game not even the rotor), so the options took effect
+  at the next program start. `src/menu.s` `menu_bar_exit` now runs the
+  sequence from both exits; `[00025DD2]`/`[00025DD3]` are left out because
+  their readers are the stopped analogue path `00018A06`. Record
+  `menu-options-bar-exit`: 60 DOS cases from `work/dos_call.py bar-exit`
+  agree with the JavaScript `optionsBarExit`.
+
 ## Native correction verified from DOS (2026-10-10)
 
 Native checks now cover debrief arithmetic and object collisions.
@@ -401,11 +440,12 @@ hash and canonical range, evidence/observation, recovered purpose and full
 contract, DOS fixtures, browser and Falcon symbols, and a difference ledger
 against DOS. State and prove even “no difference”; unresolved differences are
 `Unproven`. A 68030 source comment may link to the record but cannot replace it.
-The deterministic browser reference is mandatory from the first function, but
-the DOS route trace comes before source generation. Use browser experiments to
-exercise and compare the traced role, inputs, side effects and Falcon seam;
-confirm the result against the route witness before recording it. Its fixtures
-land before or with the Falcon half of every supported slice.
+Trace the DOS route first. Land a connected headless JavaScript replay and
+its source-validated fixtures before or with each supported native slice.
+Optimize terrain, audio and other hot routines at verified boundaries. Preserve
+the original function IDs and any state or ordering observed across a fused
+boundary. Independently replay the 68030, 68060 and DSP configurations in scope.
+The browser uses the same recovered contracts as the headless runner.
 Helpers inherit the parent DOS address only when the record says that
 explicitly; Falcon/TOS platform replacements use `N/A - platform replacement`.
 A ported function may combine or split DOS routines when the record explains
@@ -420,7 +460,7 @@ file comment.
 | 1. Structural recovery | Resolve indirect control flow and classify startup, main-loop, file, timer, input, renderer, mission, object, UI, sound, and network regions. | Every routine exercised by startup and the selected first mission is named or classified with evidence. |
 | 2. Dynamic oracle | Trace the original after its protected-mode handoff. Record file operations, decoded records, call order, state snapshots, fixed-point values, renderer inputs, indirect targets, and frame order under repeatable actions. | A durable route manifest names the reached DOS functions/data/resources and can replay startup, menu selection, mission load, and several scripted frames. |
 | 3. Falcon boundaries | Define small interfaces for memory, files, timing, input, video, diagnostics, sound, and networking. | Game-side modules contain no direct DOS, extender, or PC hardware dependency. |
-| 4. Browser-backed, address-mapped 68030 port | Generate the JavaScript and M68k sources from the traced route, then port leaf routines and subsystem coordinators while keeping the x86-to-68k map, route manifest, and difference ledger current. | Each supported function has DOS → browser fixtures, browser → target checks, and a route witness; each completed subsystem passes its decoder, state, or frame comparison before integration. |
+| 4. Address-mapped native port | Recover function contracts from the traced route, execute them in headless JavaScript and choose native implementation or bounded lowering for each target. Maintain the x86-to-68k map and difference ledger. | Source capture, connected headless replay and the declared native target match at the same guest checkpoints. |
 | 5. First playable mission (deferred) | Integrate missions, flight state, terrain and objects, weapons, collisions, HUD, menus, and completion/failure paths on the CPU renderer only after their DOS contracts and fixtures are recovered. | One mission can be started, played, won or lost, and restarted without sound; this is not the current browser milestone. |
 | 6. Rendering fidelity | Recover the original palette, projection/detail constants, terrain traversal, clipping, sprite composition, and presentation timing. | Fixed cameras and scripted sequences match golden state and image evidence within documented platform differences. |
 | 7. Measured DSP acceleration | Profile the correct CPU build and move only regular terrain hot paths to the DSP. Keep the CPU oracle and fallback. | DSP output matches the CPU path and improves measured frame time on the target hardware profile. |

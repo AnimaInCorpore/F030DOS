@@ -85,7 +85,7 @@ P3 header's declared `0x9AA84`-byte memory image.
 
 `re/seeds.txt` is reserved for indirect targets supported by evidence. Keep
 protected-mode and appended-region seeds out until their address model is
-measured. Read [`../F030Method/METHOD.md`](../F030Method/METHOD.md) and the
+measured. Read [`../F030Method/METHOD.md`](../../method/METHOD.md) and the
 generated [`analysis/cross-project.md`](analysis/cross-project.md) first.
 
 ## DOS oracle

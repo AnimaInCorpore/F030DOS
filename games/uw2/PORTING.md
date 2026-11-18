@@ -311,13 +311,12 @@ function's contract or implementation rather than hidden in a broad runtime
 compatibility layer. Shared behavior belongs in `src/common/`; DOS, Videl,
 and other hardware substitutions belong at the target seam.
 
-The deterministic browser reference starts with the function record, before or
-with the Falcon implementation. Its controllable state/framebuffer experiment
-is the convenient way to identify a function's role, inputs, side effects,
-coupling and likely Falcon seam; it creates hypotheses, not authority. A
-finding joins the record only when a DOS capture, disassembly fact, or other
-graded DOS evidence confirms it. The same fixture then proves DOS → browser →
-Falcon equality; a Falcon-only function cannot enter a supported path.
+Start the headless JavaScript reference with the function record. Check
+its contract and connected replay against retained DOS evidence. Run the
+same fixtures on the Falcon at matching guest phases. The canvas intro remains
+a project deliverable and should use the same recovered modules and scheduler.
+Native code can change layout or instruction selection where the contract
+establishes the same observable effects.
 
 ### m68k implementation gate — no guessed output
 
@@ -366,7 +365,8 @@ and runtime timer-slot periods. The port must capture/replay those DOS values
 and preserve the original tick/input/frame ordering. It must not assume that a
 60 Hz browser or monitor refresh is the DOS game tick.
 
-The browser's deterministic runner must own simulation ticks.
+The deterministic JavaScript runner owns simulation ticks for both headless
+and browser replay.
 `requestAnimationFrame`, `Date`, `performance.now`, host timers, and physical
 VBL may pace presentation of an already scheduled replay, but may not define
 game-flow order or silently drop, duplicate, accelerate, or delay authoritative
@@ -410,16 +410,16 @@ pixel encoding or archive emission.
 
 1. **Maintain the function-record ledger and analysis fixtures** — every
    supported function records its DOS contract and difference ledger, and the
-   browser experiment or analysis fixture lands before or with the Falcon half.
+   headless JavaScript replay and its fixtures land before or with the Falcon half.
    The canvas runtime does not load fixture manifests or report their status.
    Extend the audit whenever a target artefact, unproven claim, or observed DOS
    difference is added (METHOD.md §4.2–§4.3a).
-2. **Keep the browser reference runnable.** `browser/index.html` is the
-   convenient first test vehicle: the same supported function path must run
-   without Falcon hardware. Within a page, cache hits and persistent reloads
-   must expose the same bytes; `?fs=memory` selects the clean in-memory mode.
-   Its host adapter is the only place allowed to fetch or import files; the
-   semantic core remains on the virtual DOS filesystem.
+2. **Keep the headless replay and browser adapter runnable.** Grow an
+   offline command from the recovered cutscene modules and in-memory DOS
+   filesystem. Replay the cumulative route at named guest updates and check
+   indexed frames with their palette. The existing `browser/index.html` stays
+   the display path. Its host adapter imports original data, and `?fs=memory`
+   selects in-memory file handling for the page.
 3. **The target seam for renderers.** `src/common/` is target-neutral
    and 68000-clean, `src/target/<name>/` the only code that turns indices into
    hardware pixels, seam at an **8-bit indexed surface**. UW2's own pipeline

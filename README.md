@@ -2,16 +2,17 @@
 
 DOS games ported to the Atari Falcon030. Each port starts from the shipped DOS
 executable: its functions are recovered, their behaviour is measured on the
-original running in an emulator (the DOS oracle), checked in a JavaScript
-reference, and re-implemented in 68030 code (and DSP56001 code where the
-picture or sound needs it). The original's data is read from the player's own
+original running in an emulator (the DOS oracle) and checked in a headless
+JavaScript replay. The native 68030 and DSP56001 implementations run the same
+fixtures on their declared targets. A browser build uses that reference when
+the port declares browser support. The original's data is read from the player's own
 copy at run time; none of it is part of this repository.
 
 This project is developed with AI coding agents (Claude Code): much of the
 analysis, tools, runtimes and documentation was written by them under the
 author's direction. Correctness is checked against the DOS original rather
-than taken on trust; [method/METHOD.md](method/METHOD.md) is the procedure
-every port follows.
+than taken on trust. The [shared development method](method/METHOD.md)
+describes the evidence and validation required for each port.
 
 **Status: preview.** None of the games is complete. Licence: the Comanche
 port (`games/comanche`) is GPL-3.0-or-later ([its COPYING](games/comanche/COPYING)),
@@ -35,6 +36,7 @@ repository was screened is in [docs/PUBLICATION.md](docs/PUBLICATION.md).
 | Lands of Lore (1994) | [games/lol](games/lol/README.md) | startup/resource analysis, EMC2 script framing, palette blend; no port slice yet |
 | Magic Carpet (1994) | [games/magiccarpet](games/magiccarpet/README.md) | LE/fixup recovery, screen/font/sprite formats; original stops at the mouse-driver gate |
 | IndyCar Racing (1994) | [games/icr](games/icr/README.md) | install/track layout, DOS practice driving, textured-span hot loop identified; no runtime |
+| Frontier: First Encounters (1995) | [games/frontier](games/frontier/PORTING.md) | first cockpit and view changes verified in the DOS oracle; JavaScript and Falcon replay open |
 
 The states follow F030Method's review of 2026-10-10 and each port's own
 README; they are measured in the patched Hatari of F030Arcade, not on a real
@@ -66,10 +68,11 @@ is still listed.
 
 ## Where development happens
 
-This repository is a screened copy. Each port is developed in its own
-repository (F030Comanche, F030F29, F030POR, F030WC1, ... next to this checkout) and the
-shared method in F030Method; `tools/publication.py` imports their committed
-sources and keeps out everything that is the game or derived from it:
+Develop the ports in `games/` and the shared method in `method/`. The
+publication inventory records the commits imported from the former standalone
+repositories. Register new files in either directory with
+`python3 tools/publication.py register <path> ...` and run
+`make check` before committing. Keep these files local:
 
 - game media, disk images and DOS installation media;
 - extracted, unpacked or converted game data, string dumps and recorded
@@ -84,16 +87,12 @@ decision and the reason for every path of every imported commit.
 
 ## Layout
 
-    games/<game>/        one port, as imported from its repository
-    method/              F030Method: METHOD.md, CROSS-PROJECT.md, the DOS-oracle harness (dos/), validation/
-    tools/publication.py import, sync and check the screened copy
+    games/<game>/        port source, tools and documentation
+    method/              shared policy, technique ledger, DOS-oracle harness and validation
+    tools/publication.py register and verify publishable source
     tools/release.py     packs a release
     docs/                publication status and inventory; go-explore.md, the testing method
     Makefile             build / run / release
-
-Links between the ports' documents still use the development layout
-(`../F030Method/...`, `../F030Arcade/...`); in this repository F030Method is
-`method/`.
 
 ## Requirements
 
@@ -146,12 +145,11 @@ create v<version> release/F030DOS-<version>.zip`) with short notes: what is
 new, what is fixed, and how it was measured. Update the Download section
 above in the same commit as the tag.
 
-## Keeping the copy current
+## Checking changes for publication
 
 ```sh
-make status                               # imported commit vs. each repository's HEAD
-python3 tools/publication.py sync comanche          # dry run: what would change
-python3 tools/publication.py sync comanche --apply  # copy / merge / withdraw, update the inventory
-python3 tools/publication.py stage                  # index exactly the candidates
-make check                                # mechanical publication checks
+make status                                     # import provenance and development location
+python3 tools/publication.py register <path>      # screen new port or method source
+python3 tools/publication.py stage                # index candidates and repository-owned paths
+make check                                       # mechanical publication checks
 ```

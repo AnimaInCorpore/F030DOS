@@ -25,9 +25,9 @@ presentation cadence, not recovered DOS timing.
 
 The page uses persistent mode when IndexedDB and WebCrypto are available. It
 stores imported bytes in a versioned IndexedDB database and path/size/source
-variant/SHA-256 metadata in localStorage. `?fs=memory` selects the clean
-headless/test mode; that mode uses only in-memory `Map` instances and disappears
-on reload.
+variant/SHA-256 metadata in localStorage. The page's `?fs=memory` mode uses
+in-memory `Map` instances that disappear on reload. The offline connected
+replay is tracked in the [porting plan](../PORTING.md#then-and-only-then-the-port).
 
 The source boundary is:
 

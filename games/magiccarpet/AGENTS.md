@@ -35,22 +35,27 @@ the original executable's runtime model and the Falcon seams are grounded.
    analysis before naming game subsystems.
 
 The shared method and technique ledger are authoritative:
-`../F030Method/METHOD.md` and `analysis/cross-project.md`.
+`../../method/METHOD.md` and `analysis/cross-project.md`.
 
 ## Mandatory function-level port policy
 
 When porting starts, the hashed shipped DOS executable and its captured
 execution are the sole behavioural authority. Reassembly, decompiler output,
-a recovered source tree, the browser reference, and 68000 code are evidence or
+a recovered source tree, the JavaScript reference, and 68000 code are evidence or
 implementations; none may overrule DOS. For every function represented in
 browser or target code, maintain the `METHOD.md` §4.2 function record: DOS
-identity and evidence, recovered contract and fixtures, browser/target symbols,
+identity and evidence, recovered contract and fixtures, JavaScript/target symbols,
 and an explicit difference ledger against DOS. Record and prove even “no
 difference”; an unresolved difference is `Unproven` and cannot enter a
-supported path. Start the deterministic browser reference with the first
-function; use its controlled experiments to identify function roles, contracts,
-side effects and Falcon seams, then confirm each finding against DOS before
-recording it. Land its fixtures before or with each supported target slice.
+supported path.
+
+Use the connected headless JavaScript replay as the reference gate
+(`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
+supported native slice, and run the same contracts on the target. Optimize
+within verified function or subsystem boundaries and retain source IDs,
+observable state and side effects. A browser adapter, when in scope, uses
+the same core and runner.
+
 ## Implementation-source links
 
 Every JavaScript/browser and 68000/m68k function source that implements or exposes a recovered DOS function must carry an adjacent comment or docstring linking to the durable function record and naming the disassembled DOS function symbol plus canonical range/entry (for example, `DOS: FUN_0000_1234; record: <stable-function-record>`). Use the same stable function ID in both implementation sources; a separate map or file-level comment is not enough. Code with no DOS counterpart must say `N/A - platform replacement` or `Target artefact` at the definition.

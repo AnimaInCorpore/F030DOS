@@ -19,7 +19,7 @@ translation is neither required nor sufficient.
 
 ## Shared method
 
-`../F030Method/METHOD.md` is authoritative. Work one vertical slice through
+`../../method/METHOD.md` is authoritative. Work one vertical slice through
 Decode → Disassemble + Prove → Understand → Port. Byte equality proves an
 encoding or reconstruction; it does not by itself prove code classification,
 runtime behaviour, or port fidelity. The generated `docs/CROSS-PROJECT.md`
@@ -41,11 +41,15 @@ purpose/contract and fixtures, implementation symbols, and a difference ledger
 against DOS. Reassembly, decompiler output and target code are evidence or
 implementations; the hashed DOS executable remains the behavioural authority.
 State and prove even “no difference”; an unresolved difference is `Unproven`
-and cannot enter a supported path. The deterministic browser reference starts
-with the first function. Use its controlled experiments to identify the
-function's role, contract, side effects and Falcon seam, then confirm each
-finding against DOS before entering it in the record; its fixtures land before
-or with every supported Falcon slice.
+and cannot enter a supported path.
+
+Use the connected headless JavaScript replay as the reference gate
+(`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
+supported native slice, and run the same contracts on the target. Optimize
+within verified function or subsystem boundaries and retain source IDs,
+observable state and side effects. A browser adapter, when in scope, uses
+the same core and runner.
+
 ## Implementation-source links
 
 Every JavaScript/browser and 68000/m68k function source that implements or exposes a recovered DOS function must carry an adjacent comment or docstring linking to the durable function record and naming the disassembled DOS function symbol plus canonical range/entry (for example, `DOS: FUN_0000_1234; record: <stable-function-record>`). Use the same stable function ID in both implementation sources; a separate map or file-level comment is not enough. Code with no DOS counterpart must say `N/A - platform replacement` or `Target artefact` at the definition.

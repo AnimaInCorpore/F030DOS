@@ -46,6 +46,7 @@
         xref    snd_apply_sound
         xref    music_radio, music_resend
         xref    flt_mission_end, exit_requested
+        xref    dtl_apply_settings, key_latch, key_queue, flight_rotor
 
         global  menu_text_draw, menu_text_width, menu_ink, menu_default_ink
         global  menu_ink_carry
@@ -53,7 +54,7 @@
         global  menu_hotspot_reset, menu_hotspot_count
         global  menu_hotspot_x, menu_hotspot_y, menu_hotspot_id
         global  menu_bar_draw, menu_open, menu_nav, menu_confirm, menu_init
-        global  menu_box, menu_fill, menu_message
+        global  menu_box, menu_fill, menu_message, menu_bar_exit
         xref    menu_about_text, menu_saved_text, menu_file_defaults
         xref    menu_repaired_text, menu_reloaded_text
         xref    mission_wounded, mission_wounded_max, flt_death_timer, player_death_cue
@@ -1039,7 +1040,8 @@ menu_confirm
         bra     .out
 .game_return
         clr.w   menu_open                       ; 00026E1B jmp 0002615C
-        jsr     music_resend                    ; the bar's exit, 0002627D
+        bsr     menu_bar_exit                   ; 0002616B-0002628D
+        jsr     flight_rotor                    ; 0001999D, after 00019998 returns
         bra     .out
 .game_abort
         clr.w   menu_open
@@ -1051,6 +1053,48 @@ menu_confirm
         bra     .out
 .out
         movem.l (sp)+,d0-d2/a0-a2
+        rts
+
+; ---------------------------------------------------------------------------
+; The options bar's way out, after its presentation. Both exits run it: Return
+; to Game (00026E1C jmp 0002615C) and Esc (00026153 falls into 0002615C); the
+; Abort and Exit lines jump elsewhere and never return. The caller, 00019998
+; in the Esc handler, then switches the rotor sound back on (0001999D), which
+; the two callers here do after it.
+;
+; DOS: flat 0002616B-0002628D, the bar exit, and 00001C79-00001C8C.
+; DOS symbol: loc_0002615C
+; Record: analysis/functions/browser-attract.md#menu-options-bar-exit
+; Port: clears the make-code latch, applies the settings the bar may have
+;   changed - the sky fills, the 96/192-column marcher and the .DTL reload,
+;   all in dtl_apply_settings - resends the music, and resets the key queue.
+; Preserved: the order, the reload only when the detail byte differs from its
+;   cache, and the latch cleared on both sides of the reload.
+; Difference: 0002615C-00026166 (00016E41 twice and the retrace 00015B78) put
+;   the VGA page back under the panel; this port composes every frame anew.
+;   0002617A-000261A8 derive [00025DD2] and [00025DD3] from the controller
+;   bytes; their only readers, 00018A1E and 00018D44, are the analogue device
+;   path 00018A06, which stays stopped (input.s), so the two bytes are not kept.
+; Kind: translated.
+; Status: ported; checked against 60 DOS cases through the JavaScript
+;   reference (optionsBarExit) and in Hatari by work/bot/menu_sweep.py.
+menu_bar_exit
+        bsr.s   .latch_clear                    ; 0002616B-00026178 rep stosd
+        jsr     dtl_apply_settings              ; 000261AF-00026278
+        jsr     music_resend                    ; 0002627D-00026283
+        clr.l   key_queue                       ; 00001C7E-00001C80
+        bsr.s   .latch_clear                    ; 00001C85-00001C8A
+        rts
+.latch_clear
+        move.l  a0,-(sp)
+        move.l  d0,-(sp)
+        lea     key_latch,a0                    ; edi = 0x1AF0
+        moveq   #$20-1,d0                       ; ecx = 0x20 dwords
+.zero
+        clr.l   (a0)+
+        dbra    d0,.zero
+        move.l  (sp)+,d0
+        move.l  (sp)+,a0
         rts
 
 ; Put the radio marks where the settings say, which is what 00025EA5 does

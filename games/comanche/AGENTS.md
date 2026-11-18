@@ -81,33 +81,24 @@ The project is a porting scaffold, not a source-compatible rebuild. Replace
 DOS-specific startup, memory management, protected-mode setup, and hardware
 access with Falcon/TOS implementations behind small interfaces.
 
-## Mandatory function records and browser reference
+## Function records and executable reference
 
-**JavaScript is the executable semantic reference in the middle.** Follow
-`../F030Method/METHOD.md` §4.3a: DOS execution → recovered contracts →
-DOS-validated JavaScript reference → native m68k implementing the same
-contracts. Both implementations link directly to the same DOS function record.
-A target game function cannot become supported before its JavaScript reference
-passes the DOS fixtures and the target passes those same contracts. JavaScript
-is not shipped as a Falcon runtime or mechanically translated into assembly;
-C-like pseudocode is an analysis aid, not a substitute for the executable
-reference. Keep DOS numeric and byte-order semantics explicit; hardware
-adapters retain their recorded Target artefact boundary. DOS always decides
-when either implementation disagrees.
+The shipped DOS binary and its captured execution are authoritative.
+Follow `../../method/METHOD.md` §4.2 and §4.3a. Keep the address map as an
+index and record each function's canonical DOS range and image hash, contract,
+fixtures, implementation symbols and difference ledger. Unresolved differences
+remain `Unproven` and outside the supported path.
 
-The hashed shipped DOS binary and its captured execution are the sole
-behavioural authority. The listing, `docs/X86-M68K-MAP.md`, parity renderers,
-and Falcon code are evidence or implementations; none may overrule DOS. The
-map remains the index, but every function represented in browser, 68030 or DSP
-code must also have the `METHOD.md` §4.2 function record: DOS identity and
-evidence, recovered purpose/contract and fixtures, implementation symbols, and
-an explicit difference ledger against DOS. Record and prove even “no
-difference”; an unresolved difference is `Unproven` and cannot enter a
-supported path. The deterministic browser reference is mandatory from the
-first function: use its controlled experiments to identify function roles,
-contracts, side effects and Falcon seams, then confirm each finding against DOS
-before recording it. Its fixtures land before or with every supported Falcon
-slice; CPU/DSP parity remains a local check, not a DOS oracle.
+Use the connected headless JavaScript replay as the reference gate
+(`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
+supported native slice, and run the same contracts on the target. Optimize
+within verified function or subsystem boundaries and retain source IDs,
+observable state and side effects. A browser adapter, when in scope, uses
+the same core and runner.
+
+Keep original numeric and byte-order semantics explicit. Platform adapters
+retain their recorded Target artefact boundaries. CPU/DSP agreement is a local
+target check. Use DOS evidence to establish the behaviour both must implement.
 
 ## The porting procedure
 
@@ -182,7 +173,7 @@ binary, its established disassembly name tied to the hashed image and verified
 entry/range. Target routine names and descriptive titles are aliases. Helpers
 retain the parent DOS ID and mapped range; merged routines list each DOS ID
 without dropping separate records. Target-only adapters are explicitly N/A;
-never invent a DOS ID for them. See `../F030Method/METHOD.md` §4.2.
+never invent a DOS ID for them. See `../../method/METHOD.md` §4.2.
 
 Every JavaScript/browser and 68000/m68k function source that implements or exposes a recovered DOS function must carry an adjacent comment or docstring linking to the durable function record and naming the disassembled DOS function symbol plus canonical range/entry (for example, `DOS: FUN_0000_1234; record: <stable-function-record>`). Use the same stable function ID in both implementation sources; a separate map or file-level comment is not enough. Code with no DOS counterpart must say `N/A - platform replacement` or `Target artefact` at the definition.
 
@@ -235,11 +226,11 @@ or acceptance checks. They are later phases.
   uses it for the CPU renderer checking the DSP renderer, which is a parity
   check between two of our own implementations and is not DOS ground truth.
 - `docs/CROSS-PROJECT.md` — the shared RE-technique ledger of the
-  projects in the `../F030Method/README.md` manifest. **Generated**
-  by `../F030Method/gen_cross_project.py` — edit the body there and re-run;
+  projects in the `../../method/README.md` manifest. **Generated**
+  by `../../method/gen_cross_project.py` — edit the body there and re-run;
   never edit the copy. Read it before inventing a method, and upstream
-  transferable findings from here the same way. The parent repo
-  (`../F030Method`) also holds `METHOD.md` (the family's four-phase
+  transferable findings from here the same way. The shared method directory
+  (`../../method/`) also holds `METHOD.md` (the family's four-phase
   decode → disassemble+prove → understand → port playbook) and the master
   copies of the shared QEMU DOS-oracle harness (`dos/`, with `sync.py`).
 

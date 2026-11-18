@@ -18,15 +18,20 @@ may overrule DOS. For every function represented in browser or target code,
 maintain the `METHOD.md` §4.2 function record: DOS identity and evidence,
 recovered contract and fixtures, browser/target symbols, and an explicit
 difference ledger against DOS. Record and prove even “no difference”; an
-unresolved difference is `Unproven` and cannot enter a supported path. Start
-the deterministic browser game runtime with the first function; the page itself
-must boot and run the game path. Use its controlled experiments to identify
-function roles, contracts, side effects and Falcon seams, then confirm each
-finding against DOS before recording it. Asset viewers and fixture panels are
-diagnostic overlays only. Land its fixtures before or with each supported
-target slice. The connected browser game path must reach UW2's real startup
-flow—main menu or deterministic attract mode—with all functions already marked
-supported; isolated function pages do not count.
+unresolved difference is `Unproven` and cannot enter a supported path.
+
+Use the connected headless JavaScript replay as the reference gate
+(`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
+supported native slice, and run the same contracts on the target. Optimize
+within verified function or subsystem boundaries and retain source IDs,
+observable state and side effects. A browser adapter, when in scope, uses
+the same core and runner.
+
+UW2's browser display remains a project deliverable. The connected headless
+route and the browser adapter use the same DOS input, file and presentation
+contracts. Extend the headless replay through the real startup flow as its
+functions are recovered. Isolated display fixtures establish only their own
+scope.
 
 Input I/O is a mandatory emulation boundary, not a second authority. A browser,
 host, or Falcon input layer must translate physical pointer/keyboard data into
@@ -102,7 +107,7 @@ recorded.
 | `work/` | Scripts, sweeps, modified copies for testing. |
 | `img/` | `uw2.hdd` (+ `.geom.json`) — bootable DOS 6.22 + UW2 disk, **works**; genuine DOS 6.22 install floppies. See `analysis/qemu-boot.md`. |
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
-| `PORTING.md` | **The plan** — phase status against `../F030Method/METHOD.md`, what is out of order, order of work. |
+| `PORTING.md` | **The plan** — phase status against `../../method/METHOD.md`, what is out of order, order of work. |
 
 ## Conventions
 
@@ -117,12 +122,12 @@ recorded.
   and verification scope (which files, how many checked). Corrections stay in the
   doc, dated, with the old (wrong) reading quoted. *(Convention borrowed from the
   TIE project — adopt it from day one rather than retrofitting it.)*
-- **Techniques shared by the thirteen projects in the `../F030Method/README.md`
+- **Techniques shared by the thirteen projects in the `../../method/README.md`
   manifest live in [`analysis/cross-project.md`](analysis/cross-project.md)**.
   Read it before inventing a method. It is generated
-  by `../F030Method/gen_cross_project.py` — edit the body there so all copies
+  by `../../method/gen_cross_project.py` — edit the body there so all copies
   stay in sync, and upstream transferable findings from here the same way.
-  The parent repo also holds the authoritative `METHOD.md` Decode →
+  `method/` also holds the authoritative `METHOD.md` Decode →
   Disassemble + Prove → Understand → Port playbook and the master
   DOS-oracle harness (`dos/`, with `sync.py`).
 - Verify reassembled output byte-for-byte against `work/extracted/`.
@@ -778,7 +783,7 @@ to be spotted in here.
      one verified type-8 `OBJECTS.GR` sprite and one `T64.TR` tile. The shared
      8-bit indexed surface contract is `src/common/indexed_surface.h`, and
      `analysis/pixel-fixtures.json` records source, logical-pixel and cache
-     hashes. The mandatory browser reference is now a canvas-only DOS cutscene
+     hashes. The browser adapter is a canvas-only DOS cutscene
      display in `browser/`: it imports only the connected cutscene files through
      the virtual DOS file boundary, renders the indexed/RGB565 display surface,
      and routes browser key events into the recovered BIOS queue. The boundary

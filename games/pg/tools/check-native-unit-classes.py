@@ -33,11 +33,11 @@ for span in fixture['output']['stateSpans']:
 expected.extend(struct.pack('<I',fixture['output']['eax']))
 (out/'unit-spans.bin').write_bytes(spans)
 (out/'expected.bin').write_bytes(expected)
-toolroot=ROOT.parent/'F030Arcade/third_party/chorensha/tools'
+toolroot=ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm=Path(os.environ.get('VASM',toolroot/'vasmm68k_mot_mac')).resolve()
 vlink=Path(os.environ.get('VLINK',toolroot/'vlink_mac')).resolve()
 hatari=Path(shutil.which(os.environ.get('HATARI','hatari'))).resolve()
-tos=Path(os.environ.get('TOS',ROOT.parent/'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos=Path(os.environ.get('TOS',ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 assemble=[str(vasm),str(ROOT/'src/target/falcon/unit-classes-fixture.s'),'-quiet','-Felf',
           '-m68000','-I'+str(ROOT/'src/common'),'-o',str(out/'unit.o'),'-L',str(out/'unit.lst')]
 link=[str(vlink),str(out/'unit.o'),'-q','-Rstd','-b','ataritos','-tos-flags','1',

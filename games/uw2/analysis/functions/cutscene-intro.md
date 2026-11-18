@@ -8,8 +8,8 @@ The ranges below are the byte ranges in that recovered, byte-exact image and
 the reassembled listing; they are not instruction-to-instruction translation
 units.
 
-The browser counterpart is required before a function enters this milestone's
-supported path. The complete recovered DOS inventory remains authoritative and
+The headless JavaScript counterpart must pass this milestone's fixtures
+before the function enters the supported path. The complete recovered DOS inventory remains authoritative and
 continues separately for functions not needed here.
 
 The browser's physical keyboard and pointer events are not DOS game input by

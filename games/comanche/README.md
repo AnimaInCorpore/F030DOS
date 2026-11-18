@@ -20,16 +20,14 @@ semantics. See [CPU compatibility and validation](analysis/functions/cpu-compati
 for requirements and the distinction between numerical fidelity and RGB565
 presentation conversion.
 
-The hashed DOS executable and captured execution are the behavioural authority.
-Every represented function requires a DOS contract/difference record and a
-deterministic browser reference counterpart before entering a supported route;
-this is a requirement, not a completed implementation-wide audit. The browser harness is used to
-exercise and compare a route already traced in DOS before the Falcon port, then
-to compare DOS → browser → target fixtures. Neither its Canvas output nor the
-Falcon code may overrule the DOS result. Its file boundary is a virtual DOS
-filesystem: the
-browser stores binary assets in IndexedDB and keeps only hashes/profile metadata
-in `localStorage`.
+The hashed DOS executable and captured execution are authoritative. A
+supported route requires function records and a connected headless JavaScript
+replay. Validate the 68030, 68060 and DSP paths against the same DOS-derived
+fixtures for the scope they claim. Keep the browser display on the same
+recovered modules and input contracts.
+The virtual DOS filesystem owns file semantics. Browser persistence stores
+binary assets in IndexedDB and hashes and profile metadata in `localStorage`.
+[F030Method §4.3a](../../method/METHOD.md#43a-use-javascript-as-the-executable-semantic-reference)
 
 The Falcon source tree was recreated for the CPU attract milestone. Its
 source-selection record is `analysis/functions/falcon-attract.md`: the DOS
@@ -115,7 +113,7 @@ remains deferred and DSP terrain acceleration remains dormant.
 The shared checkpoint comparator now rejects missing fields on both sides.
 Its retained JavaScript/DOS DEMO1 comparison passes 284 records; cached native
 traces are stale and remain Unproven until recaptured for their source/build
-identity. See [the shared implementation record](../F030Method/analysis/stearcade-implementation.md).
+identity. See [the shared implementation record](../../method/analysis/stearcade-implementation.md).
 Full function mapping, complete frames/sequences, live input/cadence and real
 stock/accelerator validation remain open. The browser clock is a labelled fixture.
 

@@ -8,7 +8,7 @@ reverse-engineering-only; no Falcon runtime code is claimed yet.
 
 ## Standing porting rules
 
-Apply the evidence-first policy of `../F030Comanche/AGENTS.md` through the
+Apply the evidence-first policy of `../comanche/AGENTS.md` through the
 Falcon 3-specific procedure in `analysis/porting-policy.md`. These are
 requirements for future implementations, not claims of current parity.
 
@@ -57,29 +57,26 @@ in the first runtime or its acceptance checks.
    analysis before naming game subsystems.
 
 The shared method and technique ledger are authoritative:
-`../F030Method/METHOD.md` and `analysis/cross-project.md`.
+`../../method/METHOD.md` and `analysis/cross-project.md`.
 
 ## Mandatory function-level port policy
 
 The hashed shipped DOS executable and its captured
 execution are the sole behavioural authority. Reassembly, decompiler output,
-a recovered source tree, the browser reference, and 68000 code are evidence or
+a recovered source tree, the JavaScript reference, and 68000 code are evidence or
 implementations; none may overrule DOS. For every function represented in
 browser or target code, maintain the `METHOD.md` §4.2 function record: DOS
-identity and evidence, recovered contract and fixtures, browser/target symbols,
+identity and evidence, recovered contract and fixtures, JavaScript/target symbols,
 and an explicit difference ledger against DOS. Record and prove even “no
 difference”; an unresolved difference is `Unproven` and cannot enter a
-supported path. Start the deterministic browser reference with the first
-function; use its controlled experiments to identify function roles, contracts,
-side effects and Falcon seams, then confirm each finding against DOS before
-recording it. Land its fixtures before or with each supported target slice.
+supported path.
 
-**JavaScript is the executable semantic reference in the middle:** DOS
-execution → recovered contracts → DOS-validated JavaScript → native m68k
-implementing the same contracts (`METHOD.md` §4.3a). No target game function
-is supported until its JavaScript reference passes DOS fixtures and the target
-passes those same contracts. Pseudocode is an analysis aid, not a substitute;
-JavaScript is neither mechanically translated nor shipped as a Falcon runtime.
+Use the connected headless JavaScript replay as the reference gate
+(`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
+supported native slice, and run the same contracts on the target. Optimize
+within verified function or subsystem boundaries and retain source IDs,
+observable state and side effects. A browser adapter, when in scope, uses
+the same core and runner.
 
 Use the canonical evidenced DOS function name as the function ID throughout
 records, inventories, fixtures and both implementations. Verify entries before

@@ -1,8 +1,9 @@
-# F030Method agent guide
+# Shared method agent guide
 
-`METHOD.md` is the governing shared porting policy for the projects in the
-`README.md` manifest. Read the relevant method sections before changing policy
-or applying it to a port; use `DEPENDENCIES.md` for shared dependency ownership.
+`method/` in F030DOS is the development home for shared policy and tools.
+`METHOD.md` governs the DOS ports under `games/`. Read the relevant method
+sections before changing policy or applying it to a port. Use
+`DEPENDENCIES.md` for shared dependency ownership.
 
 ## Route-scoped analysis
 
@@ -13,16 +14,18 @@ finish whole-game analysis before delivering a slice. Do not exclude a path
 because one trace missed it; tie exclusions to the selected build and
 configuration, and close every dependency that can execute in supported scope.
 
-## Mandatory executable reference
+## Executable reference
 
-Follow `METHOD.md` §4.3a: **DOS execution → recovered contracts → DOS-validated
-JavaScript reference → native m68k implementation of the same contracts**.
-JavaScript is the executable semantic reference in the middle. It is not the
-behavioral authority, a required Falcon runtime, or a compulsory code generator.
-The hashed DOS executable and captured execution settle every disagreement.
-Preserve numerical and byte-order semantics explicitly. A supported target game
-function requires its JavaScript counterpart and the shared DOS contract
-fixtures; hardware adapters follow the method's explicit Target artefact rule.
+Follow `METHOD.md` §4.3a. Use the pinned source executable and captured
+execution to recover contracts. Validate a connected headless JavaScript
+replay against that evidence, then run the same fixtures on each declared
+native target. For the DOS family the shipped DOS build is authoritative.
+
+Optimize native code at verified function or subsystem boundaries. Keep
+widths, flags, byte order, rounding and ordering explicit where the source
+exposes them. Record mappings through inlining or fusion and keep native
+hardware checks separate. Browser presentation is required for projects that
+declare browser support and uses the same JavaScript core and runner.
 
 ## Ground-truth function IDs
 

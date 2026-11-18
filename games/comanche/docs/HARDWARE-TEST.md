@@ -21,7 +21,9 @@ cleanly.
 - **The DSP music.** F030OPL2's kernel has only run on Hatari's emulated
   56001 here, paced by the 200 Hz system timer.
 - **TOS.** Every run so far used EmuTOS 1.2.1; CT60 TOS 4.04 is untested.
-- **VGA.** The port has a Videl setup for VGA monitors that has never run.
+- **Video.** Check that the real monitor locks to the selected
+  [VIDEL timing](VIDEL.md), shows the entire frame, and returns to the
+  desktop mode on exit.
 
 ## The test build
 
@@ -46,8 +48,8 @@ the original's tables from `COMANCHE.EXE` when it starts.
   TOS 4.04 or EmuTOS. A plain 68030 Falcon cannot run this image: the 68060
   instructions it uses do not exist on the 68030.
 - Free space on a hard disk or CompactFlash partition: about 10 MB.
-- An RGB/TV monitor or a VGA monitor. Both have a Videl setup in the port;
-  only the RGB one has ever run (in Hatari).
+- An RGB/TV monitor or a VGA monitor. RGB/TV uses the desktop's PAL or NTSC
+  selection. VGA uses 480 physical scanlines for the 240-row picture.
 - The DOS game *Comanche: Maximum Overkill* (NovaLogic, 1992), installed on a
   PC or in DOSBox. The port checks `COMANCHE.EXE`: it must be the 61,154-byte
   file of the original three-disk release, SHA-1
@@ -157,8 +159,8 @@ REPORT_SAMPLE
   the TOS, the monitor TOS reports and which Videl setup the port chose,
   the 68060's cache control (CACR) and revision (PCR), and whether the
   program was loaded into TT-RAM - it should be.
-- `[clock]`: the run's length and the measured refresh rate (about 60 Hz on
-  RGB; VGA modes differ).
+- `[clock]`: the run's length and the measured refresh rate (about 50 Hz in
+  PAL or 60 Hz in NTSC and VGA).
 - `[frames]`: rendered frames per second, separately for the attract's
   recorded flights and for live flight, the average VBLs a frame took, the
   worst frame, and how many frames took 1, 2, ... 8 or more VBLs. The first

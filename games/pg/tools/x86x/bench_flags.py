@@ -77,7 +77,7 @@ def main():
     generated = '\n'.join(source) + '\n'
     asm = args.out / 'flags.s'
     asm.write_text(generated)
-    tools = T.ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+    tools = T.ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
     vasm = os.environ.get('VASM', str(tools / 'vasmm68k_mot_mac'))
     vlink = os.environ.get('VLINK', str(tools / 'vlink_mac'))
     subprocess.run([vasm, str(asm), '-quiet', '-Fvobj', '-m68000', '-I' + str(T.ROOT / 'src/common'),
@@ -147,8 +147,8 @@ def main():
                'dependencies': {str(path): hashlib.sha256(Path(path).read_bytes()).hexdigest()
                     for path in (vasm, vlink, sys.modules['machine68k'].__file__, Path(__file__),
                                  T.ROOT / 'src/common/x86rt.i',
-                                 T.ROOT.parent / 'F030Method/validation/flags.py',
-                                 T.ROOT.parent / 'F030Method/validation/profile.py')},
+                                 T.ROOT.parents[1] / 'method/validation/flags.py',
+                                 T.ROOT.parents[1] / 'method/validation/profile.py')},
                'sourceMapSha256': hashlib.sha256((args.out / 'source-map.json').read_bytes()).hexdigest()}
     for mode, trace in traces.items():
         (args.out / f'{mode}.events.json').write_text(json.dumps(trace) + '\n')

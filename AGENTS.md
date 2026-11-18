@@ -3,16 +3,13 @@
 Working agreement for AI agents (and humans) in this repository. These rules
 are mandatory.
 
-## This is a publication copy, not a development home
+## Repository layout
 
-- The ports are developed in their own repositories next to this checkout
-  (`../F030Comanche`, `../F030F29`, `../F030POR`, ...), the shared method in
-  `../F030Method`. Fix code and documentation **there**, commit there, then
-  carry the commit here with `tools/publication.py sync`. Do not develop a port
-  in `games/<game>/`.
-- An edit made here (a link, a path) is three-way merged by the next sync; keep
-  such edits rare and say why in the commit message. Prefer a fix in the
-  development repository.
+- Develop the ports in `games/<game>/`. The inventory records the commits
+  imported from the former standalone repositories. Their backups preserve
+  the prior histories and private working data.
+- Develop the shared method, tools, and documentation in `method/`.
+  Regenerate the port ledgers with `python3 method/gen_cross_project.py`.
 - The build entry points stay as imported: the root `Makefile` supplies the
   toolchain locations (`F030ARCADE_ROOT`, `F29_ROOTS`, `VASM`, `VLINK`,
   `HATARI`, `TOS`) instead of rewriting the ports' paths.
@@ -21,8 +18,11 @@ are mandatory.
 
 - Only paths that `docs/publication-inventory.json` lists as `candidate`, plus
   the files this copy owns (`README.md`, `AGENTS.md`, `Makefile`,
-  `.gitignore`, `tools/`, `docs/`). `python3 tools/publication.py stage`
-  indexes exactly those; `make check` must pass before every commit.
+  `.gitignore`, `tools/`, `docs/`). Use
+  `python3 tools/publication.py register <path> ...` for new files under
+  `games/` and `method/`.
+  `python3 tools/publication.py stage` indexes candidates and repository-owned
+  paths. `make check` must pass before every commit.
 - Never commit game media, disk or DOS installation images, data extracted,
   unpacked or converted from a game, string dumps, traces or captures of the
   original, disassembly or decompiler output of a game program, data tables
@@ -42,7 +42,7 @@ are mandatory.
   game data. A program that carries game content stops the release; pass
   `--allow-embedded` to `tools/release.py` only with the owner's approval.
 - Keep the states in `tools/release.py` and the root `README.md` in step with
-  each port's README when syncing.
+  each port's README.
 - A release is `make release VERSION=<v>`, a `v<v>` tag and a GitHub release
   with the zip (README.md, Release). Run it with each game's files in place so
   the embedded-content check runs; `README.TXT` names any program it could not
@@ -57,5 +57,6 @@ are mandatory.
   Hatari for runs, screenshots and measurements, and name the Hatari build
   beside every throughput figure; keep emulator timing apart from real-Falcon
   measurements.
-- Each port's own `AGENTS.md` governs work in that port's development
-  repository; `method/METHOD.md` is the shared porting procedure.
+- Read each port's own `AGENTS.md` before working in the port. The shared
+  guidelines in `method/METHOD.md` include the headless JavaScript replay
+  and native fixture gates in §4.3a.

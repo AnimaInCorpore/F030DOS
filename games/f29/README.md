@@ -15,13 +15,12 @@ the Atari Falcon030.
 The rasterizer is structured so that a later switch to 8 bit plus C2P stays a
 localised change — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-The hashed DOS `X.EXE` binary and captured DOS execution remain the behavioural
-authority. Every function represented in browser, 68030 or DSP code requires
-the `METHOD.md` §4.2 contract/difference record and a deterministic browser
-fixture before entering a supported route; this is a requirement, not an audit
-result for the existing prototype. The browser harness is used to investigate a function's role and
-side effects before target implementation, then to compare DOS → browser →
-Falcon results; its hypotheses do not overrule DOS.
+The hashed DOS `X.EXE` binary and captured DOS execution are authoritative.
+A supported route requires function records, a connected headless JavaScript
+replay validated against DOS, and the same fixtures run on the Falcon.
+Optimize 68030 and DSP routines at verified function or subsystem boundaries.
+The existing prototype keeps its recorded validation scope.
+[F030Method §4.3a](../../method/METHOD.md#43a-use-javascript-as-the-executable-semantic-reference)
 
 ## Game data
 
@@ -92,7 +91,7 @@ All in `tools/re/`, Python 3 with [capstone](https://www.capstone-engine.org/):
 evidence for it; `disasm.py` reads it automatically.
 
 The authoritative phase and fidelity policy is
-[`../F030Method/METHOD.md`](../F030Method/METHOD.md); repository-specific rules,
+[`../F030Method/METHOD.md`](../../method/METHOD.md); repository-specific rules,
 source provenance and the closed substitution list are in [`AGENTS.md`](AGENTS.md).
 
 ## Building

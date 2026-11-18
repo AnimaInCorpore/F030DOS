@@ -12,7 +12,7 @@ audio hardware. The analysis discipline is the one from the sibling
 Falcon-side structure follows the target seams shared with `../F030Comanche`.
 
 There is no reconstructed C source to port from; the DOS binaries are the
-authority. Follow `../F030Method/METHOD.md` for each vertical slice:
+authority. Follow `../../method/METHOD.md` for each vertical slice:
 
 1. **Decode** the required data over the full in-scope corpus and independently
    check representative semantics.
@@ -39,16 +39,20 @@ already verified, but nothing may enter the port without a source —
 
 The hashed shipped DOS executable and its captured execution are the sole
 behavioural authority. Reassembly, decompiler output, a recovered source tree,
-the browser reference, and 68000 code are evidence or implementations; none
+the JavaScript reference, and 68000 code are evidence or implementations; none
 may overrule DOS. For every function represented in browser or target code,
 maintain the `METHOD.md` §4.2 function record: DOS identity and evidence,
-recovered contract and fixtures, browser/target symbols, and an explicit
+recovered contract and fixtures, JavaScript/target symbols, and an explicit
 difference ledger against DOS. Record and prove even “no difference”; an
-unresolved difference is `Unproven` and cannot enter a supported path. Start
-the deterministic browser reference with the first function; use its controlled
-experiments to identify function roles, contracts, side effects and Falcon
-seams, then confirm each finding against DOS before recording it. Land its
-fixtures before or with each supported target slice.
+unresolved difference is `Unproven` and cannot enter a supported path.
+
+Use the connected headless JavaScript replay as the reference gate
+(`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
+supported native slice, and run the same contracts on the target. Optimize
+within verified function or subsystem boundaries and retain source IDs,
+observable state and side effects. A browser adapter, when in scope, uses
+the same core and runner.
+
 ## Implementation-source links
 
 Every JavaScript/browser and 68000/m68k function source that implements or exposes a recovered DOS function must carry an adjacent comment or docstring linking to the durable function record and naming the disassembled DOS function symbol plus canonical range/entry (for example, `DOS: FUN_0000_1234; record: <stable-function-record>`). Use the same stable function ID in both implementation sources; a separate map or file-level comment is not enough. Code with no DOS counterpart must say `N/A - platform replacement` or `Target artefact` at the definition.
@@ -66,17 +70,17 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `work/probe/` | Rendered PNGs and dumps. Derived, regenerable. |
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
 | `PORTING.md` | Roadmap and the per-slice porting plan. |
-| `../F030Method/METHOD.md` | Portable playbook — how to decode/disassemble/prove/port *any* DOS game to a 68k Atari. Written here, moved to the family's parent repo 2026-08-21. |
-| `analysis/cross-project.md` | Shared RE-technique ledger of the eleven-project family. **Generated** by `../F030Method/gen_cross_project.py` — edit there, not here. |
+| `../../method/METHOD.md` | Portable playbook — how to decode/disassemble/prove/port *any* DOS game to a 68k Atari. Written here, moved to the family's parent repo 2026-08-21. |
+| `analysis/cross-project.md` | Shared RE-technique ledger of the eleven-project family. **Generated** by `../../method/gen_cross_project.py` — edit there, not here. |
 | `src/common/` | Target-neutral 68000-clean sources (`*.s`). |
 | `src/target/<name>/` | Per-target back ends: `falcon` (Videl/RGB565), `st` (contract only). |
 | `tools/` | Host-side converters, contract checks, frame capture and comparison. |
 | `release/` | Built `.tos` + `PORCACHE/` converted data. Derived, ignored. |
 | `build/` | Captured frames. Derived, ignored. |
 | `img/` | Built emu images (to be created) — DOS boot disk/HDD for the dynamic oracle. |
-| `../F030F29/`, `../F030Comanche/` | Falcon 68030/Videl implementation references. |
-| `../F030Method/` | The family's parent repo: `METHOD.md`, the cross-project generator, and the master copies of the shared QEMU DOS-oracle harness (`dos/`, with `sync.py`). |
-| Siblings listed in `../F030Method/README.md` | Family manifest; projects carrying the DOS harness are checked by `../F030Method/dos/sync.py`. |
+| `../f29/`, `../comanche/` | Falcon 68030/Videl implementation references. |
+| `../../method/` | Shared F030DOS method: `METHOD.md`, the cross-project generator, and the master copies of the shared QEMU DOS-oracle harness (`dos/`, with `sync.py`). |
+| Siblings listed in `../../method/README.md` | Family manifest; projects carrying the DOS harness are checked by `../../method/dos/sync.py`. |
 | `../F030Arcade/third_party/` | vasm, vlink, TOS images, Hatari support files. |
 
 Git: branch `main`. `assets/`, `game/` (pristine disks) and `work/*.py` are
@@ -97,11 +101,11 @@ and re-verifies every file against the ARC CRCs.
   `analysis/tools.md`.
 - **Cross-project lessons:** transferable methods across the eleven-project family
   are collected in `analysis/cross-project.md` — read it before inventing a
-  method. It is generated by `../F030Method/gen_cross_project.py`; edit the
+  method. It is generated by `../../method/gen_cross_project.py`; edit the
   body there and re-run so all copies stay in sync. Its closing §What to
   adopt here (POR) is this project's standing import list — and the reverse
   is a duty: when a finding here is transferable, upstream it to
-  `../F030Method` (the generator body, or `METHOD.md` for phase/port policy)
+  `../../method/` (the generator body, or `METHOD.md` for phase/port policy)
   in the same session that records it locally.
 - Verify reassembled output byte-for-byte against `work/expanded/` (and against
   the ARC CRC-16 for the archive layer, via `work/arcverify.py`).
@@ -284,7 +288,7 @@ The remaining 553 blocks are **not** images — `ECL`, `GEO`, `ITEM`, `MON*CHA`,
 | Pillow 12.3.0 | installed | EGA render checks (`work/gbimage.py`) |
 | DOSBox-X 2026.08.02 (Homebrew) | installed | **dynamic oracle**; `dosbox-staging` also present |
 | ffmpeg 9.0 | installed | audio experiments (no audio assets identified yet) |
-| Ghidra | **to install** | 16-bit real-mode decompilation (see `../F030Underworld/analysis/ghidra.md` for the DOS workflow + gotchas) |
+| Ghidra | **to install** | 16-bit real-mode decompilation (see `../uw/analysis/ghidra.md` for the DOS workflow + gotchas) |
 | QEMU 11.1 + mtools (Homebrew) | installed | **INSTALL.EXE oracle** (`work/drive_install.py`), reading guest-written files |
 | rizin | **not installed** | optional second opinion |
 

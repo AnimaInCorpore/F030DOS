@@ -43,7 +43,7 @@ Keep the separate track expansion described in
 caused the original game's disk error.
 
 The shared method and generated technique ledger are authoritative:
-[`../F030Method/METHOD.md`](../F030Method/METHOD.md) and
+[`../F030Method/METHOD.md`](../../method/METHOD.md) and
 [`analysis/cross-project.md`](analysis/cross-project.md).
 
 ## DOS oracle

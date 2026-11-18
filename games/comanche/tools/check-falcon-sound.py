@@ -41,7 +41,7 @@ ASSETS = ROOT / "assets" / "extracted" / "comanche_hdd"
 def tool(env, mac, win):
     if os.environ.get(env):
         return os.environ[env]
-    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parent / "F030Arcade"))
+    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parents[2] / "F030Arcade"))
     mac_path = arcade / "third_party" / "chorensha" / "tools" / mac
     if sys.platform == "darwin" and mac_path.exists():
         return str(mac_path)
@@ -76,7 +76,7 @@ def hatari(out, timeout, cpu):
     # the 68060 image runs on the TOS the 060 build is run with (tools/run.sh)
     default_tos = ROOT / "tools" / "toolchain" / "tos402.rom"
     if cpu == "68060":
-        default_tos = ROOT.parent / "F030Arcade" / "third_party" / "tos" / "etos512de.img"
+        default_tos = ROOT.parents[2] / "F030Arcade" / "third_party" / "tos" / "etos512de.img"
     tos = os.environ.get("TOS", str(default_tos))
     exe = shutil.which(os.environ.get("HATARI") or "hatari")
     if not exe:

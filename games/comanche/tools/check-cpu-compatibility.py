@@ -15,7 +15,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+TOOLS = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 
 
 def run(command, cwd, log, timeout=120):
@@ -25,8 +25,7 @@ def run(command, cwd, log, timeout=120):
 
 
 def emulator_command(out, cpu, program, script):
-    tos = Path(os.environ.get('TOS', ROOT.parent /
-                              'F030Arcade/third_party/tos/etos512de.img')).resolve()
+    tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/etos512de.img')).resolve()
     if not tos.is_file():
         raise RuntimeError(f'Missing ROM: {tos}; set TOS to an appropriate ROM')
     return [os.environ.get('HATARI', shutil.which('hatari') or 'hatari'),

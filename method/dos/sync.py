@@ -2,13 +2,12 @@
 """Sync the shared DOS-oracle harness from this master copy into the projects.
 
 Master:  F030Method/dos/{dosimg.py, run_qemu.py, mbr.asm, gdbstub_probe.py}
-Targets: every sibling project directory that carries a copy of dosimg.py in
-         work/ or tools/dos/. Directories ending in "-test" are skipped (git
-         worktrees used for adversarial merge passes).
+Targets: registered ports under games/ that carry a copy of dosimg.py in
+         work/ or tools/dos/.
 
     python dos/sync.py                     # check: report ok/DRIFT per copy
     python dos/sync.py --push              # overwrite project copies
-    python dos/sync.py --init F030NewGame  # seed a new project (into work/)
+    python dos/sync.py --init new-game     # seed a port (into work/)
 
 Per-game files (build_dos_hdd.py, set_boot_mode.py) are never touched.
 Exit status: 0 = all copies identical; 1 = drift found in check mode.
@@ -23,25 +22,16 @@ family member without a copy is therefore printed as `absent` after the report.
 It is not drift and does not fail the check: a member may legitimately not need
 a DOS oracle. It just has to be visible rather than inferred from a gap.
 
-The register is gen_cross_project.py's TARGETS, so the family has one manifest
-rather than two that can disagree. Sibling directories that are not in it (the
-non-method F030* repos) are neither synced nor reported.
+Automatic sync uses the port directories in the publication inventory.
 """
+import json
 import sys
 from pathlib import Path
 
 SHARED = ['dosimg.py', 'run_qemu.py', 'mbr.asm', 'gdbstub_probe.py']
 HERE = Path(__file__).resolve().parent        # .../F030Method/dos
-ROOT = HERE.parent.parent                     # the workspace holding every repo
-
-sys.path.insert(0, str(HERE.parent))
-import gen_cross_project                      # guarded: importing writes nothing
-
-# The registered family, in TARGETS order, minus F030Method's own copy.
-FAMILY = [t[1].relative_to(ROOT).parts[0] for t in gen_cross_project.TARGETS
-          if ROOT in t[1].parents and t[1].relative_to(ROOT).parts[0]
-          != HERE.parent.name]
-
+ROOT = HERE.parent.parent
+GAMES = ROOT / 'games'
 
 def content(p):
     """File bytes with line endings normalised to LF.
@@ -122,12 +112,10 @@ if '--no-boot' not in sys.argv:
 
 
 def siblings():
-    """Registered family project directories that exist, in manifest order.
-
-    Directories ending in "-test" are skipped (git worktrees used for
-    adversarial merge passes)."""
-    return [ROOT / n for n in FAMILY
-            if (ROOT / n).is_dir() and not n.endswith('-test')]
+    """Registered port directories that exist, in manifest order."""
+    inventory = json.loads((ROOT / 'docs/publication-inventory.json').read_text(encoding='utf-8'))
+    ports = [ROOT / source['directory'] for source in inventory['sources'].values()]
+    return [port for port in ports if port.parent == GAMES and port.is_dir()]
 
 
 def harness_dir(proj):
@@ -146,8 +134,10 @@ def targets():
 def main(argv):
     if argv and argv[0] == '--init':
         if len(argv) != 2:
-            sys.exit('usage: sync.py --init <Project>[/work|/tools/dos]')
-        dest = ROOT / argv[1].replace('\\', '/')
+            sys.exit('usage: sync.py --init <port>[/work|/tools/dos]')
+        dest = (GAMES / argv[1].replace('\\', '/')).resolve()
+        if GAMES not in dest.parents:
+            sys.exit('the harness must be seeded under games/')
         if dest.name not in ('work', 'dos'):
             dest = dest / 'work'
         dest.mkdir(parents=True, exist_ok=True)

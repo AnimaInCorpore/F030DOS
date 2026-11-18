@@ -55,7 +55,7 @@ ndisasm -b 16 -o 0x2800 -e 0x2800 -k 0x23B00,0x33985 `
 ```
 
 `re/seeds.txt` is reserved for indirect targets supported by evidence. Read
-[`../F030Method/METHOD.md`](../F030Method/METHOD.md) and the generated
+[`../F030Method/METHOD.md`](../../method/METHOD.md) and the generated
 [`analysis/cross-project.md`](analysis/cross-project.md) before widening the
 analysis.
 

@@ -11,7 +11,7 @@ those images; generated listings, DOS images and probes belong under `work/`.
 
 No playable route is supported. The JavaScript reference and native m68k
 harnesses pass retained DOS contracts for geometry, the successful Poland
-SET/STM loader and strings, RNG/unit classes, and bounded drawing/composition.
+SET/STM loader and strings, RNG/unit classes, direct layer reads, and bounded drawing/composition.
 A Falcon display demonstration presents a captured Poland tactical screen;
 it does not execute a connected scenario or turn loop. The browser is a contract
 lab, not a playable game.
@@ -22,7 +22,7 @@ shared conservative flag analysis, source-PC maps and checkpoint diagnostics;
 its synthetic cycle reduction does not establish a game-speed gain or new
 supported functions. See [docs/PORTING-PLAN.md](docs/PORTING-PLAN.md),
 [analysis/x86-flag-validation.md](analysis/x86-flag-validation.md) and the
-shared [implementation record](../F030Method/analysis/stearcade-implementation.md).
+shared [implementation record](../../method/analysis/stearcade-implementation.md).
 This documentation review does not rerun native or DOS acceptance checks.
 
 ## First setup
@@ -35,7 +35,7 @@ build variant from the shipped installer/launcher before disassembling; do not
 silently mix patched and unpatched executables or resource trees.
 
 The shared method and generated technique ledger are authoritative:
-[`../F030Method/METHOD.md`](../F030Method/METHOD.md) and
+[`../F030Method/METHOD.md`](../../method/METHOD.md) and
 [`analysis/cross-project.md`](analysis/cross-project.md).
 
 ## DOS oracle
@@ -86,6 +86,24 @@ and JavaScript counterparts. `node tests/rng-reference.mjs` and
 `tools/check-native-rng.py` and `tools/check-native-unit-classes.py` run the
 native checks with a fresh `--out` directory. Final seed equality is checked
 alongside class bytes, so later simulation consumes the same random state.
+
+`node tests/layers-reference.mjs` checks 11 fresh DOS direct-layer cases,
+including pointer bits retained in the return registers. Run
+`python3 tools/check-native-layers.py --out build/layers-native-new` for complete
+sparse arena/register equality in Falcon030 Hatari. The wrapper and indirect reader add 22 DOS cases checked by
+`node tests/layer-dispatch-reference.mjs` and
+`python3 tools/check-native-layers.py --dispatch --out build/layer-dispatch-new`.
+Table initialization and objective-list production now have selected DOS/JS/native
+contracts: `node tests/table-init-reference.mjs`,
+`node tests/table-producer-chain.mjs`, and `node tests/objectives-reference.mjs`.
+Run the native checker with `--tables` or `--objectives` and a fresh `--out`.
+See [the producer evidence](analysis/table-initialization.md) for the explicit
+stream/allocator boundaries. Selected decoded unit production now also matches DOS: run
+`node tests/unit-producers-reference.mjs` for 45 naming cases, 32 finalizers
+and the complete 22-unit Poland read loop. Native checker flags are
+`--unit-names`, `--unit-finalizers` and `--unit-records`. See
+[the bounded unit contracts](analysis/unit-producers.md). Equipment/header
+producers and connected gameplay remain open.
 
 Serve the repository root with `python3 -m http.server 8087 --bind 127.0.0.1`
 and open `/web/` for the browser contract lab. It checks the reference; it is

@@ -12,7 +12,9 @@ Run a repository-root server and open `/F030Comanche/jsComanche/`:
 python3 -m http.server 8765 --directory C:\Arbeit
 ```
 
-Run the deterministic proof gate from the repository root:
+Run the headless attract proof from the repository root. The browser serves
+the display path. This command checks the recorded scope of the source-backed
+reference. Full live gameplay still needs its own connected replay.
 
 ```text
 node tools/prove-browser-attract.js

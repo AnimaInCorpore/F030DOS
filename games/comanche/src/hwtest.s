@@ -80,7 +80,7 @@ hwtest_begin
         move.w  2(a0),hw_tos
         cmpi.l  #'ETOS',$2c(a0)
         seq     hw_emutos
-        move.b  $ffff8006.w,hw_monbits
+        move.b  $ffff820a.w,hw_sync
     ifeq TARGET_CPU-68060
         movec   cacr,d0
         move.l  d0,hw_cacr
@@ -230,11 +230,14 @@ hwtest_write
         bsr     put_nth
         lea     t_videl,a0
         bsr     put_str
-        lea     t_rgb,a0
-        btst    #6,hw_monbits
-        bne.s   .rgb
         lea     t_vga,a0
-.rgb
+        cmpi.w  #2,hw_monitor
+        beq.s   .timing
+        lea     t_ntsc,a0
+        btst    #1,hw_sync
+        beq.s   .timing
+        lea     t_pal,a0
+.timing
         bsr     put_str
     ifeq TARGET_CPU-68060
         lea     t_cacr,a0
@@ -570,8 +573,9 @@ t_monnames      dc.b    " (mono)",13,10,0
                 dc.b    " (TV)",13,10,0
                 dc.b    " (unknown)",13,10,0
 t_videl         dc.b    "Videl timing used: ",0
-t_rgb           dc.b    "RGB/TV",13,10,0
-t_vga           dc.b    "VGA",13,10,0
+t_ntsc          dc.b    "NTSC RGB/TV",13,10,0
+t_pal           dc.b    "PAL RGB/TV",13,10,0
+t_vga           dc.b    "VGA (doubled scanlines)",13,10,0
 t_cacr          dc.b    "68060 CACR $",0
 t_pcr           dc.b    "  PCR $",0
 t_load          dc.b    "program loaded at $",0
@@ -611,7 +615,7 @@ hw_cookie_ids   dc.b    "_CPU_MCH_VDO_FPUCT60_SND"
 hw_cookie_vals  ds.l    6
 hw_cookie_found ds.l    6
 hw_emutos       ds.b    1
-hw_monbits      ds.b    1
+hw_sync         ds.b    1
         even
 hw_tos          ds.w    1
 hw_monitor      ds.w    1

@@ -32,7 +32,7 @@ model is grounded.
    analysis before naming game subsystems.
 
 The shared method and technique ledger are authoritative:
-`../F030Method/METHOD.md` and `analysis/cross-project.md`.
+`../../method/METHOD.md` and `analysis/cross-project.md`.
 
 ## Port policy
 
@@ -44,9 +44,16 @@ including DOS identity/evidence, recovered contract and fixtures, implementation
 symbols, and an explicit difference ledger. Unresolved differences are
 `Unproven` and cannot enter a supported path.
 
+Use the connected headless JavaScript replay as the reference gate
+(`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
+supported native slice, and run the same contracts on the target. Optimize
+within verified function or subsystem boundaries and retain source IDs,
+observable state and side effects. A browser adapter, when in scope, uses
+the same core and runner.
+
 ## Cross-port documentation rule
 
 When a change establishes a transferable technique, correction or workflow
-lesson, update `../F030Method/gen_cross_project.py` in the same session and
+lesson, update `../../method/gen_cross_project.py` in the same session and
 regenerate the copies. Keep project-specific facts in `analysis/`.
 

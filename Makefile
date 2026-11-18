@@ -1,6 +1,5 @@
 # F030DOS: build, run and release the DOS ports.  Each port keeps its own build
-# entry point in games/<game>/; this file only supplies the toolchain locations,
-# so the imported files stay identical to their development repositories.
+# entry point in games/<game>/. This file supplies the toolchain locations.
 #
 #   make list               the ports, their programs and what they need
 #   make <game>             build games/<game> (comanche, f29, por, wc1, uw2)
@@ -8,7 +7,7 @@
 #   make run-<game>         run it in the patched Hatari
 #   make release VERSION=v  release/F030DOS-<v>.zip (tools/release.py)
 #   make check              the publication checks (tools/publication.py)
-#   make status             imported commit of every port vs. its repository
+#   make status             source provenance and development location
 #
 # Override ARCADE= (the F030Arcade checkout) or PYTHON= (a Python 3 with
 # capstone, which Comanche's build needs) when they live elsewhere, and OPL2= (the

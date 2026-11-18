@@ -50,3 +50,10 @@ are not consumed. No hardware/stream adapters occur inside this body.
 Commands: node tests/unit-classes-reference.mjs; python3
 tools/check-native-unit-classes.py --out build/unit-classes-native-new.
 Passing captured input state does not close the complete GAME001 loader.
+
+
+2026-10-23 unit-provider update: the normal-scenario read/finalization loop
+inside sub_00037216 now produces complete Poland unit records equal to DOS
+in JS/native. The new capture's full unit array is unchanged at this class
+routine's entry; see `../unit-producers.md`. Equipment/country tables, seed/
+threshold/header producers and complete connected initialization remain open.

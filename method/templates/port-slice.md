@@ -53,8 +53,11 @@ Keep this section small; use existing reports. Code generation is optional.
 
 - Repeated work to remove: <placement, table recovery, fixture plumbing or a
   bounded lowering rule; why this unlocks the active route>.
-- Baseline: <DOS capture, passing semantic JS fixture, current native result
-  or explicit missing prerequisite>.
+- Baseline: <DOS capture, passing headless JavaScript fixture, current native
+  result or explicit missing prerequisite>.
+- Native strategy: <same-ISA reuse, semantic reimplementation, bounded
+  lowering or native hotspot; measured reason, observable boundary and
+  constraints of each declared CPU>.
 - Implementation choice: <hand-written native code or generator/rule and its
   semantic domain; source contexts kept distinct or safely handled at runtime>.
 - If generated: <input/tool/helper hashes and command; deterministic source
@@ -80,7 +83,7 @@ List exact commands and evidence paths; unchecked or unavailable is not passed.
 Expected canonical outputs come from retained DOS evidence. Presentation
 captures supplement raw state/framebuffer/event comparisons.
 
-- Alignment: <logical checkpoint and phase, completed game updates,
+- Alignment: <source build, logical checkpoint and phase, completed game updates,
   interrupt/input event position; coherent capture or reconstructing replay>.
 - Comparison domains: <game state, event/command streams, logical output;
   exact normalization and justified excluded ranges, or none>.
@@ -95,9 +98,9 @@ captures supplement raw state/framebuffer/event comparisons.
 | Disassemble + prove | <command> | <byte rebuild, address map, classification/data guard separately> | TBD |
 | Understand | <capture/replay command> | <DOS entry/exit state, side effects, ordering and fixtures> | TBD |
 | Generation, if used | <regenerate/compare and report command> | <identical inputs reproduce sources/maps; no unresolved translation reachable in supported scope> | TBD / evidenced N/A |
-| Browser contract | <command> | <executable JavaScript counterpart, same DOS function record; canonical routine/state fixtures equal DOS> | TBD |
-| Target contract | <CPU-restricted build and execution commands> | <browser contract gate passed; native target passes the same fixtures, with retained object/listing> | TBD |
-| Connected flow | <DOS, browser and target replay commands> | <boot/previous checkpoint through this result via real driver/timing path> | TBD |
+| Headless JavaScript contract | <offline command> | <executable counterpart with the same source ID; routine/state fixtures equal DOS> | TBD |
+| Target contract | <CPU-restricted build and execution commands> | <headless reference gate passed; native target passes the same fixtures, with retained object/listing> | TBD |
+| Connected flow | <DOS, headless JavaScript and native replay commands> | <boot/previous checkpoint through this result via real driver/timing path> | TBD |
 | Regression | <affected existing fixture commands> | <earlier supported routes still equal> | TBD |
 | Resource envelope | <target measurement command> | <declared timing, memory and stack headroom> | TBD |
 
@@ -118,7 +121,7 @@ captures supplement raw state/framebuffer/event comparisons.
 
 - Required dependencies all validated for scope: <evidence or remaining gaps>.
 - Closed substitution list / unresolved differences: <review link>.
-- Browser and target implementation symbols: <function inventory link>.
+- JavaScript and target implementation symbols: <function inventory link>.
 - Changed dependency identities and results made stale: <affected consumers,
   fixtures/caches and revalidation results>.
 - Supported result: <precise route and configuration, or why it remains blocked>.

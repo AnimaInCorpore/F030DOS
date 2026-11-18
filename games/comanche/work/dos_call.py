@@ -628,6 +628,50 @@ def case_toggles(original, count, seed):
     return {"routine": "toggles", "entry": "00026AB6", "end": "00026E8F", "cases": cases}
 
 
+DTL_BUFFER = 0x19EE0          # 00026222 eax = 0x19EE0, the .DTL's destination
+DTL_BYTES = 5004
+DTL_FILES = {n: open(os.path.join(ROOT, "assets", "extracted", "comanche_hdd", n.upper()), "rb").read()
+             for n in ("high.dtl", "medium.dtl", "low.dtl")}
+
+
+def case_bar_exit(original, count, seed):
+    """The options bar's way out after its presentation, 0002617A-0002627D:
+    the controller bytes [00025DD2]/[00025DD3] from [00025DD7]/[00025DDE], the
+    sky fills [00019C98..00019CA0] from [00025DD8], the marcher [00019C94] from
+    [00025DD9], and the .DTL reload against its cache [00025DAB]. It stops
+    before the music resend (0002B9CF) and the key reset (00001C79), which
+    have their own records. The .DTL buffer is poisoned first, so a case shows
+    which file was read, or that none was."""
+    rng = random.Random(seed)
+    detail = [0x30, 0x31, 0x32]
+    cases = []
+    for index in range(count):
+        if index < 36:                                       # every detail/cache pair, four times
+            d, cached = detail[index % 3], detail[(index // 3) % 3]
+        else:
+            d, cached = rng.choice(detail + [rng.randrange(256)]), rng.choice(detail + [0])
+        control = rng.choice([0x30, 0x31, 0x32, 0x33, rng.randrange(256)])
+        sky, lowres, pedals = (rng.choice([0x7B, 0x7D, rng.randrange(256)]) for _ in range(3))
+        original.poke(0x25DD4, bytes([d]))
+        original.poke(0x25DD7, bytes([control]))
+        original.poke(0x25DD8, bytes([sky, lowres]))
+        original.poke(0x25DDE, bytes([pedals]))
+        original.poke(0x25DAB, bytes([cached]))
+        original.poke(0x25DD2, bytes([0xA5, 0xA5]))
+        original.poke(0x19C94, b"\xA5" * 16)
+        original.poke(DTL_BUFFER, b"\xA5" * DTL_BYTES)
+        original.call(0x2617A, [0x2627D])
+        loaded = bytes(original.peek(DTL_BUFFER, DTL_BYTES))
+        name = next((n for n, data in DTL_FILES.items() if data == loaded),
+                    None if loaded == b"\xA5" * DTL_BYTES else "?")
+        cases.append({"detail": d, "cached": cached, "control": control, "sky": sky,
+                      "lowres": lowres, "pedals": pedals,
+                      "flag_out": original.peek(0x25DD2, 1)[0], "device_out": original.peek(0x25DD3, 1)[0],
+                      "pointers_out": [original.peek32(0x19C94 + 4 * i) for i in range(4)],
+                      "cached_out": original.peek(0x25DAB, 1)[0], "loaded": name})
+    return {"routine": "bar-exit", "entry": "0002617A", "end": "0002627D", "cases": cases}
+
+
 NAME_LOOP = 0x2807E
 NAME_END = 0x28215
 
@@ -713,6 +757,7 @@ CASES = {
     "route": case_route,
     "game-column": case_game_column,
     "toggles": case_toggles,
+    "bar-exit": case_bar_exit,
     "name-entry": case_name_entry,
 }
 

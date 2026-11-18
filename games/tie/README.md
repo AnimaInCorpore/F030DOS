@@ -23,5 +23,5 @@ browser/native slice. Reassembly and naming counts are not gameplay completion.
 [analysis/reassembly.md](analysis/reassembly.md) owns rebuild evidence.
 This review does not rerun the DOS route or change any evidence grade.
 
-Follow [AGENTS.md](AGENTS.md) and the shared [method](../F030Method/METHOD.md).
+Follow [AGENTS.md](AGENTS.md) and the shared [method](../../method/METHOD.md).
 Original media, installed assets, listings and emulator outputs remain local.

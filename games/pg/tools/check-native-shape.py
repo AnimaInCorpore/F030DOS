@@ -61,11 +61,11 @@ for c in fixture['cases']:
 (out / 'shape-input.bin').write_bytes(inputs)
 (out / 'shape-input.inc').write_text(f'NUM_CASES equ {len(fixture["cases"])}\nRESULT_LEN equ {len(expected)}\n')
 (out / 'expected.bin').write_bytes(expected)
-toolroot = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+toolroot = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm = Path(os.environ.get('VASM', toolroot / 'vasmm68k_mot_mac')).resolve()
 vlink = Path(os.environ.get('VLINK', toolroot / 'vlink_mac')).resolve()
 hatari = Path(shutil.which(os.environ.get('HATARI', 'hatari'))).resolve()
-tos = Path(os.environ.get('TOS', ROOT.parent / 'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 subprocess.run([sys.executable, str(ROOT / 'tools/x86x/translate.py'), 'sub_00058AB4', 'sub_00058EB8',
                 'sub_00058F9E', 'sub_00059476',
                 '--out', str(out / 'shape.s'), '--report', str(out / 'translate.report.txt')], check=True)
@@ -83,7 +83,7 @@ command = [str(hatari), '--machine', 'falcon', '--cpulevel', '3', '--cpuclock', 
            '--fast-forward', 'true', '--confirm-quit', 'off', '--disable-video', 'on',
            '--run-vbls', '2400', '--alert-level', 'fatal', 'PGSHAPE.TOS']
 sources = [ROOT / 'src/common/x86rt.i', ROOT / 'tools/x86x/translate.py',
-           ROOT.parent / 'F030Method/validation/flags.py', ROOT / 'src/target/falcon/shape-fixture.s',
+           ROOT.parents[1] / 'method/validation/flags.py', ROOT / 'src/target/falcon/shape-fixture.s',
            out / 'shape.s', fixture_path, ROOT / 'tests/fixtures/dos-shape.bin', Path(__file__)]
 record = {'status': 'Unproven', 'implementation': 'x86-translated (no hand-written port exists)',
           'assemble': assemble, 'link': link, 'command': command,

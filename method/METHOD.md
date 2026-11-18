@@ -125,7 +125,7 @@ Choose work by what unlocks the active route, in this order:
    initialization and input gates to the required checkpoint.
 3. **Contract closure:** settle the missing state producer, dispatch target,
    format or timing rule that prevents the next connected transition.
-4. **Implementation and parity:** land the browser and target counterparts,
+4. **Implementation and parity:** land the JavaScript and target counterparts,
    then run routine fixtures and the cumulative connected route.
 5. **Measured performance:** optimize a proven bottleneck while retaining the
    same behavioural fixtures (§4.6a).
@@ -953,6 +953,24 @@ can see. Signedness still has to be read out of the code, and F29's
 `0x80`-and-up trap still costs what it costs. Expect this to pay better on
 the 32-bit siblings, where `movsx` is ordinary.
 
+**Reach more with Go-Explore, not with longer hand-played runs.** Once a gate
+is passed, coverage is limited by how much of the game the runs reach. Prefer
+Go-Explore (Ecoffet et al., *First return, then explore*, Nature 2021;
+https://github.com/uber-research/go-explore) to longer manual sessions or a
+reward-driven agent: keep an archive of coarse game-state cells (screen or
+menu id, mission, flight or fight phase, plus the newly executed bytes on the
+way), pick a rarely visited or recently productive cell, **return** to it
+with a VM snapshot (QEMU `savevm`/`loadvm` over the QMP the oracle already
+drives) and explore a few hundred frames of input from there. The plugin's
+flag map lives outside the VM state, so marks accumulate across loads - but
+keep one coverage map per cell, because each cell is a scenario in the sense
+above. Reward-only exploration under-covers: STEArcade's Kung-Fu Master PPO
+pilot gained 0.55 % over random input and stayed on floor 1. The archive's
+input timelines double as port test inputs, replayed into the Falcon port
+(CMN `work/bot/fsession.py` drives the port under Hatari on Windows too).
+F030DOS `docs/go-explore.md` has the port-side half; F030Arcade
+`docs/go-explore.md` the MAME telemetry half.
+
 Two QEMU-plugin traps, each of which cost a debugging round:
 
 - **A register handle of `0` is valid** — it is `eax`. Null-checking the
@@ -1079,9 +1097,9 @@ The vendor CPU manual and the toolchain output settle instruction legality;
 the emulator or Falcon settles execution behavior. A hand-written snippet
 that has not passed those gates is **Illustrative**, not a 68000 implementation
 and not a function counterpart. It must not enter a supported target path or
-an authoritative function record as `Ported`/`Verified`. The browser
-counterpart defines and exercises the behavior contract, but a passing
-JavaScript fixture does not prove that m68k source assembles or executes.
+an authoritative function record as `Ported`/`Verified`. The headless JavaScript counterpart exercises the recovered behaviour
+contract. It takes an assembled and executed native build to establish the
+m68k result.
 
 Some assemblers accept instructions which a CPU handles only through an
 unimplemented-instruction exception. For example, vasm accepts 32×32→64
@@ -1130,7 +1148,7 @@ be `Identified`, `Unproven`, `Ported`, `Verified`, `Not applicable to the
 declared scope`, or another explicitly defined project status, but it must
 never disappear from the inventory or be silently replaced by a new routine.
 For every function that enters a supported path, the record must additionally
-name its browser and target implementation symbols/files. The record is the
+name its JavaScript and target implementation symbols/files. The record is the
 durable explanation of the function, not merely a source-code comment. It must
 state its original identity (hashed DOS image, canonical range, known
 name/aliases and evidence grade); its recovered purpose and contract (inputs,
@@ -1185,8 +1203,8 @@ give every record this minimum shape:
 |---|---|
 | DOS identity and evidence | canonical ground-truth DOS function name as function ID; shipped-file SHA-256, canonical range/entry, build/variant, evidence grade, and the DOS capture or observation |
 | recovered function | purpose, callers where known, inputs/preconditions, outputs, state and external side effects, ordering/arithmetic/format rules, and fixture IDs |
-| implementations | browser symbol/file and 68000 symbol/file, or an explicit `not implemented` / `out of declared scope` state; for 68000 code also record exact CPU/toolchain/ABI, build command/configuration, object/listing/disassembly evidence and emulator/Falcon fixture result; never omit the function |
-| difference ledger | each source-to-browser/target change, its category and reason, equality fixture or hardware measurement; explicit `none` when no change exists |
+| implementations | JavaScript symbol/file and native symbol/file, or an explicit `not implemented` / `out of declared scope` state; for 68000 code also record exact CPU/toolchain/ABI, build command/configuration, object/listing/disassembly evidence and emulator/Falcon fixture result; never omit the function |
+| difference ledger | each source-to-reference/target change, its category and reason, equality fixture or hardware measurement; explicit `none` when no change exists |
 | open work | unproven readings, unsupported states, next measurement, and release-path status |
 
 Every JavaScript/browser and 68000/m68k function source that implements or
@@ -1345,11 +1363,11 @@ physical/browser device → emulated DOS driver/I/O contract
                          → recovered DOS function → recovered game flow/state
 ```
 
-The browser must therefore model the recovered driver calls, data widths,
+The JavaScript reference must model the recovered driver calls, data widths,
 button/key state, motion or scan data, queues, acknowledgement/consumption,
 polling/event timing, and relevant error/absence results. The exact set is
 per-project evidence, not a guessed generic API. If the DOS build reads a
-standard driver such as `INT 33h`, the browser and target must feed the same
+standard driver such as `INT 33h`, the reference and target must feed the same
 documented subfunction results to the recovered caller; if the keyboard path
 is not yet recovered, keyboard game input remains `Unproven` and must not be
 used to invent a transition.
@@ -1389,7 +1407,7 @@ The mandatory flow is:
 DOS timer/VBL/input event order → recovered DOS function → game state/frame/audio
 ```
 
-The browser and Falcon runners must therefore use an explicit, deterministic
+The reference and target runners must use an explicit, deterministic
 tick/event scheduler whose tick source and periods are documented against DOS.
 `requestAnimationFrame`, `Date`, `performance.now`, browser timers, host frame
 rate, and physical VBL frequency may drive presentation or pacing of an already
@@ -1414,8 +1432,10 @@ belongs in the function's difference ledger.
 > validation, clamps, defaults, retries, logging-driven branches, or other
 > defensive behaviour that the original function does not have.
 
-If the DOS function has no error handling, the counterpart must not acquire an
-invented error path. Preserve its real fall-through, return values, register
+The contract governs the observable behaviour of the function. Instruction
+selection, loop structure and internal representation can change under §4.3a.
+If the DOS function has no error handling, the counterpart must not acquire
+an invented error path. Preserve its real fall-through, return values, register
 widths, wrapping/overflow, side effects, ordering, and documented behaviour on
 invalid or unsupported inputs. If an invalid-input case cannot be safely or
 meaningfully represented in the host, record it as `Unproven` or `Unsupported`
@@ -1487,115 +1507,108 @@ record that encoding in the cache header so a wrong-target asset is refused
 rather than shown wrong. Give other asset caches the equivalent representation
 and target tags.
 
-### 4.3a A browser/JavaScript game reference is mandatory
+<a id="43a-a-browserjavascript-game-reference-is-mandatory"></a>
 
-#### Agent rule: JavaScript is the executable semantic reference
+### 4.3a Use JavaScript as the executable semantic reference
 
-The required workflow is:
+#### Follow the same contract on every architecture
 
+```text
+pinned source executable + captured execution
+  → versioned function, data and route contracts
+  → headless JavaScript reference validated against the source
+  → native implementation on each declared target, checked against the same fixtures
 ```
-hashed DOS executable + captured execution
-  → recovered function/data contracts
-  → DOS-validated JavaScript reference
-  → native m68k implementation of the same contracts
-```
 
-JavaScript is the executable reference in the middle, not a new authority or a
-required runtime on the Falcon. Agents must implement and exercise each
-supported recovered function in that reference, validate its canonical outputs
-and side effects against DOS evidence, then use the same fixtures to validate
-the native target. Browser and target work may develop together, but a target
-function cannot enter a supported path before this reference gate passes.
-Both implementations retain direct links to the same DOS function record;
-agreement between JavaScript and m68k cannot settle a disagreement with DOS.
+For the DOS family the authority is the hashed shipped DOS executable and its
+observed execution. For another source CPU, pin the equivalent executable,
+machine configuration and capture. Record the source build, execution context,
+canonical function ID, inputs and pre-state, and observable outputs and side
+effects. JavaScript gives the contract an executable form that can run on the
+host. Each target also retains a link to the original source record. A tool
+or two implementations agreeing cannot settle a disagreement with the source.
 
-This is semantic porting, not a mandatory x86-to-C-to-m68k compiler pipeline.
-C-like pseudocode may aid recovery; it does not replace the executable
-JavaScript reference. The current target may be hand-written m68k assembly;
-there is no requirement to translate JavaScript mechanically or ship a
-JavaScript engine. Preserve DOS widths, signedness, overflow, shifts,
-rounding/truncation, sequencing and byte-order contracts explicitly (§4.1,
-§4.4). CPU instructions, native storage and documented graphics/sound adapters
-may differ while preserving the declared behavior. Target-only hardware
-adapters retain the explicit Target artefact boundary and logical reference
-model required below; they do not justify skipping a game-function counterpart.
+**Require a connected, deterministic headless replay for every supported
+slice.** Land the JavaScript counterpart of each supported recovered function
+before or with its native counterpart. The record can map an inlined or
+combined reference implementation to multiple source functions. Keep each
+identity and its observable effects testable at a stable function or subsystem
+boundary. A target hardware adapter has a separate logical contract and its
+own hardware checks under §4.2. Keep unsupported or unresolved paths explicit
+and outside the supported route.
 
-**Every child project must build and maintain a browser-based JavaScript game
-runtime as a phase-4 deliverable.** Start it with the first ported function and
-grow it with every supported slice. The browser page itself is the playable
-game/reference runtime: it boots the DOS-derived data boundary, owns the
-deterministic runner, accepts game input, advances game state and presents the
-canonical logical framebuffer, events and audio model. A diagnostic asset
-viewer, screenshot gallery or isolated canvas demo may accompany the runtime,
-but cannot satisfy this requirement. By the time a supported path reaches the
-Falcon, the same game path must be runnable and deterministically testable in
-the browser runtime.
+A playable browser build is a deliverable when the project declares browser
+support. It uses the same JavaScript modules and scheduler as the headless
+runner. Existing browser builds can continue to use their adapters and
+interactive tests. The canonical fixture runs offline with one documented host
+command and supplies all required media, state, seeds and events through
+explicit inputs. There is no runtime JavaScript dependency on native targets.
 
 #### Connected game-flow acceptance gate
 
-An incremental browser slice is not complete merely because its JavaScript
-functions pass when called from a test page. Every function marked **supported**
-must be wired into the single browser game runtime together with all earlier
-supported functions. The page must boot without a developer-only harness, accept
-the declared input path, and reach the game's real startup flow — at minimum the
-main menu or a deterministic attract-mode loop, whichever the DOS build exposes
-first. The acceptance fixture records the ordered ticks/inputs, state
-checkpoints, logical framebuffer/page hashes and emitted events needed to enter
-and leave that flow. A function may remain an isolated `Identified` or
-`Unproven` experiment, but it cannot be called part of the supported browser
-port until this connected-flow gate passes.
+The headless runner boots the selected data/configuration and drives the
+cumulative route through the recovered input boundary. For the first slice,
+reach the real startup flow and its declared endpoint. Record input delivery
+and consumption, completed updates, state checkpoints, logical video and
+emitted events. For indexed graphics, retain the index buffer **and** palette
+at the same publication boundary. A display screenshot may help explain a
+failure. The indexed and palette bytes carry the contract.
 
-This mandate creates an increasingly complete JavaScript port as a by-product
-of the function-by-function process. It is a **host reference plus
-target-artifact prototype**, not permission to fork game behaviour or declare
-the Falcon done. It neither replaces the DOS oracle nor establishes that a
-Falcon implementation, its Videl programming, its timing, or its performance is
-correct.
+Record the checkpoint phase and guest cursor explicitly. An interrupt counter,
+completed game update and published frame can advance at different rates.
+Compare like phases and retain hardware counters as evidence, with their role
+and comparison scope documented. Validate a fresh replay against the source
+capture before using it for target comparisons. Run the same ordered route on
+the assembled target and retain the first differing function, field, byte or
+event and its source mapping (§4.5a). A supported browser build also exercises
+the connected route through its shipping adapter.
 
-The authority remains the same as for every other ported routine: the **hashed
-shipped DOS executable for the target build**, its observed execution, and the
-§3.6 behavioural contract recovered from them. A disassembly, reassembly,
-decompiler output, recovered source tree and JavaScript model are evidence or
-implementations; none may overrule the DOS binary. Each JavaScript function
-cites that contract and is subject to §4.2's Grounded / Target artefact /
-Unproven classification. A browser model may make an unknown visible; it must
-not fill the gap with a plausible rule or tunable constant.
+#### Separate host execution from target mechanism
 
-No target routine may be the only executable version of a recovered supported
-function. Before it enters a supported Falcon path, its browser counterpart
-must run the same contract fixtures and expose the same declared outputs and
-side effects. A target-only hardware adapter is permitted only when it is
-explicitly a §4.2 Target artefact; its logical input/output model still belongs
-in the browser harness.
+1. **Semantic core.** Implement recovered functions and explicit source
+   effects in host-independent JavaScript modules. Inject deterministic
+   storage, time, RNG and I/O seams. Keep host bit width, DOM, Canvas and
+   native register choices outside the game logic.
+2. **Source and logical device models.** Keep source memory, aliasing,
+   layouts and flags where the routine observes them. Expose logical
+   video, input, audio and file operations at evidenced boundaries.
+3. **Deterministic runner.** Feed ordered inputs and guest updates through
+   those seams and emit canonical checkpoints. Keep host time, asynchronous
+   input arrival and refresh callbacks outside simulation order.
+4. **Target and presentation adapters.** Implement or model each target's
+   ABI, layout, scanout, storage and audio transport separately. A browser
+   adapter may expose the same core interactively. Target layouts and
+   browser rendering get their own checks at the appropriate boundary.
 
-#### Keep four layers separate
+#### Choose a native implementation per slice
 
-1. **Semantic core.** Function-by-function implementations of recovered game
-   behaviour, with no DOM, Canvas, wall clock, random source, file picker or
-   browser event dependency. It consumes and produces the same contract-level
-   values, state changes, command streams, files, or logical pixels that the
-   68000 port will consume and produce.
-2. **Explicit machine model.** Testable logical and target representations:
-   memory/pointers where required, indexed surfaces and palettes, RGB565 or
-   planar pages, pitches, dirty regions, page publication, input queues and
-   audio-event queues. This is where an intended Falcon layout is modelled; it
-   is a target artefact and cannot change game semantics.
-3. **Deterministic runner.** A caller-controlled tick/event scheduler that
-   replays recorded inputs and seeds every permitted source of randomness.
-   `requestAnimationFrame`, `Date`, `performance.now`, browser timers, and DOM
-   event arrival may drive presentation, but never define simulation order or
-   become test input directly.
-4. **Browser adapter.** Thin Canvas, audio and input adapters. The input
-   adapter first implements the emulated DOS keyboard/pointing-device driver
-   boundary; Canvas and audio adapters then translate the explicit logical
-   model to browser APIs and back. Canvas drawing primitives, compositing, CSS
-   scaling, colour management and screenshots are never canonical game output.
-   The browser page uses these adapters to run the game; diagnostic overlays
-   and fixture panels are subordinate, switchable views and must never replace
-   the game runtime.
+| Route characteristics | Starting implementation |
+|---|---|
+| Same ISA, with compatible operating semantics | Reuse or reassemble verified source routines. Adapt the platform and ABI boundaries and validate on the declared CPU. |
+| Cross-ISA with recoverable game logic or data processing | Express the contract in JavaScript and implement it natively in portable code or assembly. Use explicit widths, serialized layouts and rounding rules in both. |
+| Repeated cross-ISA idioms in a measured route | Pilot bounded lowering from verified decode or a small typed representation (§4.3b). Keep decode/load state source-specific and instruction selection, register allocation, ABI, alignment and endianness target-specific. |
+| Rasterizer, mixer, interrupt path or other target-specific hotspot | Keep the observable JavaScript contract and choose a native implementation after measurement. Test clobbers, timing, memory visibility and output on the target. |
 
-The core and machine model must also run headlessly, so a regression does not
-depend on a browser, a monitor profile, a GPU path, or visual inspection.
+Optimize at the smallest boundary with a complete contract. A scalar
+JavaScript loop can specify the exact output of a raster routine, while a
+native implementation uses a different traversal or layout. Prove the
+declared clipping, overlapping writes, side effects, and output bytes first.
+When combining a producer and consumer, retain the original function IDs
+and show that no reachable caller, interrupt or event observes the discarded
+intermediate state. Use instruction-level models for small regions whose
+observable flags, traps, memory ordering or rounding require them.
+
+Start with the smallest connected route and one representative hard
+routine. Compare the cost of recovering the contract, implementing or
+generating the native routine, diagnosing divergence, and meeting the
+minimum machine's CPU and memory budget. Benchmark the native implementation
+on the declared target or a documented emulator profile. JavaScript timings
+only describe the host harness. Extend a lowering rule or share a typed
+representation when a second measured use benefits. Keep generated
+code and semantic JavaScript independently checkable against retained source
+fixtures. The JavaScript files need no assembly-shaped style or shared
+compiler input. An instruction-accurate source emulator, if needed, remains
+an oracle or an explicitly scoped execution mechanism.
 
 #### Browser input boundary: emulate the DOS driver, do not improve the flow
 
@@ -1621,7 +1634,7 @@ logical output contracts remain subject to the normal DOS fixture chain.
 
 #### Browser file boundary: emulate DOS, persist locally
 
-When the DOS program opens files, the browser reference must expose a
+When the DOS program opens files, the JavaScript reference must expose a
 deterministic **virtual DOS filesystem** to the semantic core. Its minimum
 boundary is named byte files plus explicit `open`, `read`, `seek`, `tell` and
 `close` semantics, with the original path normalization, case rules, file
@@ -1653,13 +1666,11 @@ oracle.
 
 #### Make it the day-to-day differential laboratory
 
-Use the browser harness as the most convenient **ongoing** test vehicle for the
-port. It should make a difference in a recovered function visible before that
-difference becomes an unexplained difference in an integrated Falcon frame. It
-does this by consuming structured checkpoints, not by asking a person to decide
-whether two canvases “look close”.
+Use the headless JavaScript runner as the default regression test. Compare
+structured checkpoints so a difference in a recovered function is visible
+before it affects an integrated frame on the target.
 
-It is also an **analysis instrument**. Build a small, controllable browser
+It is also an **analysis instrument**. Build a small, controllable JavaScript
 experiment around an incompletely understood DOS function or subsystem: expose
 its inputs and pre-state, single-step or replay deterministic calls, inspect
 changed state/memory/events/logical pixels, and vary one documented condition
@@ -1667,7 +1678,7 @@ at a time. This makes the function's role, contract boundaries, coupling and
 likely Falcon seam easier to identify before writing 68000 code. The experiment
 may generate a hypothesis; it does not settle one. Promote an observation into
 the function record only after a DOS capture, disassembly evidence, or another
-explicitly graded source supports it. Keep the browser experiment and its
+explicitly graded source supports it. Keep the experiment and its
 resulting fixtures, so the investigation becomes a permanent differential test
 rather than disposable bring-up code.
 
@@ -1689,38 +1700,39 @@ function-level regression, a renderer-region regression, and a complete
 gameplay scenario therefore use one fixture format and one comparator rather
 than separate ad-hoc browser demos.
 
-The comparison chain remains deliberately two-sided. First establish DOS
-capture → browser reference equality for a scenario or function contract. Then
-compare browser reference → target output from the 68000 build or target
-emulator, importing its canonical state/frame/event capture into the same
-browser report when useful. A browser can display and localise a target failure;
-it cannot manufacture the target result or substitute for the real-target run.
-Use §4.5a's first-divergence procedure when a connected replay differs; retain
-the last equal checkpoint so diagnosis starts before the visible symptom.
+First compare the headless JavaScript result with the source capture. Then
+compare each native build's captured state, frames and events with the same
+canonical fixtures. A browser report may display those results. Retain the
+last equal checkpoint when a connected replay diverges so diagnosis starts
+before the visible symptom (§4.5a).
 
 #### Model semantics, not instructions
 
-Do not build a JavaScript 68000 emulator or a second instruction-by-instruction
-translation. “68000-like JavaScript instructions” are permitted only as small,
-named semantic helpers inside function-level implementations. Model the
-original's required x86 behaviour exactly — widths, signedness, wraparound,
-division, shifts, fixed point, flags when observable, aliasing and ordering —
-then make the 68000 constraint explicit at the target boundary. In particular,
-an x86 unaligned source read is still modelled as its documented bytes, while a
-68000 word/long access that the target implementation makes must assert its
-alignment instead of silently succeeding as JavaScript would.
+Specify each observable integer width, sign extension, overflow, shift,
+division and rounding rule, plus flags, faults, aliasing and operation order
+where the source exposes them. A source unaligned read can be defined as a
+sequence of bytes. An m68k backend still owns its native alignment checks.
+Keep both questions visible in the contract. Likewise, code cannot assume
+two CPUs trap, round or update condition flags in the same way.
 
-Provide named helpers for `u8`, `s8`, `u16`, `s16`, `u32`, `s32`, shifts,
-fixed-point multiply/divide, explicit little-/big-endian reads and writes, and
-checked addresses. Do not rely on JavaScript's implicit `Number` coercions,
-signed 32-bit bitwise narrowing, typed-array host byte order, `NaN`, or
-out-of-range array behaviour to approximate either CPU. Use byte arrays for
-bytes/pixels, `DataView` for explicitly endian numeric fields, and isolate any
-wide-integer calculation in a tested helper (`Math.imul`, split words, or
-`BigInt`, according to the required width). The helper's result, rounding and
-overflow rule are part of the routine contract.
+Use named, tested helpers where JavaScript's normal arithmetic differs from the
+contract. Use byte arrays for bytes and pixels, `DataView` with explicit
+endianness for binary fields, and `Math.imul` for the low 32 bits of a product.
+Use `BigInt` or tested split words for exact wide intermediates, with explicit
+narrowing and signedness. JavaScript `Number` cannot cover an arbitrary 64-bit
+integer or the full x87 extended-precision model. Where precision or rounding
+affects a branch or a stored result, validate against captured source cases or
+use a tested model for the observed behaviour. Keep unresolved numeric
+behaviour `Unproven`.
 
-#### Test the model below Canvas
+Test the exact cases that separate plausible implementations, such as signed
+negative division, zero and oversized shift counts, carry across words,
+unaligned loads, endian crossings, overlapping writes, and visible floating
+rounding. Name source arithmetic semantics in helpers. Preserve target ABI,
+register flags and clobbers through independent native fixture checks where
+the contract observes them.
+
+#### Test the model below presentation
 
 Run the same §3.6 fixtures through DOS capture → host reference → target
 routine as §4.5 requires. Compare declared outputs and side effects, then raw
@@ -1730,13 +1742,12 @@ selection in that comparison. Canvas may convert indexed pixels or RGB565 to
 browser RGBA for display, but a screenshot, browser pixel readback, or an image
 with a tolerance is not the regression oracle.
 
-A passing browser harness proves only that its semantic core, its explicit
+A passing JavaScript replay proves that its semantic core, its explicit
 machine model, and their fixtures agree. It cannot prove real 68000 code
 generation, register preservation, stack use, alignment faults, VBL/page-flip
 atomicity, Videl/DMA register values, CRT/VGA timing, audio latency, memory
 visibility, or performance. Those remain target tests and measurements under
-§4.5–§4.8. Keep the browser reference after the 68000 implementation lands: it
-is a fast differential test, not disposable scaffolding.
+§4.5–§4.8. Retain the headless reference as a regression test after native delivery.
 
 ### 4.3b Use bounded translation to remove repeated transcription
 
@@ -1943,10 +1954,9 @@ F29 is the family's worked example of phase-4 delivery (`docs/ENGINE.md`,
   evidence note and observable result.** A result may be a frame, state
   transition, audio-event stream or save file; visual rendering is not the only
   oracle. A pure refactor proves itself by leaving all existing fixtures equal.
-- **Land the browser reference and its deterministic fixtures before or with the
-  target half of every slice.** A Falcon-only implementation cannot enter a
-  supported path. The browser reference is the interactive differential lab;
-  target capture is the independent hardware check (§4.3a, §4.5).
+- **Land the headless JavaScript reference and its deterministic fixtures
+  before or with the native half of every slice.** Replay the connected route
+  on the declared target independently (§4.3a, §4.5).
 - **Name the integration point by symbol** — "Return on START clears
   `menu_active`, which is the integration point" tells the next slice exactly
   where to plug in, and why that is sufficient.
@@ -2043,7 +2053,7 @@ supported path ported, require:
   skipped data;
 - no `Unproven` item reachable on that path;
 - a reviewed, closed list of platform substitutions and known deviations;
-- a browser/JavaScript reference that deterministically exercises the supported
+- a headless JavaScript reference that deterministically exercises the supported
   path through its function and scenario fixtures, with its outputs equal to
   the corresponding DOS captures wherever comparison is possible;
 - host/target equality for the slice's routine and state fixtures;

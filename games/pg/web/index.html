@@ -30,6 +30,17 @@
     import { checkLoader, checkLoaderStrings } from './reference/check-loader.mjs';
     import { checkRng } from './reference/check-rng.mjs';
     import { checkUnitClasses } from './reference/check-unit-classes.mjs';
+    import { checkUnitProducers } from './reference/check-unit-producers.mjs';
+    const unitNames = await (await fetch('../tests/fixtures/dos-unit-names.json')).json();
+    const unitFinalizers = await (await fetch('../tests/fixtures/dos-unit-finalizers.json')).json();
+    const unitRecords = await (await fetch('../tests/fixtures/dos-unit-producer-chain.json')).json();
+    import { checkObjectives } from './reference/check-objectives.mjs';
+    import { checkTableInit } from './reference/check-table-init.mjs';
+    const objectiveFixtures = await (await fetch('../tests/fixtures/dos-objectives.json')).json();
+    const tableFixtures = await (await fetch('../tests/fixtures/dos-table-init.json')).json();
+    import { checkLayers } from './reference/check-layers.mjs';
+    const dispatch = await (await fetch('../tests/fixtures/dos-layer-dispatch.json')).json();
+    const layers = await (await fetch('../tests/fixtures/dos-layers.json')).json();
     const fixtures = await (await fetch('../tests/fixtures/dos-geometry.json')).json();
     const loader = await (await fetch('../tests/fixtures/dos-loader.json')).json();
     const rng = await (await fetch('../tests/fixtures/dos-rng.json')).json();
@@ -78,7 +89,21 @@
         rows.append(stringRow);
         const rngCount = checkRng(rng);
         checkUnitClasses(classes);
-        for (const values of [[`${rngCount} RNG cases`, 'sub_00063375 / 6337B / 6339F',
+        const layerCount = checkLayers(layers);
+        const dispatchCount = checkLayers(dispatch);
+        const objectiveCount = checkObjectives(objectiveFixtures);
+        const tableCount = checkTableInit(tableFixtures);
+        const nameCount = checkUnitProducers(unitNames);
+        const finalizerCount = checkUnitProducers(unitFinalizers);
+        const recordCount = checkUnitProducers(unitRecords);
+        for (const values of [[`${nameCount} unit names`, 'sub_0002A980', 'Ordinal suffixes · truncation · DOS stack pointer', 'Equal'],
+          [`${finalizerCount} unit finalizers`, 'sub_00037216 inline ranges', 'Equipment fallback · clears · counters', 'Equal'],
+          [`${recordCount} decoded-unit chain`, 'sub_00037216 inline unit loop', '198 field reads · 22 complete records', 'Equal'],
+          [`${objectiveCount} objective-list cases`, 'sub_00039244', 'Eight Poland records · 246 ordered layer calls', 'Equal'],
+          [`${tableCount} boot table producers`, 'sub_00038817 / sub_00038C91', 'TGF reads · allocation requests · live table bytes', 'Equal'],
+          [`${dispatchCount} dispatcher/indirect cases`, 'sub_000485BE / sub_00048350', 'Bounds · dispatch · full registers', 'Equal'],
+          [`${layerCount} layer cases`, 'sub_000484D8', 'Byte/word reads · scratch pointers · full registers', 'Equal'],
+          [`${rngCount} RNG cases`, 'sub_00063375 / 6337B / 6339F',
           'Seed writes · overflow · chained state', 'Equal'],
           ['400 unit classes', 'sub_0003AFF3', 'Classes · averages · final RNG seed', 'Equal']]) {
           const row = document.createElement('tr');
@@ -87,7 +112,7 @@
           }
           rows.append(row);
         }
-        const total = fixtures.cases.length + 1 + strings + rngCount + 1;
+        const total = fixtures.cases.length + 1 + strings + rngCount + 1 + layerCount + dispatchCount + objectiveCount + tableCount + nameCount + finalizerCount + recordCount;
         status.textContent = `${total} / ${total} reference results equal DOS`;
         document.body.dataset.result = 'passed';
       } catch (error) {

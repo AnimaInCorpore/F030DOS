@@ -19,11 +19,15 @@ chosen; all rights reserved.
 
 ## Preparation
 
-- Fresh history. The development repositories are unchanged and remain the
-  homes of the ports; this copy is refreshed from their commits with
-  `tools/publication.py sync`, never from a working tree. Uncommitted work in
-  them (on 2026-10-14: a regenerated `cross-project.md` in every port and
-  pending edits in F030PanzerGeneral) is not part of the copy.
+Since 2026-11-18, F030DOS has housed the ports under `games/` and the shared
+method under `method/`. The inventory retains the former standalone
+repositories' provenance. Register new files in either directory before
+staging them. Local recovery backups retain the standalone histories and
+private data.
+
+- The initial import created a fresh history from the development repositories'
+  commits on 2026-10-14. The consolidation brought later screened source and
+  working changes into the same tree.
 - The first import screened 3,105 committed paths: 842 candidates, 1,793
   local-only and 470 excluded, recorded per path with the reason. The
   decisions are screening results, not legal findings. WC1 added 52
@@ -78,8 +82,8 @@ chosen; all rights reserved.
 5. **Dependencies.** Builds need F030Arcade's `third_party/` (vasm, vlink,
    ASM56000, TOS images, patched Hatari); F030Arcade's own publication is in
    review. Comanche's build needs Python `capstone`.
-6. **Documentation links** still use the development layout (`../F030Method`,
-   `../F030Arcade`, sibling ports).
+6. **Historical references.** Older records may name the former standalone
+   repositories when citing a path or revision from before consolidation.
 
 ## Checks
 

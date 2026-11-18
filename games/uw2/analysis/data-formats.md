@@ -585,7 +585,7 @@ prove DOS/Falcon framebuffer equality.
 
 ### Browser reference — IDENTIFIED (2026-08-25)
 
-`browser/index.html` is the first mandatory browser test vehicle for the
+`browser/index.html` presents the initial browser display slice for the
 function-level port. `browser/uw2-fs.js` implements the DOS boundary:
 normalized names and `open/read/seek/tell/close` over `Map`-cached `Uint8Array`
 files. It supports clean in-memory mode for tests and host-only versioned

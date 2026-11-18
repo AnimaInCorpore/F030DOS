@@ -17,7 +17,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-UW1_HARNESS = ROOT.parent / "F030Underworld" / "work" / "reasm" / "uwreasm.py"
+UW1_HARNESS = ROOT.parent / "uw" / "work" / "reasm" / "uwreasm.py"
 
 spec = importlib.util.spec_from_file_location("uw1_reasm", UW1_HARNESS)
 if spec is None or spec.loader is None:

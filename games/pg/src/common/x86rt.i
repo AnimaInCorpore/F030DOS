@@ -231,6 +231,83 @@ REP_MOVSD macro
         movea.l (sp)+,a2
         endm
 
+; MOVSB_BACK / MOVSD_BACK / REP_MOVSB_BACK / REP_MOVSD_BACK: `movs*` with the direction flag set:
+; esi (d4) and edi (d5) address the last item and decrease. A dword is read whole before it is
+; written (LD32LE then ST32LE), as x86 does, so overlapping moves match. rep forms leave ecx = 0.
+MOVSB_BACK macro
+        movea.l d4,a1
+        move.b  (a1),d7
+        movea.l d5,a1
+        move.b  d7,(a1)
+        subq.l  #1,d4
+        subq.l  #1,d5
+        endm
+MOVSD_BACK macro
+        movea.l d4,a1
+        LD32LE  0,a1,d7
+        movea.l d5,a1
+        ST32LE  d7,0,a1
+        subq.l  #4,d4
+        subq.l  #4,d5
+        endm
+REP_MOVSB_BACK macro
+.rep\@:
+        tst.l   d1
+        beq     .end\@
+        subq.l  #1,d1
+        MOVSB_BACK
+        bra     .rep\@
+.end\@:
+        endm
+REP_MOVSD_BACK macro
+.rep\@:
+        tst.l   d1
+        beq     .end\@
+        subq.l  #1,d1
+        MOVSD_BACK
+        bra     .rep\@
+.end\@:
+        endm
+
+; REP_MOVSB_DYN / REP_MOVSD_DYN / MOVSB_DYN / MOVSD_DYN: direction decided at run time by the byte
+; x86_df (0 forward, 1 backward), kept by the translated `cld`/`std` of that function.
+REP_MOVSB_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        REP_MOVSB
+        bra     .e\@
+.b\@:
+        REP_MOVSB_BACK
+.e\@:
+        endm
+REP_MOVSD_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        REP_MOVSD
+        bra     .e\@
+.b\@:
+        REP_MOVSD_BACK
+.e\@:
+        endm
+MOVSB_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        MOVSB
+        bra     .e\@
+.b\@:
+        MOVSB_BACK
+.e\@:
+        endm
+MOVSD_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        MOVSD
+        bra     .e\@
+.b\@:
+        MOVSD_BACK
+.e\@:
+        endm
+
 ; STOSB / STOSD / REP_STOSB / REP_STOSD: x86 `stos*` with the direction flag clear:
 ; store al (d0) or eax (d0, little-endian bytes) at [edi] (d5), advance edi; the rep
 ; forms repeat ecx (d1) times and leave ecx = 0. Flags afterwards are not x86's.
@@ -266,6 +343,110 @@ REP_STOSD macro
         bra     .rep\@
 .end\@:
         move.l  a1,d5
+        endm
+
+; MOVSW_BACK / REP_MOVSW_BACK / MOVSW_DYN / REP_MOVSW_DYN: 16-bit items, the word read whole before
+; it is written; esi (d4), edi (d5) address the last item and decrease by 2 per item.
+MOVSW_BACK macro
+        movea.l d4,a1
+        LD16LE  0,a1,d7
+        movea.l d5,a1
+        ST16LE  d7,0,a1
+        subq.l  #2,d4
+        subq.l  #2,d5
+        endm
+REP_MOVSW_BACK macro
+.rep\@:
+        tst.l   d1
+        beq     .end\@
+        subq.l  #1,d1
+        MOVSW_BACK
+        bra     .rep\@
+.end\@:
+        endm
+MOVSW_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        MOVSW
+        bra     .e\@
+.b\@:
+        MOVSW_BACK
+.e\@:
+        endm
+REP_MOVSW_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        REP_MOVSW
+        bra     .e\@
+.b\@:
+        REP_MOVSW_BACK
+.e\@:
+        endm
+
+; STOSB/STOSD, REP_ forms: _BACK (direction flag set: edi decreases), _DYN (x86_df decides).
+STOSB_BACK macro
+        movea.l d5,a1
+        move.b  d0,(a1)
+        subq.l  #1,d5
+        endm
+STOSD_BACK macro
+        movea.l d5,a1
+        ST32LE  d0,0,a1
+        subq.l  #4,d5
+        endm
+REP_STOSB_BACK macro
+.rep\@:
+        tst.l   d1
+        beq     .end\@
+        subq.l  #1,d1
+        STOSB_BACK
+        bra     .rep\@
+.end\@:
+        endm
+REP_STOSD_BACK macro
+.rep\@:
+        tst.l   d1
+        beq     .end\@
+        subq.l  #1,d1
+        STOSD_BACK
+        bra     .rep\@
+.end\@:
+        endm
+REP_STOSB_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        REP_STOSB
+        bra     .e\@
+.b\@:
+        REP_STOSB_BACK
+.e\@:
+        endm
+REP_STOSD_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        REP_STOSD
+        bra     .e\@
+.b\@:
+        REP_STOSD_BACK
+.e\@:
+        endm
+STOSB_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        STOSB
+        bra     .e\@
+.b\@:
+        STOSB_BACK
+.e\@:
+        endm
+STOSD_DYN macro
+        tst.b   x86_df
+        bne     .b\@
+        STOSD
+        bra     .e\@
+.b\@:
+        STOSD_BACK
+.e\@:
         endm
 
 ; REPNE_SCASB: x86 `repne scasb al, es:[edi]` in the flat model, al = d0, ecx = d1,

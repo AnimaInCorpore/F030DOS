@@ -21,7 +21,7 @@ The governing roadmap and per-slice evidence are in
 [PORTING.md](PORTING.md#slice-status). Binary and renderer findings are in
 [analysis/executables.md](analysis/executables.md); format contracts are in
 [analysis/data-formats.md](analysis/data-formats.md). Follow
-[AGENTS.md](AGENTS.md) and the shared [method](../F030Method/METHOD.md).
+[AGENTS.md](AGENTS.md) and the shared [method](../../method/METHOD.md).
 This status review did not rerun the target smoke test or promote gameplay support.
 
 Original media, extracted data, generated binaries and captures remain local;

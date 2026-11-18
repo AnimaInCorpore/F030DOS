@@ -46,7 +46,7 @@ SKIP = {"detect-absent": "detects devices 1 and 4 (speaker, MPU-401)",
 def tool(env, mac, win):
     if os.environ.get(env):
         return os.environ[env]
-    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parent / "F030Arcade"))
+    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parents[2] / "F030Arcade"))
     mac_path = arcade / "third_party" / "chorensha" / "tools" / mac
     if sys.platform == "darwin" and mac_path.exists():
         return str(mac_path)
@@ -153,7 +153,7 @@ def build(out, cpu):
 def hatari(out, timeout, cpu):
     for name in ("MUSOUT.BIN", "MUSDONE.TXT"):
         (out / name).unlink(missing_ok=True)
-    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parent / "F030Arcade"))
+    arcade = pathlib.Path(os.environ.get("F030ARCADE_ROOT", ROOT.parents[2] / "F030Arcade"))
     exe = os.environ.get("HATARI") or str(arcade / "third_party" / "hatari" / "build" / "src" / "hatari")
     if cpu == "68060":
         tos = arcade / "third_party" / "tos" / "etos512de.img"

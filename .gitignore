@@ -21,6 +21,10 @@ games/*/work/reasm/out/
 games/*/tools/toolchain/
 games/*/tests/fixtures/
 games/*/reference/
+games/frontier/fixtures/
+games/frontier/third_party/
+games/frontier/work/oracle/
+games/frontier/.gitmodules
 games/tie/work/dos32a/
 games/tie/work/zrdx/
 

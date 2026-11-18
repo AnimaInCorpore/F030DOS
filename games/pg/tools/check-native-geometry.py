@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent / 'F030Method'))
+sys.path.insert(0, str(ROOT.parents[1] / 'method'))
 from validation.checkpoints import byte_difference
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--out', type=Path, default=ROOT / 'build/geometry-native')
@@ -20,11 +20,11 @@ parser.add_argument('--translated', action='store_true',
 args = parser.parse_args()
 out = args.out.resolve()
 out.mkdir(parents=True, exist_ok=False)
-toolroot = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+toolroot = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm = Path(os.environ.get('VASM', toolroot / 'vasmm68k_mot_mac')).resolve()
 vlink = Path(os.environ.get('VLINK', toolroot / 'vlink_mac')).resolve()
 hatari = Path(shutil.which(os.environ.get('HATARI', 'hatari'))).resolve()
-tos = Path(os.environ.get('TOS', ROOT.parent / 'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 fixture_path = ROOT / 'tests/fixtures/dos-geometry.json'
 fixture = json.loads(fixture_path.read_text())
 inputs, expected = bytearray(), bytearray()
@@ -78,7 +78,7 @@ record = {'status': 'Unproven', 'assemble': assemble, 'link': link, 'command': c
           'sha256': {str(path): sha(path) for path in (vasm, vlink, hatari, tos, fixture_path,
                   ROOT / 'src/common/geometry.s', ROOT / 'src/target/falcon/geometry-fixtures.s',
                   ROOT / 'src/common/x86rt.i', ROOT / 'tools/x86x/translate.py',
-                  ROOT.parent / 'F030Method/validation/flags.py', ROOT.parent / 'F030Method/validation/checkpoints.py',
+                  ROOT.parents[1] / 'method/validation/flags.py', ROOT.parents[1] / 'method/validation/checkpoints.py',
                   out / 'PGGEOM.TOS', Path(__file__), *([out / 'geometry.s'] if args.translated else []))}}
 try:
     with (out / 'hatari.log').open('w') as log:

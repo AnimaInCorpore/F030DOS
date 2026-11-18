@@ -228,8 +228,7 @@ Full write-up, including the overlay map the telemetry confirmed:
 
 Prototype, exercised on two games (POR / Turbo Pascal `TPOV`, UW1 / Borland
 `FBOV`). Deliberately **not** in `dos/sync.py`'s `SHARED` list: no project
-carries a copy — every user invokes these masters by relative path
-(`../F030Method/dos/trace/...`), so there is nothing to sync. The Makefile
+carries a copy. Ports use the shared tools in `method/dos/trace/`. The Makefile
 has an MSYS2 recipe producing `x86trace.dll` (needs a QEMU built with plugin
 support plus its `libqemu_plugin_api.a` import stub — point `QEMU_IMPLIB` at
 it); that recipe has not yet been exercised against a real Windows QEMU, so

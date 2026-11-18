@@ -68,11 +68,11 @@ for c in fixture['cases']:
 (out / 'COMPIN.BIN').write_bytes(struct.pack('>L', len(fixture['cases'])) + records)
 (out / 'compose-input.inc').write_text(f'NUM_CASES equ {len(fixture["cases"])}\n')
 (out / 'expected.bin').write_bytes(expected)
-toolroot = ROOT.parent / 'F030Arcade/third_party/chorensha/tools'
+toolroot = ROOT.parents[2] / 'F030Arcade/third_party/chorensha/tools'
 vasm = Path(os.environ.get('VASM', toolroot / 'vasmm68k_mot_mac')).resolve()
 vlink = Path(os.environ.get('VLINK', toolroot / 'vlink_mac')).resolve()
 hatari = Path(shutil.which(os.environ.get('HATARI', 'hatari'))).resolve()
-tos = Path(os.environ.get('TOS', ROOT.parent / 'F030Comanche/tools/toolchain/tos402.rom')).resolve()
+tos = Path(os.environ.get('TOS', ROOT.parents[2] / 'F030Arcade/third_party/tos/tos402.img')).resolve()
 translate = [sys.executable, str(ROOT / 'tools/x86x/translate.py'), 'sub_00014BF6', 'sub_00058AB4', 'sub_00058EB8',
              '--boundary', 'sub_000481AB', '--out', str(out / 'compose.s'), '--report', str(out / 'translate.report.txt')]
 subprocess.run(translate, check=True)
@@ -90,7 +90,7 @@ command = [str(hatari), '--machine', 'falcon', '--cpulevel', '3', '--cpuclock', 
            '--fast-forward', 'true', '--confirm-quit', 'off', '--disable-video', 'on',
            '--run-vbls', '6000', '--alert-level', 'fatal', 'PGCOMP.TOS']
 sources = [ROOT / 'src/common/x86rt.i', ROOT / 'tools/x86x/translate.py',
-           ROOT.parent / 'F030Method/validation/flags.py', ROOT / 'src/target/falcon/compose-fixture.s',
+           ROOT.parents[1] / 'method/validation/flags.py', ROOT / 'src/target/falcon/compose-fixture.s',
            out / 'compose.s', fixture_path, ROOT / 'tests/fixtures/dos-compose.bin.z', Path(__file__)]
 record = {'status': 'Unproven', 'implementation': 'x86-translated (no hand-written port exists); '
           'sub_000481AB is a recorded boundary stub', 'assemble': assemble, 'link': link, 'command': command,
