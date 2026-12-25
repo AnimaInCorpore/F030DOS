@@ -18,6 +18,9 @@
         global  resource_match_colour, resource_named_colours
         global  resource_palette_remap
 
+        ifeq TARGET_CPU-68060
+        xref    march_map_columns
+        endc
         global  original_height_map
         global  original_colour_map
 
@@ -102,6 +105,10 @@ resources_select_family
         bsr     resource_remap_colour_map
         tst.l   d0
         bne     .colour_bad
+        ifeq TARGET_CPU-68060
+        jsr     march_map_columns               ; march060.s; MOVEM keeps d0
+        tst.l   d0
+        endc
         tst.l   d0
         beq     .done
 .colour_bad

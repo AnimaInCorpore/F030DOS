@@ -7,7 +7,7 @@ METHOD.md §4.2 asks for the substitution surface to be closed and reviewable in
 | kind | routines |
 |---|---|
 | `translated` | 238 |
-| `adapted` | 51 |
+| `adapted` | 52 |
 | `replaced` | 27 |
 
 ## replaced (27)
@@ -24,7 +24,7 @@ METHOD.md §4.2 asks for the substitution surface to be closed and reviewable in
 | `publish_screen` | `src/main.s:384` | flat 00015B78-00015C14, retrace/page publication | — | ported; native VBL capture validation pending. |
 | `mission_probe_campaign` | `src/mission.s:157` | flat 00015CDC, existence probe, called from 0002A121 | — | ported. |
 | `mission_read_file` | `src/mission.s:903` | flat 00015DD0-00015E6D, GEMDOS file reader | — | ported; file-path validation is available locally. |
-| `?` | `src/render.s:1025` | no counterpart - the original searches its bias column per object at | build-time derivation moved to load time | ported; a reload leaves object placement on the same projection the |
+| `?` | `src/render.s:1005` | no counterpart - the original searches its bias column per object at | build-time derivation moved to load time | ported; a reload leaves object placement on the same projection the |
 | `flight_shake_clock` | `src/shake.s:41` | N/A - platform replacement for the PIT divisor at 00001CEB | — | rational event counts tested; physical clock phase remains Unproven. |
 | `sprite_bank_load_planar` | `src/sprite.s:291` | 00025880 planar blitter input path; no separate game-side entry | platform format replacement | ported; capture validation remains pending. |
 | `sky_rgb_build` | `src/sprite.s:538` | N/A - platform replacement; a lookup the backdrop fill (00017230) | — | ported; render_clear's output is unchanged. |
@@ -42,7 +42,7 @@ METHOD.md §4.2 asks for the substitution surface to be closed and reviewable in
 | `vbl` | `src/vbl.s:93` | flat 00015B78-00015C14, vsync/page-flip routine | — | ported; native VBL capture validation pending. |
 | `shake_timer_interrupt` | `src/vbl.s:123` | N/A - platform replacement for timer ISR entry 00001D20 | — | emulator timer/teardown check required; physical phase Unproven. |
 
-## adapted (51)
+## adapted (52)
 
 | routine | file | DOS authority | note | status |
 |---|---|---|---|---|
@@ -67,26 +67,27 @@ METHOD.md §4.2 asks for the substitution surface to be closed and reviewable in
 | `hud_draw_horizon_line` | `src/hud.s:1524` | flat 0000D49A-0000D4B2 with sub_00025BB6, horizon-sheared element blit | chunky true-colour surface | ported. |
 | `terrain_begin` | `src/main.s:297` | flat 0000D3C0-0000D8F5, terrain phase split for DSP scheduling | platform split | ported; CPU reference remains the correctness path. |
 | `terrain_finish` | `src/main.s:345` | flat 0000D3C0-0000D8F5, terrain phase completion | platform split | ported; DSP parity capture remains pending. |
+| `?` | `src/march060.s:216` | — | the 68060 mechanism of render_terrain_ring | ported; every byte equal to render_terrain_ring's on replayed frames |
 | `menu_fill` | `src/menu.s:691` | flat 0002628E, helper within menu box/panel composition | platform surface port | ported; covered by menu rendering. |
 | `menu_save_settings` | `src/menu.s:1238` | flat 00026D8F-00026D99, 00015D40 over [00025DBC], 0x23 bytes | GEMDOS replaces INT 21h | ported. |
 | `object_mission_slot` | `src/object.s:2082` | pointer table at 00019EA4 and object call-site index loads | native pointer arrays | ported. |
 | `object_fixed_position` | `src/object.s:3968` | flat 00020C6C/00020E74 + 0x1F*4, the fixed object's position words | platform accessor | ported; exercised by view_handler_fixed. |
-| `render_copy_surface` | `src/render.s:159` | — | double-buffer ownership | ported; attract flight sweep remains the acceptance check. |
-| `render_restore_history` | `src/render.s:188` | flat 00016EC0-00017579's single persistent surface; DOS needs no | double-buffer ownership | ported; attract flight sweep remains the acceptance check. |
-| `render_store_history` | `src/render.s:206` | flat 00016EC0-00017579's single persistent surface, captured at the | double-buffer ownership | ported; attract flight sweep remains the acceptance check. |
-| `render_history_console` | `src/render.s:240` | — | double-buffer ownership | ported; verified against the DEMO1 record 245 fixed-camera pair. |
-| `?` | `src/render.s:267` | — | double-buffer transition surface | ported. The attract page below the viewport is left standing here, |
-| `render_scene` | `src/render.s:307` | flat 0000D3C0-0000D8F5, complete terrain frame path | CPU correctness path | ported; same-camera image validation remains pending. |
-| `render_clear` | `src/render.s:340` | flat 00016EC0-00017579 plus viewport fills 0001757E/0001CAD0 | platform surface port | ported; attract/flight capture remains pending. |
-| `render_nolock_capture` | `src/render.s:808` | flat 000079F0-00007A94 (the copy), 00007868 (the gate) | chunky true-colour surface | ported; checked against DEMO1 record 370. |
-| `render_row_shear` | `src/render.s:871` | — | chunky true-colour surface | ported; checked against DEMO1 record 20. |
-| `?` | `src/render.s:1270` | — | CPU oracle | CERTIFIED 2026-08-31 against the original's own memory - THIS CODE, |
-| `render_terrain_parity` | `src/render.s:2176` | no separate routine; diagnostic partner of 0000D950 | diagnostic build path | ported; it does not select game behavior. |
-| `par_span` | `src/render.s:2473` | helper corresponding to the span emission in 00006BF0-00006FEF | diagnostic helper | ported; CPU oracle remains the game reference. |
-| `resource_load_dta` | `src/resources.s:125` | flat 00015DD0-00015E6D, resource file boundary; DTA payload contract | platform/data port | ported; damaged or absent input remains an error. |
-| `resource_build_palette` | `src/resources.s:280` | flat 000164B7 palette copy and 0002A9E7 DAC upload | platform/data port | ported; mission palette/remap path is capture-validated in attract. |
-| `resource_load_palette` | `src/resources.s:572` | 000064C9-00006509 and 0002A9E6-0002AA18 | platform/data and true-colour surface | ported; source-palette validation is available locally. |
-| `resource_palette_remap` | `src/resources.s:862` | flat 0002B820-0002B9BA, nearest-colour search and payload translation | true-colour surface | ported; used by the flight sky and console resource bindings. |
+| `render_copy_surface` | `src/render.s:135` | — | double-buffer ownership | ported; attract flight sweep remains the acceptance check. |
+| `render_restore_history` | `src/render.s:164` | flat 00016EC0-00017579's single persistent surface; DOS needs no | double-buffer ownership | ported; attract flight sweep remains the acceptance check. |
+| `render_store_history` | `src/render.s:182` | flat 00016EC0-00017579's single persistent surface, captured at the | double-buffer ownership | ported; attract flight sweep remains the acceptance check. |
+| `render_history_console` | `src/render.s:216` | — | double-buffer ownership | ported; verified against the DEMO1 record 245 fixed-camera pair. |
+| `?` | `src/render.s:243` | — | double-buffer transition surface | ported. The attract page below the viewport is left standing here, |
+| `render_scene` | `src/render.s:283` | flat 0000D3C0-0000D8F5, complete terrain frame path | CPU correctness path | ported; same-camera image validation remains pending. |
+| `render_clear` | `src/render.s:320` | flat 00016EC0-00017579 plus viewport fills 0001757E/0001CAD0 | platform surface port | ported; attract/flight capture remains pending. |
+| `render_nolock_capture` | `src/render.s:788` | flat 000079F0-00007A94 (the copy), 00007868 (the gate) | chunky true-colour surface | ported; checked against DEMO1 record 370. |
+| `render_row_shear` | `src/render.s:851` | — | chunky true-colour surface | ported; checked against DEMO1 record 20. |
+| `?` | `src/render.s:1250` | — | CPU oracle | CERTIFIED 2026-08-31 against the original's own memory - THIS CODE, |
+| `render_terrain_parity` | `src/render.s:2161` | no separate routine; diagnostic partner of 0000D950 | diagnostic build path | ported; it does not select game behavior. |
+| `par_span` | `src/render.s:2458` | helper corresponding to the span emission in 00006BF0-00006FEF | diagnostic helper | ported; CPU oracle remains the game reference. |
+| `resource_load_dta` | `src/resources.s:132` | flat 00015DD0-00015E6D, resource file boundary; DTA payload contract | platform/data port | ported; damaged or absent input remains an error. |
+| `resource_build_palette` | `src/resources.s:287` | flat 000164B7 palette copy and 0002A9E7 DAC upload | platform/data port | ported; mission palette/remap path is capture-validated in attract. |
+| `resource_load_palette` | `src/resources.s:579` | 000064C9-00006509 and 0002A9E6-0002AA18 | platform/data and true-colour surface | ported; source-palette validation is available locally. |
+| `resource_palette_remap` | `src/resources.s:869` | flat 0002B820-0002B9BA, nearest-colour search and payload translation | true-colour surface | ported; used by the flight sky and console resource bindings. |
 | `screen_draw` | `src/screen.s:920` | flat 00027DCD-00027E8B, list-menu redraw and row count | cooperative frame scheduling replaces DOS blocking redraw | partial; unrecovered list item screens remain inert. |
 | `screen_input` | `src/screen.s:1227` | flat 00027ED2-00027FBF, list-menu key dispatch | IKBD event boundary replaces the PC FIFO | partial; pointer/Tab/Del branches remain unrecovered. |
 | `shake_present` | `src/shake.s:93` | — | platform surface replacement | ported; the margin content is Unproven. |

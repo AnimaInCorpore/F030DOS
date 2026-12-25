@@ -2626,6 +2626,25 @@ load-bearing policies, so their names are known here:
   the switch should not matter. The cache push has never run on hardware:
   Hatari models no 68060 cache. *(CMN a3a010d,
   `docs/PERFORMANCE-2026-10-14-68060.md`, 2026-10-14.)*
+- **Tune a 68060 loop with the manual, not with Hatari.** Hatari's cycle
+  count follows the instruction count, so it called CMN's new terrain marcher
+  0.2-8% slower where a model of MC68060UM section 10 (pairing, address stalls,
+  branch cache, both caches) calls it 2.1 times faster. The model is an
+  interpreter that runs the linked program's own routine on recorded inputs, so
+  it also compares every output byte with the old routine. What it found costly:
+  `BFEXTU` (6 cycles, never pairs), using a register in an address within two
+  cycles of writing it (three for a `.W` or `*8` index), and a lookup table that
+  fills half of the 8 KB data cache. What paid: form the next sample's index
+  while this one's loads complete; keep a transposed copy of a map walked across
+  its rows; keep the running address per column. `ADD` to a data register sets
+  the flags, so in a pair it goes before the compare. A register can hold an
+  `AND` mask and, in its low six bits, a shift count. The speed is not yet
+  confirmed on hardware. *(CMN
+  `docs/PERFORMANCE-2026-12-25-68060-terrain.md`, 2026-12-25.)*
+- **Hatari's debugger can crash when a breakpoint's command file adds many
+  breakpoints.** With 27 added from one hit, the 2026-12-23 F030Arcade build
+  failed with an access violation; arming each next breakpoint from the last
+  one's file works. *(CMN, 2026-12-25.)*
 - **Build a report into the first hardware test.** CMN's `HWTEST=1` links
   `src/hwtest.s`, which only reads counters and writes `HWTEST.TXT` at quit:
   the cookie jar, TOS, the monitor and Videl setup chosen, CACR and PCR, the

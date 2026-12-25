@@ -1510,6 +1510,25 @@ from 1.
 
 ## Difference ledger
 
+### 2026-12-25 a second mechanism for the 68060
+
+A `TARGET_CPU=68060` image runs `render_terrain_060` (`src/march060.s`) in
+place of `render_terrain_ring`; the 68030 image is unchanged, byte for byte.
+DOS IDs are the same: 0000D950-0000F317, 000137F0-00015854, 0000AF50, 0000F320
+and 00006BF0. Differences from the 68030 mechanism, none of them in the output:
+
+- The two cells come from shifts and a mask, and the next sample's index is
+  formed during this one.
+- When the lateral walk runs mostly along Y, heights and colours are read from
+  copies of the maps with rows and columns exchanged. `march_map_columns` makes
+  them after the colour map's palette remap, the last write to either map.
+  Code that starts writing to a map in flight must update its copy too.
+- A column keeps its next span's address and first unpainted row between spans.
+
+Every surface, margin and silhouette byte equals `render_terrain_ring`'s on
+1,120 replayed frames and at eight replay records in Hatari, at both details.
+Its speed is modelled, not measured: `docs/PERFORMANCE-2026-12-25-68060-terrain.md`.
+
 ### 2026-09-30 map-index mechanism optimization
 
 The `TERRAIN_SAMPLE` helper retains parent DOS ID `sub_0000D950`, specifically

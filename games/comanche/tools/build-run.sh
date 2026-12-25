@@ -289,6 +289,7 @@ if [ -f src/start.s ]; then
 fi
 # HWTEST=1 adds src/hwtest.s's report (HWTEST.TXT at exit) for testing on
 # real hardware; it links last with krl and sound and is empty otherwise.
+# march060 (the 68060's terrain marcher; empty for a 68030) links with them.
 # krl and sound link last. The older modules reach each other with 16-bit
 # `bsr`s, and the text between hud and sprite is within a few hundred bytes of
 # that range; new code placed alphabetically between them pushes a branch out.
@@ -299,10 +300,11 @@ for f in src/*.s; do
     [ "$name" = start ] && continue
     [ "$name" = krl ] && continue
     [ "$name" = sound ] && continue
+    [ "$name" = march060 ] && continue
     [ "$name" = hwtest ] && continue
     SOURCES="$SOURCES $name"
 done
-for name in krl sound hwtest; do
+for name in krl sound march060 hwtest; do
     [ -f "src/$name.s" ] && SOURCES="$SOURCES $name"
 done
 

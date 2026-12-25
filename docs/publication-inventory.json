@@ -308,6 +308,15 @@
    "sha256": "56a18f405ca31ac8860289dd97772978076d6aa1232e91097ee886a7b6fbc71f"
   },
   {
+   "path": "games/comanche/docs/PERFORMANCE-2026-12-25-68060-terrain.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ec623c2edfc9b456ec11a296f8a356e8af05af55",
+   "bytes": 5806,
+   "sha256": "a66267b125ed37375f6d02c6f7fb9586348937cd002e436afc31a415285cdd36"
+  },
+  {
    "path": "games/comanche/docs/PLAYING.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -956,6 +965,15 @@
    "sha256": "031994c7ec6600d66f1149b06d48e202dff5a9d815583a8048a5dcf93d7f942c"
   },
   {
+   "path": "games/comanche/src/inc/colbase.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "84ec506e984ee1cfbf18011989fb2dafdb4e037e",
+   "bytes": 1311,
+   "sha256": "25bc226456483ca93c238e2a3295b417c33c32c89952b198677b31fb374b1c8c"
+  },
+  {
    "path": "games/comanche/src/inc/colours.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -1035,6 +1053,15 @@
    "git_object": "45b45b438affb7f4e17f282d00a3514edef92d3b",
    "bytes": 16936,
    "sha256": "7b0f7539d9f5e742d3857c01c127a5715c1c010b0263f2cf7c0408c4e4e30f88"
+  },
+  {
+   "path": "games/comanche/src/march060.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "07bcb802a96f452aa6e569e950e16422b9349862",
+   "bytes": 20902,
+   "sha256": "b5a55070caf6adf8e30819c0f230299b82f3de485cf1438f6953599ac339f455"
   },
   {
    "path": "games/comanche/src/menu.s",

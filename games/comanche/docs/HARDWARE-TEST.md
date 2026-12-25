@@ -14,7 +14,10 @@ cleanly.
   nothing for caches, pairing or the shared 16 MHz ST-RAM bus, which every
   frame's 153,600-byte copy to the screen page crosses. Hatari (2.6.1-devel,
   binary of 2026-09-22) gives about 20 fps in the attract's flights and 20-23
-  fps in live flight; a CT60 may be faster or slower.
+  fps in live flight; a CT60 may be faster or slower. The terrain marcher
+  (`src/march060.s`) is the case to check: a model of the 68060's pipes and
+  caches gives it half its predecessor's time, while Hatari counts it slightly
+  slower ([PERFORMANCE-2026-12-25](PERFORMANCE-2026-12-25-68060-terrain.md)).
 - **Caches.** The port pushes the 68060's data cache (`CPUSHA DC`) before the
   screen page is shown and at every VBL, so a copyback-cached ST-RAM is
   covered; Hatari does not model the cache, so this has never been tested.

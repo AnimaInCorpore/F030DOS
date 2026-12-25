@@ -40,7 +40,7 @@ TERRAIN_CENTRE  = TERRAIN_COLS/2-1
 ; composition.
 SKY_STRIP_STEP = 65536                         ; one 16.16 strip per column
 
-        global  render_ring_occlusion
+        global  render_ring_occlusion, render_target
         global  render_scene, render_background, render_reset_surface
         xref    flt_crash_drop, console_draw_rows, sky_rgb
         global  render_copy_surface, render_restore_history
@@ -63,35 +63,11 @@ SKY_STRIP_STEP = 65536                         ; one 16.16 strip per column
         global  ring_mul_q31_raw, sine_q31
         global  terrain_lowres, sky_enabled
         global  ring_maprow, MAP_COLOUR_DELTA
+        ifeq TARGET_CPU-68060
+        xref    render_terrain_060
+        endc
 
-; The surface is 192 source columns wide and the window shows 160 of them
-; (16..175), but 00007AA0's row shear reads real columns on either side of it.
-; Columns 0..15 and 176..191 are therefore painted too, into two margin
-; buffers with the screen's own row stride, so every painter - the sky fill, the
-; terrain spans, the sprites - writes a column the same way wherever it is.
-; In: d5 = source column 0..191; out: a0 = that column's row 0 (a pixel pair
-; wide); clobbers d0.
-COLBASE macro
-        cmpi.w  #TERRAIN_VIEW_FIRST,d5
-        blt.s   .cb_left\@
-        cmpi.w  #TERRAIN_VIEW_LAST,d5
-        bgt.s   .cb_right\@
-        move.l  render_target,a0
-        move.w  d5,d0
-        subi.w  #TERRAIN_VIEW_FIRST,d0
-        bra.s   .cb_add\@
-.cb_left\@
-        lea     margin_left,a0
-        move.w  d5,d0
-        bra.s   .cb_add\@
-.cb_right\@
-        lea     margin_right,a0
-        move.w  d5,d0
-        subi.w  #TERRAIN_VIEW_LAST+1,d0
-.cb_add\@
-        lsl.w   #2,d0                           ; two Falcon pixels per column
-        adda.w  d0,a0
-        endm
+        include "inc/colbase.s"
 
         text
 
@@ -328,7 +304,11 @@ render_scene
         ; tile windows, so a USE_DSP capture diffs against it to the pixel.
         bsr     render_terrain_parity
     else
+        ifeq TARGET_CPU-68060
+        jsr     render_terrain_060              ; march060.s, the same picture
+        else
         bsr     render_terrain_ring
+        endc
     endc
         rts
 
@@ -1313,6 +1293,10 @@ TERRAIN_PAINT   macro
 ;   pair rather than deriving one, so a variant-6 or -7 capture would be
 ;   comparable too; the certification above stays on cockpit frames because
 ;   that is where the archive was taken.
+;
+;   A 68060 build runs march060.s instead: the same walk and the same bytes,
+;   scheduled for that processor. This one is what it is compared with.
+        ifne TARGET_CPU-68060
 render_terrain_ring
         movem.l d2-d7/a0-a6,-(sp)
 
@@ -1654,6 +1638,7 @@ render_terrain_ring
 
         movem.l (sp)+,d2-d7/a0-a6
         rts
+        endc
 
         text
         even
