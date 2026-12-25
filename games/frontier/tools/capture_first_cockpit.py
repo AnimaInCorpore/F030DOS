@@ -1,4 +1,4 @@
-"""Trace the pinned DOS startup at guest instruction boundaries in headless QEMU."""
+"""Capture the pinned DOS cockpit route in QEMU or verify a saved capture offline."""
 
 import argparse
 import hashlib
@@ -27,6 +27,7 @@ LAUNCHER_BASE = 0x48A0
 GAME_STATE = 0x644BA4
 UPDATE_BYTE = GAME_STATE + 0xE
 FIRST_UPDATE, F2_UPDATE, F1_UPDATE = 2, 4, 6
+SCREEN_CHECKPOINTS = ("first_cockpit", "after_f2", "after_f1")
 
 
 def digest(data):
@@ -103,12 +104,8 @@ def record_screen(qmp, rsp, out, label, regs):
     data = indexed.read_bytes()
     hmp(qmp, "o /b 0x3c7 0")
     palette = bytes(inb(qmp, 0x3C9) for _ in range(256 * 3))
-    if max(palette) > 63 or len(set(palette)) < 2:
-        raise RuntimeError(f"invalid VGA RGB6 DAC contents at {label}")
     (out / f"{label}.dac-rgb6").write_bytes(palette)
-    if len(data) != 64000 or len(set(data)) < 2:
-        raise RuntimeError(f"invalid frame capture at {label}")
-    verify_vga_pair(data, palette, screen_rgb(out, label))
+    verify_vga_pair(data, palette, screen_rgb(out, label), label)
     if register(regs, "EBX") != GAME_STATE:
         raise RuntimeError(f"game-state base changed at {label}")
     state = read_guest(rsp, GAME_STATE + 0xC, 4)
@@ -139,14 +136,18 @@ def screen_rgb(out, name):
     return pixels
 
 
-def verify_vga_pair(indexed, palette, pixels):
+def verify_vga_pair(indexed, palette, pixels, label):
+    if len(indexed) != 320 * 200 or len(set(indexed)) < 2:
+        raise RuntimeError(f"{label}: invalid indexed frame")
+    if len(palette) != 256 * 3 or max(palette) > 63 or len(set(palette)) < 2:
+        raise RuntimeError(f"{label}: invalid VGA RGB6 palette")
     # This QEMU VGA expands RGB6 by repeating bit 0 in the low two bits.
     rgb = bytes((component << 2) | ((component & 1) * 3) for component in palette)
     doubled = [rgb[i:i + 3] * 2 for i in range(0, len(rgb), 3)]
     for y in range(200):
         row = b"".join(doubled[index] for index in indexed[y * 320:(y + 1) * 320])
         if row * 2 != pixels[y * 3840:(y + 1) * 3840]:
-            raise RuntimeError(f"VGA framebuffer and DAC disagree with scanout at logical row {y}")
+            raise RuntimeError(f"{label}: VGA framebuffer and DAC disagree with scanout at logical row {y}")
 
 
 def reticle_region(out, name):
@@ -154,6 +155,16 @@ def reticle_region(out, name):
     # Sample the bottom of the reticle, above the HUD and below the animated
     # scene. Compare displayed RGB because the equipment view changes palette.
     return b"".join(pixels[(y * 640 + 250) * 3:(y * 640 + 390) * 3] for y in range(168, 224))
+
+
+def capture_view_sequence(out):
+    front, equipment, restored = (reticle_region(out, label) for label in SCREEN_CHECKPOINTS)
+    hashes = {
+        "rgb_crop_xyxy_exclusive": [250, 168, 390, 224],
+        "first_sha256": digest(front), "after_f2_sha256": digest(equipment),
+        "after_f1_sha256": digest(restored),
+    }
+    return hashes, front != equipment and front == restored
 
 
 def present_update(qmp, rsp, update):
@@ -174,7 +185,7 @@ def fixture_checkpoints(result):
     for key in ("irq0_increment", "start_make", "start_break", "scenario_argument", "first_cockpit",
                 "f2_make", "after_f2", "f2_break", "f1_make", "after_f1", "f1_break"):
         value = result[key]
-        if key in ("first_cockpit", "after_f2", "after_f1"):
+        if key in SCREEN_CHECKPOINTS:
             value = {field: value[field] for field in (
                 "eip", "simulation_frame_byte", "state_bytes_0c_to_0f", "indexed_sha256", "dac_rgb6_sha256",
             )}
@@ -182,18 +193,59 @@ def fixture_checkpoints(result):
     return checkpoints
 
 
+def verify_saved_capture(out, reference, compare):
+    saved = json.loads((out / "fixture.json").read_text(encoding="utf-8"))
+    if saved["identity"] != reference["identity"]:
+        raise RuntimeError("saved capture and reference identities differ")
+    route = json.loads((out / "route.json").read_text(encoding="utf-8"))
+    for label in SCREEN_CHECKPOINTS:
+        indexed = (out / f"{label}.indexed").read_bytes()
+        palette = (out / f"{label}.dac-rgb6").read_bytes()
+        verify_vga_pair(indexed, palette, screen_rgb(out, label), label)
+        for field, data in (("indexed_sha256", indexed), ("dac_rgb6_sha256", palette),
+                            ("screendump_sha256", (out / f"{label}.ppm").read_bytes())):
+            if digest(data) != route[label][field]:
+                raise RuntimeError(f"{label}: {field} differs from the route record")
+    views, switched_and_restored = capture_view_sequence(out)
+    if not switched_and_restored:
+        raise RuntimeError("F2/F1 did not switch and restore the cockpit view")
+    if views != route["view_check"]:
+        raise RuntimeError("cockpit view hashes differ from the route record")
+    observed = fixture_checkpoints(route)
+    for name, fixture in (("saved fixture", saved), ("reference fixture", reference)):
+        report = compare(fixture["checkpoints"], observed, ("observed",))
+        if report["status"] != "PASS":
+            raise RuntimeError(f"{name}: {json.dumps(report)}")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--out", type=Path, help="capture a fresh DOS run in a new directory")
+    mode.add_argument("--verify-capture", type=Path, help="verify an existing capture without QEMU")
     parser.add_argument("--method", type=Path, default=ROOT.parents[1] / "method")
     parser.add_argument("--comanche", type=Path, default=ROOT.parent / "comanche")
     parser.add_argument("--reference", type=Path, help="compare against a saved F030Method fixture")
+    parser.add_argument("--trace-plugin", type=Path, help="optional initializer TCG plugin for the DOS oracle")
     args = parser.parse_args()
-    sys.path.insert(0, str(args.method.resolve() / "dos"))
     sys.path.insert(0, str(args.method.resolve()))
+    from validation.checkpoints import compare
+
+    if args.verify_capture:
+        if not args.reference:
+            parser.error("--verify-capture requires --reference")
+        try:
+            reference = json.loads(args.reference.read_text(encoding="utf-8"))
+            report = verify_saved_capture(args.verify_capture, reference, compare)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+            parser.exit(1, f"capture verification failed: {error}\n")
+        print(json.dumps(report))
+        return
+
+    sys.path.insert(0, str(args.method.resolve() / "dos"))
     import run_qemu
     from dosimg import host_tool
-    from validation.checkpoints import compare
     sys.path.append(str(args.comanche.resolve() / "work"))
     from rsp import Rsp
 
@@ -223,6 +275,9 @@ def main():
         "-icount", "shift=6,sleep=off", "-rtc", "base=1995-01-01T12:00:00,clock=vm",
         "-qmp", f"tcp:127.0.0.1:{qmp_port},server=on,wait=off", "-gdb", f"tcp:127.0.0.1:{gdb_port}", "-S",
     ]
+    if args.trace_plugin:
+        command += ["-plugin",
+                    f"file={args.trace_plugin.resolve().as_posix()},out={(out / 'init-memory.bin').as_posix()}"]
     with hdd.open("rb") as disk:
         disk_hash = hashlib.file_digest(disk, "sha256").hexdigest()
     result = {"command": command, "disk_sha256": disk_hash}
@@ -281,16 +336,9 @@ def main():
             regs = present_update(qmp, rsp, F1_UPDATE)
             result["after_f1"] = record_screen(qmp, rsp, out, "after_f1", regs)
             result["f1_break"] = keyboard_checkpoint(qmp, rsp, 0xBB, F1_UPDATE)
-            front = reticle_region(out, "first_cockpit")
-            equipment = reticle_region(out, "after_f2")
-            restored = reticle_region(out, "after_f1")
-            result["view_check"] = {
-                "rgb_crop_xyxy_exclusive": [250, 168, 390, 224],
-                "first_sha256": digest(front), "after_f2_sha256": digest(equipment),
-                "after_f1_sha256": digest(restored),
-            }
+            result["view_check"], switched_and_restored = capture_view_sequence(out)
             save_json(out / "route.json", result)
-            if front == equipment or front != restored:
+            if not switched_and_restored:
                 raise RuntimeError("F2/F1 did not switch and restore the cockpit view")
             fixture = {"identity": identity, "checkpoints": fixture_checkpoints(result)}
             save_json(out / "fixture.json", fixture)

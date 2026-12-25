@@ -11,6 +11,16 @@ Follow [F030Method §4.3a](../../method/METHOD.md#43a-use-javascript-as-the-exec
 
 ## Initial target and resource checks
 
+The independent JavaScript startup implementation and its current boundary
+are recorded in [the function contracts](analysis/functions/startup.md).
+The timer/input/selection prefix matches four checkpoints from captured
+starting state. The first cockpit producer and connected F2/F1 route remain
+open. Use `tools/replay_cockpit.mjs --oracle` to run the DOS reference.
+The [initializer and update contracts](analysis/functions/initialization.md)
+cover the independent registry and dispatch logic, 54 of the 60 captured
+callback invocations, and isolated clock and object-timer cases. Six
+initializer invocations and the cockpit producer remain open.
+
 Use a stock 16 MHz MC68030 profile without an FPU or DSP dependency for the first feasibility test. Begin at 14 MiB ST-RAM in Hatari and determine the minimum after measuring peak usage. Select one monitor profile for bring-up and record its timing. The Falcon display refresh is a target setting. The simulation cadence, input ordering and presentation events derive from the DOS trace.
 
 Keep the logical indexed frame at its observed size. At 320×200 an 8-bit surface is 64,000 bytes, and two packed RGB565 pages at the same dimensions would add 256,000 bytes before padding. Compare palette expansion and planar conversion if scanout cost warrants it. Budget code, live resources and converted copies, stack, scratch and buffers separately. Measure simulation, rasterization, conversion, waits and peak ST-RAM on the connected cockpit route. Report emulator and physical Falcon results separately.

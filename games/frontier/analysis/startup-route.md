@@ -29,7 +29,7 @@ The runner stores the command and disk hash, ordered QMP events, CPU registers, 
 |---|---|
 | DOS boot and shareware prompt | QEMU screenshots show the DOS boot and publisher launcher. `Y` was injected at 4 s. |
 | Game initialization and intro loop | CPL 3, CS base `0x80015000`, paging enabled. First traced game block at guest linear `0x80425000` matches the executable bytes at file offset `0xE00`. Intro-loop landmarks `0x804516E5` and `0x8045171B` execute before the numbered selection. QEMU's game screenshots are black and the sampled aperture is zero. DOSBox independently displays the animated title. |
-| Numbered start | Following QMP `1`, the trace enters the ASCII `0x31`–`0x35` branch, loads a scenario argument at `0x80451739`, drains input at `0x8045177E` and `0x8045178D`, and calls `0x8042E3F0` from `0x804517B0`. It returns to `0x804517B5`. The closest JJFFE initializer label is `FUNC_000147`, listing position `0x193F0`. The argument value and selected scenario identity are still unverified. |
+| Numbered start | Following QMP `1`, the trace enters the ASCII `0x31`–`0x35` branch, loads a scenario argument at `0x80451739`, drains input at `0x8045177E` and `0x8045178D`, and calls linear address `0x8042E3F0` from `0x804517B0`. It returns to `0x804517B5`. The later [initializer trace](scenario-1-initializer.md) verifies the argument at callee entry and identifies the matching JJFFE alias `FUNC_000147`. |
 | Post-start wait | Post-start register captures at 14, 16 and 18 s all land at EIP `0x0043C7C9` (linear `0x804517C9`). The DOS loop tests signed dword `DS:0x005015DC` against `2` at `0x43C7CD`. The taken branch repeats the wait. |
 
 JJFFE's listing positions are candidate aliases. In the checked code window, guest EIP minus `0x400000` gives the corresponding listing position, and the first file-byte anchor above provides a relocation check. Validate each entry against the pinned DOS image and loaded bytes before assigning shared function IDs. In particular, JJFFE's listing resumes with a timer call at position `0x3C7CD`, where the DOS executable has the counter wait. [JJFFE intro and transition](../third_party/jjffe/ffe.asm#L68443) · [JJFFE initializer](../third_party/jjffe/ffe.asm#L14912)
@@ -63,12 +63,52 @@ Use a fresh output directory. The runner uses F030Method's QMP helper and [Coman
 
 Two fresh boots matched all 11 checkpoints, including all six framebuffer and palette hashes. [First comparison](../work/oracle/cockpit-fixture-check-01/comparison.json) · [Second comparison](../work/oracle/cockpit-fixture-check-02/comparison.json)
 
+### Run the DOS replay from JavaScript
+
+From the repository root, run the Node driver with the local oracle disk,
+QEMU, Python, and `games/frontier/fixtures/cockpit-v1.json` in place.
+
+```powershell
+node games/frontier/tools/replay_cockpit.mjs --oracle
+```
+
+The driver boots the original executable in QEMU and uses the DOS capture
+driver to deliver start `1`, F2, and F1 at the recorded guest boundaries.
+Node compares the identity and all 11 ordered checkpoints with the pinned
+fixture and independently hashes the raw indexed frames and palettes.
+It reports the first failed checkpoint or frame check and exits nonzero
+on failure. New captures go under ignored `work/oracle/cockpit-node-*/`.
+Use `--capture <directory>` to check a saved capture without booting QEMU.
+Use `--oracle` for the DOS reference. The default mode runs the independent
+JavaScript implementation. Its [current startup contracts](functions/startup.md)
+reproduce a four-checkpoint prefix from captured starting inputs and leave
+the first cockpit and connected F2/F1 view changes open. The all-11 gate
+exits nonzero at the first missing checkpoint.
+
+### Verify a saved capture offline
+
+From `games/frontier`, pass the output directory of a completed capture and
+the local reference fixture.
+
+```powershell
+python -B tools/capture_first_cockpit.py --verify-capture work/oracle/cockpit-fixture-check-01 --reference fixtures/cockpit-v1.json
+```
+
+The verifier checks the recorded identity, rebuilds the 11 ordered checkpoints
+from the route record, and compares them with both the saved fixture and the
+reference. It checks the indexed frames and RGB6 palettes against the raw
+files and confirms that their expansion matches the QEMU screen dumps. It
+also verifies that the reticle region changes on F2 and returns on F1. The
+command reads local evidence without starting QEMU or writing output files.
+It verifies capture integrity. Connected startup replay and native parity
+still require executable implementations and their own comparisons.
+
 ## Active dependency closure
 
 | Requirement | Provider and validation |
 |---|---|
 | Boot and launch | DOS 6.22, HIMEM, shareware wrapper and extender. Cold launch, executable hash and first protected-mode block observed. Extend file-address mapping before attributing later calls. |
-| Input dispatch and start state | Numbered-range branch, scenario argument `1`, input drain, and initializer entry and return observed. Recover the remaining player state fields needed for the executable reference. |
+| Input dispatch and start state | Numbered-range branch, scenario argument `1`, input drain, and initializer entry and return observed. The [scenario 1 trace](scenario-1-initializer.md) records the initializer's inputs, writes, and which fields the first update consumes. |
 | Timing and presentation | Counter writer and IRQ source traced. Captures align at the gameplay presentation return at updates 2, 4 and 6, with exact VGA display bytes and palette entries. Physical timing remains unmeasured. |
 | First controllable state | First cockpit frame captured. The keyboard IRQ and reversible equipment-view change are verified. Flight control itself belongs to the next slice. |
 | Headless JavaScript and native implementations | Reuse the ordered DOS fixture at updates 2, 4 and 6. Share canonical DOS function IDs across both. Compare input consumption, state, full indexed frames and palette at the same guest phase. Profile the native cockpit on the provisional target in [the porting plan](../PORTING.md). |

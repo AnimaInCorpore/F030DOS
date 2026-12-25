@@ -6977,6 +6977,33 @@
    "sha256": "3ff68928b8b47056a2a7e711bc0a37fc7e86ada25741e747c8a31fca627eb270"
   },
   {
+   "path": "games/frontier/analysis/functions/initialization.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b61756c2b0e88b1a24ee66f8e583e455aa144547",
+   "bytes": 6712,
+   "sha256": "65126826cb5099e3fdbdc9f22e18f3231b947fa86ced854a14428dc265464c39"
+  },
+  {
+   "path": "games/frontier/analysis/functions/startup.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e1c3e1917b062ae1132863f7e0cfb47913ac5968",
+   "bytes": 4428,
+   "sha256": "6019dabbe5e08c41234af100ea3789035e4d500c53d1be56c2aba8dc89710820"
+  },
+  {
+   "path": "games/frontier/analysis/scenario-1-initializer.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d8e299bc298d0ca9a1bcdc4fe494a098eceb33e5",
+   "bytes": 6344,
+   "sha256": "fb28c68d1e143830a1a34bfe97c0867c567e2317a5b1691f571d3da6c1c9e5b4"
+  },
+  {
    "path": "games/frontier/analysis/startup-route.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -6984,6 +7011,42 @@
    "git_object": "42639c8cf839218b44111bcb3194175b188c0a64",
    "bytes": 11103,
    "sha256": "e6a75d15c063dea0f401a3134595145763aed10e4886651b26a9f54e9e584b4f"
+  },
+  {
+   "path": "games/frontier/jsFrontier/initialization.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f137b56b74ec6f2c55e92b7144aac962cab9674a",
+   "bytes": 14250,
+   "sha256": "f54f941eb743f199a3017b1b7aff7f46d1e68173527c3b3d0b022b43e66b1197"
+  },
+  {
+   "path": "games/frontier/jsFrontier/scenario1.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "89c2da617b64a046be0b8b003c73e64f9fcda057",
+   "bytes": 2451,
+   "sha256": "b253d87f4af564cc4872e71ffbaf0c23cbab25921f49ed7900b44a89db057d21"
+  },
+  {
+   "path": "games/frontier/jsFrontier/startup.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9784b1bd967e357eaa78cf3c04ac3a2b75c8eba0",
+   "bytes": 2437,
+   "sha256": "41635b44266a7c8d549a2fa0ea0ce39f65c2f6745aa728f5f12e8264221253fb"
+  },
+  {
+   "path": "games/frontier/jsFrontier/update.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1897c3c0565e0e054d5cc82dc67eac8442b27125",
+   "bytes": 2355,
+   "sha256": "9463a3159448b5b596928d3345763ca28de53e4b484fc0f4f1ff79e34b2fddea"
   },
   {
    "path": "games/frontier/third_party/jjffe",
@@ -7018,6 +7081,87 @@
    "git_object": "6b654c2d7eae0df0366913928e9c87123c2b4fd8",
    "bytes": 14680,
    "sha256": "f782733c090635e4a519f5aa0d1edc5848bca4270fa0f9f5ab4af8f26d090033"
+  },
+  {
+   "path": "games/frontier/tools/capture_initializer.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bec60121b1fc56088a7f2c9a359436263f34d2cd",
+   "bytes": 2210,
+   "sha256": "2e9e7b80957226fa6b1f0d80e6f485a73746ffdca49b9da35117a101df88f30d"
+  },
+  {
+   "path": "games/frontier/tools/capture_startup_contracts.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "afac0c694b50f2ef98946844a03f19000ca18153",
+   "bytes": 4218,
+   "sha256": "d25fc99e653b2f7d7999ae49d89889bdc413696352c370253ede10b8361e7d85"
+  },
+  {
+   "path": "games/frontier/tools/capture_update_contracts.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "984229f6c8953d6ecd5c44c257da2c8a227d7948",
+   "bytes": 5687,
+   "sha256": "8c83f9c0208f80acc9bd987bec7a2f7c5663e13fd0bf86b3dd330bc6584b01db"
+  },
+  {
+   "path": "games/frontier/tools/check_initialization.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b0640a5a5437e6efb2ec834d4d46e209540a991b",
+   "bytes": 3580,
+   "sha256": "5f99d4a8be42e9b0a82ae43638e39699cf197f818c3e86fd499a4577f273aa6a"
+  },
+  {
+   "path": "games/frontier/tools/check_startup.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b64ddb88ba8d861fe8acd982ede7efa33ead993a",
+   "bytes": 3123,
+   "sha256": "aa478734981e5ee5ffd76b59eb444cec730e70640ca2ce67a974dd3ef92efcb6"
+  },
+  {
+   "path": "games/frontier/tools/check_update.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a4eb1aba2d2720ca77161a3b63337a02910888e9",
+   "bytes": 2271,
+   "sha256": "2eaa5e7dbb7a1c37ca732062664671e793b35454e701da91a61a23211aebd92e"
+  },
+  {
+   "path": "games/frontier/tools/prepare_initializer_contracts.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c75ec2a267e2a9927bf1d08b892a4a1d2a2351ce",
+   "bytes": 5068,
+   "sha256": "02954d2bc75afa5711f146380d449bdaa8c43f9cb46843a5251e6c5f3da781e7"
+  },
+  {
+   "path": "games/frontier/tools/replay_cockpit.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d17eb7dc33bc31c789794ee2d691fe3dcf6f2017",
+   "bytes": 4118,
+   "sha256": "b379b6a386b7e6d51254dcd118e18609d72139f3918c27b3ad5a14c82ce609a7"
+  },
+  {
+   "path": "games/frontier/tools/trace_initializer.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "86110c0be78125d2e4b61a3cf3bbad3072e26f99",
+   "bytes": 3338,
+   "sha256": "8ccb78adadeb439790a8938920b2029d9396233557dc49ae55515cd8932655c5"
   },
   {
    "path": "games/icr/.gitattributes",
