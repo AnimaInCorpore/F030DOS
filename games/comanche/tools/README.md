@@ -32,7 +32,7 @@ TARGET_CPU=68060 bash tools/build-run.sh
   For `OPL2=1`, point `OPL2_ROOT` at an F030OPL2 checkout; the root `Makefile`
   passes the one beside F030DOS. Use F030OPL2's `main` at `9f20e51` or later,
   the v0.2.3 kernel with the 68k host sources. The releases up to `v0.2.3` lack
-  those sources, and `bank-tuning` before `784e572` loses words of the kernel
+  those sources, and earlier commits that have them can lose words of the kernel
   load on a 68060, which crashes or hangs the DSP. Run `make dsp` in that
   checkout after every update and before `tools/build-run.sh`: the decoder, the
   generated `tools/opl/dsp/oplrt_image.i` and `OPLDATA.BIN` must come from one
