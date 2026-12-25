@@ -1,0 +1,135 @@
+{
+  "scope": "unpatched DOS build, no sound, CuteMouse 2.1b4 /P, default scenario controls; extra title key at 18s and 20s startup settling interval, layer contract measurement; extended key probe after reaching tactical screen",
+  "expected_file_opens": [
+    "..\\dat\\scenstat.bin",
+    "..\\dat\\game001.scn",
+    "..\\dat\\map01.set",
+    "..\\dat\\map01.stm",
+    "..\\dat\\axarrow1.shp",
+    "..\\dat\\axarrow1.shp"
+  ],
+  "events": [
+    {
+      "at": 6,
+      "kind": "key",
+      "key": "spc"
+    },
+    {
+      "at": 9,
+      "kind": "key",
+      "key": "spc"
+    },
+    {
+      "at": 12,
+      "kind": "key",
+      "key": "spc"
+    },
+    {
+      "at": 18,
+      "kind": "key",
+      "key": "spc"
+    },
+    {
+      "at": 35,
+      "kind": "capture",
+      "name": "main_menu"
+    },
+    {
+      "at": 36,
+      "kind": "move",
+      "x": 96,
+      "y": -32
+    },
+    {
+      "at": 37,
+      "kind": "button",
+      "down": true
+    },
+    {
+      "at": 37.15,
+      "kind": "button",
+      "down": false
+    },
+    {
+      "at": 39,
+      "kind": "capture",
+      "name": "scenario_menu"
+    },
+    {
+      "at": 40,
+      "kind": "move",
+      "x": -154,
+      "y": 34
+    },
+    {
+      "at": 41,
+      "kind": "button",
+      "down": true
+    },
+    {
+      "at": 41.15,
+      "kind": "button",
+      "down": false
+    },
+    {
+      "at": 43,
+      "kind": "capture",
+      "name": "poland_selected"
+    },
+    {
+      "at": 44,
+      "kind": "move",
+      "x": 0,
+      "y": 69
+    },
+    {
+      "at": 45,
+      "kind": "button",
+      "down": true
+    },
+    {
+      "at": 45.15,
+      "kind": "button",
+      "down": false
+    },
+    {
+      "at": 48,
+      "kind": "capture",
+      "name": "poland_briefing"
+    },
+    {
+      "at": 51,
+      "kind": "key",
+      "key": "spc"
+    },
+    {
+      "at": 54,
+      "kind": "capture",
+      "name": "axis_turn"
+    },
+    {
+      "at": 58,
+      "kind": "key",
+      "key": "spc"
+    },
+    {
+      "at": 63,
+      "kind": "capture",
+      "name": "poland_tactical"
+    },
+    {
+      "at": 64,
+      "kind": "key",
+      "key": "left"
+    },
+    {
+      "at": 66,
+      "kind": "key",
+      "key": "up"
+    },
+    {
+      "at": 68,
+      "kind": "quit"
+    }
+  ]
+}

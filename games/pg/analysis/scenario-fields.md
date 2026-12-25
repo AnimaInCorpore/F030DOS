@@ -74,3 +74,11 @@ active/reserve finalization has 32. The complete record array is unchanged at
 `functions/sub_00037216.md` for exact subranges, aliases and remaining scope.
 This does not close equipment/country initialization, the preceding
 `sub_00038FB1` calls, header/date/difficulty code or the whole scenario loader.
+
+2026-10-26 header update: the selected `373B9..37700` inline header slice now
+has a direct DOS boundary fixture and JS/native implementations. A host chain
+feeds the header's produced country/date/count fields through both country
+calls and the unit loop, reproducing the DOS unit-loop inputs and outputs with
+223 original reads. The already-open stream and earlier loader setup remain
+explicit inputs. See `functions/sub_00037216.md` for the bounded contract and
+difference ledger; this does not close the full loader or playable route.

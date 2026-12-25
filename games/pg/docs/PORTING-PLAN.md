@@ -39,7 +39,7 @@ DOS input/output fixtures. These are prerequisites, not independent gameplay.
 | QEMU, MS-DOS, CuteMouse, no-sound disk | DOS route | pinned hashes and successful fresh-disk replay in loader notes |
 | `sub_00038817` / `sub_00038C91` table producers | layer readers / SET/STM | selected boot resource and six surface allocations match DOS/JS/native (2026-10-23); CRT/error/production allocation seams open |
 | `sub_00039244` objective lists | scenario setup | Poland + five private cases match DOS/JS/native; 246 ordered nested layer calls match JS; GAME001 coordinate-list producer remains open |
-| `sub_00037216` GAME001 loader | `sub_00037E75` / class setup | selected inline unit loop: 198 raw reads produce 22 complete records/counters equal DOS/JS/native; header/configuration/equipment producers remain open |
+| `sub_00037216` GAME001 loader | `sub_00037E75` / class setup | selected setup/header, country and unit slices match DOS/JS/native; a GEMDOS-backed fixture reaches map loading; full startup/configuration and outer-loader effects remain open |
 | `sub_0002A980` unit naming | GAME001 unit loop | 45 DOS cases match JS/native including ordinal wrap, truncation and full virtual pointer returns |
 | `sub_00037E75` SET/STM loader | geometry/rendering | 23 paired reads, globals/six arrays match JS and native; close input producers and other branches |
 | `sub_00010976` | loader centering | 7 shared DOS fixtures pass JS and m68k |
@@ -50,7 +50,7 @@ DOS input/output fixtures. These are prerequisites, not independent gameplay.
 | CRT strings/streams and resource allocation | both loaders | canonical inventory retained; contracts/target seams still open |
 | VESA480.DLL exports 6/7/11 | drawing | 16 shared DOS fixtures pass JS and native m68k (`gfx_copy_rect`, unclipped 1:1 copies only); clip/stretch/shadow refused as `Unproven`; Videl/chunky-to-planar display path open |
 | TACMAP.SHP/TGF and VESA480.DLL palette/mode exports | drawing | indirect dependencies remain required; preload/reuse and exports 0-5, 8-10, 12 contracts open |
-| `sub_000484D8` direct-layer reader | `sub_000485BE` / objective lists | 11 fresh DOS cases pass JS/native, including full pointer-bearing EAX/EDX and scratch globals; indirect wrapper and table/allocation producers open; see `analysis/functions/sub_000484D8.md` |
+| `sub_000484D8` direct-layer reader | `sub_000485BE` / objective lists | 11 fresh DOS cases pass JS/native, including full pointer-bearing EAX/EDX and scratch globals; wrapper and table producers have bounded fixtures; see `analysis/functions/sub_000484D8.md` |
 | Input/timer initialization and callbacks | connected flow | DOS prerequisite understood; browser/m68k contracts not implemented |
 
 No reachable dependency is excluded merely because this trace missed it.
@@ -354,3 +354,394 @@ initialization and the two `sub_00038FB1` no-dialog calls immediately preceding
 the unit loop. Retain complete table/pointer outputs and derived globals, then
 close the remaining GAME001 header/date/difficulty/outer-loader effects.
 Input/timer contracts remain required before connecting playable flow.
+
+## Country dispatch witness — 2026-10-26
+
+The two no-dialog `sub_00038FB1` calls now have an unchanged-disk Poland
+boundary capture. Their 12 lists per side and 140 selected equipment rows are
+retained; the scoped date availability rule matches every observed row.
+See `analysis/country-dispatch.md`. This is partial evidence, not a native or
+complete function contract. Equipment/country table producers and controlled
+`sub_00038EC6` boundary cases are the next dependencies; header/date and
+outer-loader effects remain open.
+
+## Equipment and country producer evidence — 2026-10-26
+
+`sub_000382DC` loads 425 rows from PANZEQUP.EQP and its reconstructed output
+matches the whole DOS consumer-entry table. `sub_000370CE` produces the country
+mapping and 168 list pointers, which also match that snapshot and the embedded
+executable word stream. These are downstream checks, not direct startup
+function captures. `sub_00038EC6` has 18 isolated DOS date-boundary cases,
+including rollover, signed edges and the AL transition flag. See
+`analysis/equipment-country-producers.md` and `analysis/functions/sub_00038EC6.md`.
+Next capture the producers at startup, then port and compare their contracts;
+full error behavior and the connected route remain open.
+
+## Direct startup producer captures — 2026-10-26
+
+The unchanged-disk route now directly captures `sub_000382DC` and then
+`sub_000370CE` at entry and return before the main menu. Equipment fill,
+successful open, count read, 425-row read and close are paired and retained;
+the reconstructed complete equipment output matches the return snapshot.
+All 168 country pointers and the mapping match the country producer's direct
+entry stream and return snapshot. Four full arenas and the call boundaries are
+retained in `tests/fixtures/dos-startup-producers.json`; see
+`analysis/equipment-country-producers.md`. Next implement and compare the
+selected producer contracts on host and native. CRT side effects, unusual
+inputs and failure paths remain Unproven.
+
+## Selected startup producer implementations — 2026-10-26
+
+`sub_000382DC` and `sub_000370CE` now match their direct DOS witnesses in JS
+and 68000 under Falcon030 Hatari: 23,282 selected output/register bytes across
+two cases, including the strict successful raw stream sequence. See the
+function records and `analysis/equipment-country-producers.md` for exclusions.
+This supplies prerequisites only: native startup integration, input/timer
+contracts, gameplay and Go-Explore replay remain open.
+
+## Equipment availability and no-dialog dispatch — 2026-10-26
+
+`sub_00038EC6` now matches 18 original DOS date cases on host and native,
+including full observed pointer-bearing EAX. The two `sub_00038FB1` no-dialog
+calls match host and native, 416,568 captured game-arena/register bytes. A
+host test chains the startup producers through both calls using captured
+GAME001 header bytes as an explicit seam. See `analysis/functions/sub_00038EC6.md`
+and `analysis/functions/sub_00038FB1.md`. Next recover and implement the
+GAME001 header producer, then connect native producers without captured
+pre-loop state; input/timer and Go-Explore replay remain required.
+
+## Go-Explore DOS pilot — 2026-10-26
+
+A real QEMU snapshot archive now ran eight return-and-explore episodes from
+the measured DOS main menu. Three coarse image cells were archived and all
+three were restored with matching object-2, framebuffer and screenshot hashes;
+the backing disk remained unchanged. See `analysis/go-explore.md` for inputs,
+validation and limits. This is DOS exploration only: cells are not semantic
+coverage, fresh-boot timeline replay is unverified, and no Falcon route has
+been tested. The connected scenario header and target input route remain
+prerequisites for port-side replay.
+
+## Scenario header producer — 2026-10-26
+
+The selected `sub_00037216` inline header range `373B9..37700` now has direct
+DOS entry/exit and 25 raw stream-read witnesses. Host and native Falcon030
+implementations match 150 selected output/frame bytes in the normal Poland
+case. A host chain continues through both no-dialog country calls and the
+unit loop, checking the independently captured unit-entry state and all 22
+produced records after 223 original reads. See
+`analysis/functions/sub_00037216.md`. The already-open stream, preceding
+loader initialization, target chain integration, error paths, input/timing,
+playable flow and Go-Explore port replay remain open.
+
+## Native startup-to-scenario contract chain — 2026-10-26
+
+The Falcon030 fixture now executes the header, both country dispatches and
+unit loop in one native sequence, matching 42,258 DOS output bytes from 223
+strict original reads. An extended fixture also executes the equipment and
+country-table startup producers, matching 42,954 bytes including their mapping
+and pointer table. It explicitly injects an already-open GAME001 stream and
+uses a captured pre-header arena with selected pre-producer table bytes; it is
+not a continuous native boot. See `analysis/functions/sub_00037216.md`.
+Next close the earlier `sub_00037216` setup/open range, replace the scenario
+stream seam with a target file adapter, and integrate this sequence with the
+actual target startup before claiming a game route or Go-Explore port testing.
+
+## Scenario setup and real resource seam — 2026-10-26
+
+The selected normal `sub_00037216` setup and successful GAME001 open now have
+direct DOS witnesses and host/native implementations. A Falcon030 fixture
+runs startup producers, scenario setup/open, header, country dispatch and the
+unit loop with a strict captured stream adapter, matching 43,477 selected DOS
+bytes. The same fixture passes with actual GEMDOS reads of copied original
+resources; a changed scenario byte fails the comparison. The input still
+combines captured startup and scenario boundaries, and the one-stream GEMDOS
+adapter is bounded. See `analysis/functions/sub_00037216.md` and
+`analysis/resource-adapter.md`. Continuous target boot, broader I/O, input,
+timers, connected gameplay and Go-Explore Falcon replay remain open.
+
+## Native chain through SET/STM — 2026-10-26
+
+A direct DOS witness now covers the scenario stream close and map-name slice
+`37C50..37CB3`. A native fixture connects startup equipment/country setup,
+scenario setup/open, header, country calls, unit loading, that close/name
+slice and `sub_00037E75` using actual GEMDOS reads of the four original
+resources. Hatari matches 46,194 selected DOS bytes, including map arrays and
+viewport globals; changing a scratch SET byte fails the comparison. The input
+arena and map allocation pointers are captured seams, not a connected native
+boot or allocator. See `analysis/functions/sub_00037216.md` and
+`analysis/resource-adapter.md`. Next close allocation/startup state production
+and the remaining scenario-loader effects; input/timer, playable flow and
+Go-Explore Falcon replay remain open.
+
+## Extended native chain through objectives and classes — 2026-10-26
+
+The resource-backed Falcon030 fixture now runs the TACMAP table and surface
+producers, startup/scenario/map sequence, post-map inline update, objective
+lists and unit-class setup. Hatari matches 80,197 selected DOS bytes, including
+five live lookup payloads, allocation tails, map arrays, objective records,
+400 class bytes and the same-run PRNG transition. A scratch TACMAP byte change
+fails the comparison. The allocator replays 21 observed virtual allocation/free
+operations, the seed and initial arena remain captured inputs, and the fixture
+combines multiple DOS observations. See `analysis/functions/sub_00037216.md`.
+Next close production allocator/seed initialization and the remaining outer
+scenario-loader effects, then integrate actual boot and input/timers; no
+playable route or Go-Explore Falcon test is claimed.
+
+## RNG and input-poll boot lineage — 2026-10-26
+
+The selected executable initializes the LCG seed to 1; the first ten original
+boot calls follow the recovered transition and originate in the observed
+keyboard/input polling routines. Checkpoint seeds show millions of equivalent
+LCG steps before briefing, but those distances are not measured call counts.
+The prior Go-Explore image-only archive merged states with different seeds.
+See `analysis/rng-input-lineage.md`; the RNG-aware archive key now retains the
+seed, while complete input/timer ordering and production boot remain open.
+
+The RNG-aware Go-Explore follow-up completed eight DOS episodes from six
+source cells, with nine exact snapshot restore audits and an unchanged disk.
+The increased cell count includes distinct RNG states and must not be read as
+new gameplay coverage. Fresh-boot timeline replay and Falcon testing remain
+open; see `analysis/go-explore.md`.
+
+## Selected no-key input poll — 2026-10-26
+
+Eight original boot calls establish the no-key `sub_00046DD5` branch: one
+keyboard-status check, one RNG transition and EAX=0. The bounded host and
+native implementations match the captured seed/register results; Hatari also
+passes using real GEMDOS `Cconis` for no-key status. A mocked key-present
+status reaches an explicit unproven-path failure. See
+`analysis/functions/sub_00046DD5.md`. Key reads, extended keys, mouse, timer
+ordering and integration remain open, so this does not establish playable
+input or Go-Explore Falcon replay.
+
+## Selected ordinary and extended keyboard input — 2026-10-26
+
+Direct DOS calls establish Space=20 and Left=4B00, including the original
+one-read and zero-prefix/two-read ordering and one RNG transition. The host
+and native polling implementation matches these fixtures, and a Hatari live
+run injects IKBD Space/Left through GEMDOS and matches both outputs. See
+`analysis/functions/sub_00046DD5.md`. Other keys, modifiers, buffering,
+mouse/timer ordering, actual connected target input and Go-Explore Falcon
+replay remain open.
+
+## Selected mouse sample and poll — 2026-10-27
+
+Eight connected DOS mouse polls and six restored original-body cases establish
+the five sampled globals, output packing and RNG transition. Host and Falcon030
+fixture code matches all 14 cases; the sampler-to-poll chain compares 630
+captured sample/lock/output/seed/register bytes. See
+`analysis/functions/sub_00046E7D.md` and `sub_00049C59.md`. The target still
+lacks the mouse callback and coordinate/timing contract, and its multi-byte
+lock update is not proven atomic against interrupts. Do not promote this
+fixture to a supported input path until those dependencies are resolved.
+
+## Bounded timer/mouse callback — 2026-10-27
+
+Two connected DOS callbacks and six restored private cases establish the
+selected tick, lock, button and signed-coordinate branches of `sub_00049DD7`.
+Host and Falcon030 fixtures match those 512 captured state bytes. Six further
+original callback→sampler→poll sequences match the sequential native chain
+(510 captured state/seed/output/register bytes). See
+`analysis/functions/sub_00049DD7.md`. Actual Falcon callbacks, synchronization,
+cursor redraw, timer ordering and physical input remain open; this is not a
+supported concurrent path or Go-Explore Falcon replay.
+
+## Selected target arena integration — 2026-10-27
+
+The resource-backed producer-to-objectives fixture now uses a bounded target
+allocator without replaying allocation calls. Falcon030 Hatari matches 80,197
+DOS-derived bytes after host-side pointer normalization, plus eight target-only
+allocator metrics. See `analysis/arena-allocator.md` for its capacity, reuse
+policy, verification and limitations. Continuous startup, production memory
+layout and allocation/error semantics, initial state and seed production, and
+playable Go-Explore remain open.
+
+## Go-Explore fresh-boot audit — 2026-10-27
+
+A fresh DOS boot replay of one archived timeline reproduced both visible
+screens and framebuffer hashes, but neither checkpoint's RNG seed or object-2
+hash. This measured wall-clock procedure is therefore not an exact replay;
+see `analysis/go-explore.md`. Determine a reproducible input/clock contract and
+replay it on a connected Falcon before claiming the requested Go-Explore test.
+
+## Executable selector source — 2026-10-27
+
+The selected native arena chain reads its table selector bytes from the
+identified DOS executable through GEMDOS instead of linking fixture constants.
+The same DOS-derived output comparison passes and a scratch selector mutation
+fails. Target-side executable authentication and general LE loading remain
+open; see `analysis/arena-allocator.md`.
+
+## Executable country stream — 2026-10-27
+
+The selected Falcon chain now loads the initialized country-list stream from
+the identified DOS executable through GEMDOS before building the country
+tables. Hatari matches 81,437 DOS-derived bytes and eight target-only metrics;
+a scratch stream mutation fails. Remaining captured initialization and target
+executable authentication are described in `analysis/arena-allocator.md`.
+
+## Executable resource templates — 2026-10-27
+
+The selected Falcon chain reads its scenario, equipment and table filename
+templates from the identified executable, preserving adjacent runtime data.
+Hatari matches 81,488 DOS-derived bytes and eight target-only metrics. The
+fixture clears overlapping input copies and a scratch template mutation fails;
+see `analysis/arena-allocator.md`. Boot and target authentication remain open.
+
+## Reducing captured startup state — 2026-10-27
+
+The selected native chain no longer receives 23,172 nonzero bytes of captured
+runtime state in four broad regions. Hatari still matches 81,488 DOS-derived
+bytes and eight target metrics when the captured seed and loader frame are
+retained. Clearing the seed too changes the compared RNG outputs. See
+`analysis/arena-allocator.md`; other captured inputs, seed production, continuous
+boot and Falcon Go-Explore remain open.
+
+## Synthetic loader frame — 2026-10-27
+
+The selected native chain initializes its loader frame to zero rather than
+copying the captured DOS frame. Its setup/header slices produce the checked
+fields, and the 81,488-byte DOS-derived comparison remains green on Hatari.
+The original prologue and full loader stack remain open; see
+`analysis/arena-allocator.md`.
+
+## Additional executable-initialized inputs — 2026-10-27
+
+The selected Falcon startup chain loads the unit-name suffixes, map filename
+template and class-assignment data from the identified executable. Hatari
+matches 82,029 DOS-derived bytes and eight target-only metrics; a scratch
+suffix change fails the comparison. Captured seed and other startup state,
+target executable authentication and continuous boot remain open; see
+`analysis/arena-allocator.md`.
+
+## Sparse selected startup input — 2026-10-27
+
+The selected Falcon chain now starts with 92 explicitly captured bytes and
+otherwise zeroed state; the geometry definition table is loaded from the
+identified executable. Hatari matches 82,149 DOS-derived bytes and eight
+target-only metrics. The retained inputs still include seed, viewport, scenario,
+paths and unresolved state, and the comparison is scoped to selected outputs.
+See `analysis/arena-allocator.md`; boot and Falcon Go-Explore remain open.
+
+## Selected startup stores — 2026-10-27
+
+The selected Falcon chain now initializes the table slot and two startup words
+using bounded aliases of original startup instructions, reducing captured
+fixture input to 87 bytes. Hatari matches 82,150 DOS-derived bytes and eight
+target-only metrics. Direct instruction evidence, downstream capture and the
+unrepresented intervening work are documented in
+`analysis/functions/sub_00012A82.md`; continuous boot remains open.
+
+## Selected startup viewport allocation — 2026-10-27
+
+A directly captured DOS boot call allocates viewport row 6 from prior bitmap and
+viewport state. A bounded native alias matches that call and is now connected
+to the resource-backed map chain; Hatari matches 82,151 DOS-derived bytes and
+eight target-only metrics. Earlier bitmap and viewport allocations remain
+captured inputs, so this is not continuous boot. See
+`analysis/functions/sub_0004806D.md` and `analysis/arena-allocator.md`.
+
+## Two selected startup viewport calls — 2026-10-27
+
+A second direct DOS boot capture covers bitmap creation and both successive
+viewport calls. The selected native chain now derives rows 5 and 6 from
+captured bitmap and earlier viewport state. The two isolated Hatari checks pass,
+and the resource-backed chain matches 82,152 DOS-derived bytes plus eight
+target metrics. The bitmap allocation and intervening drawing call remain
+unimplemented; see `analysis/arena-allocator.md`.
+
+## Selected map-view bitmap creation — 2026-10-27
+
+The selected Falcon chain now creates bitmap 1 in a separate 236,430-byte
+backing buffer before producing both viewport records. Hatari matches 82,190
+DOS-derived/normalized bytes plus eight target-only metrics; the pixel pointer
+is explicitly normalized. The first bitmap and earlier viewports remain
+captured, and general allocation and drawing are open. See
+`analysis/functions/sub_0004772C.md` and `analysis/arena-allocator.md`.
+
+## Selected back buffer and early viewports — 2026-10-27
+
+The selected Falcon chain now creates the 640×480 back buffer and the first
+five viewport records before creating the map bitmap and its two viewports.
+Hatari matches 82,333 DOS-derived/normalized bytes plus eight target metrics;
+target checks verify both bitmap buffers are cleared and their logical address
+endpoints map correctly. An adjacent viewport-index byte and other inputs remain
+captured, and display setup, drawing and continuous boot remain open. See
+`analysis/functions/sub_0001039E.md` and `analysis/arena-allocator.md`.
+
+## Selected startup viewport fill — 2026-10-27
+
+The selected native startup chain now fills the map viewport between its two
+viewport allocations. Four restored private DOS cases establish nonzero and
+clipped fill effects; Hatari matches their pixels and registers. The connected
+chain matches 82,341 DOS-derived/normalized bytes, eight target metrics, and
+all 236,430 pixels from the original zero-fill capture. Other rendering and
+continuous boot remain open; see `analysis/functions/sub_00048174.md`.
+
+## Selected viewport-to-planar path — 2026-10-27
+
+A target adapter now reads DOS-layout viewport state and resolves the target
+back buffer into the existing display-copy routine. Six DOS driver captures
+match 28,070 destination bytes, and the first copied screen converts to 307,200
+bytes matching an independent planar encoding on Hatari. The target startup
+code creates the descriptor; source pixels and most screen state are fixture
+inputs. Videl output, palette, the complete game present path and continuous
+boot remain open. See `analysis/viewport-present-adapter.md`.
+
+## Selected viewport-to-Videl path — 2026-10-27
+
+The target viewport copy and planar conversion now feed an active Videl buffer
+in RGB and VGA Hatari fixtures. Both compare six DOS rectangle outputs, the
+full 307,200-byte planar buffer, the Videl base and the supplied palette;
+separate runs verify restoration of the original mode, screen bases and Videl
+palette. The test stages DOS source pixels and uses a partly reconstructed
+palette, so it does not establish game rendering or a playable boot. See
+`analysis/viewport-present-adapter.md` for provenance and remaining limits.
+
+## Resource-backed static-frame compositor — 2026-10-27
+
+The translated selected compositor now reads RIGHT, TOP, LEFT and BOTTOM shape
+files through GEMDOS. Falcon030 4 MB Hatari matches 316,428 DOS bytes, including
+the entire back buffer and recorded present calls; changing a scratch RIGHT
+file makes the comparison fail. The pre-compose state remains captured and
+present remains a logging stub. This fixture does not establish a continuous
+boot or an integrated display path; see `analysis/resource-compositor.md`.
+
+## Selected compositor-to-screen path — 2026-10-27
+
+The resource-backed 4 MB Falcon compositor fixture now routes its four
+observed present calls through the target viewport-copy adapter. After explicit
+cross-capture checks of the complete back buffer, viewport records and screen
+continuity, Hatari matches the compositor and all four complete DOS screen
+snapshots. The initial states are captured and the full original present and
+cursor path is substituted. See `analysis/resource-compositor.md`.
+
+## Selected resource-compositor-to-Videl path — 2026-10-27
+
+The resource-backed compositor fixture now sends all four selected viewport
+copies to active Videl in 4 MB RGB and VGA Hatari runs. The indexed DOS screens
+and four independently encoded planar frames match; Videl base and supplied
+palette registers also match. A fresh separate DOS palette capture covers every
+index used by these screens. Captured initial state, substituted present/cursor
+logic, timing and continuous boot remain open; see
+`analysis/resource-compositor.md`.
+
+The selected RGB and VGA fixtures also run target graphics startup in a scratch arena
+and use its generated descriptor and viewport records with a target back
+buffer. Captured initial pixels and other state remain fixture inputs; this
+does not establish continuous boot.
+
+## CAMPMAP-backed compositor input — 2026-10-27
+
+A direct DOS trace identifies the full-screen `CAMPMAP.SHP` draw before the
+selected compositor. Its complete in-memory file matches the shipped asset,
+and the translated Falcon draw matches the DOS output even from a cleared
+buffer. Connected RGB and VGA Hatari fixtures now generate that background,
+apply 258 later DOS-derived pixel changes and match the compositor, four
+indexed screens and planar outputs. Those 258 changes, remaining captured
+state and continuous boot are still open; see `analysis/resource-compositor.md`.
+
+The remaining 258 pixels are now directly traced to a selected flag shape draw.
+The connected RGB and VGA Falcon fixtures read both campaign and flag shapes
+and match the selected compositor and Videl witnesses without captured input
+pixels. Flag viewport allocation and the surrounding startup remain open.

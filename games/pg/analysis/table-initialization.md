@@ -127,3 +127,34 @@ check is retained under `build/objective-data-guard/`.
 2026-10-23 unit follow-up: selected decoded unit/name/finalization production
 is now recorded in `unit-producers.md`; its earlier next-step text is historical.
 Equipment/country and remaining outer-loader producers are still open.
+
+## Resource-backed extended native fixture — 2026-10-26
+
+The selected `sub_00038817` and `sub_00038C91` now run at the front of the
+native startup-to-objectives/classes fixture. TACMAP.TGF is read through the
+GEMDOS adapter; the selector defaults are checked against executable bytes.
+The 21 measured allocation/free operations are enforced by a fixture-only
+adapter which supplies their captured virtual identities and zeroes the
+requested extents. The combined test matches all five live lookup payloads,
+selected initialized globals, zeroed allocation tails, map arrays and later
+objective/class outputs. A scratch change to TACMAP.TGF byte 1036 fails the
+comparison. See `functions/sub_00037216.md` for the full chain and exclusions.
+This does not establish a production heap or startup integration.
+
+## Independent target allocation fixture — 2026-10-27
+
+The selected resource-backed producer chain also runs with a 64 KiB target
+arena allocator instead of allocation-call replay. Its DOS expectations are
+relocated by a host-only pointer normalizer; 80,197 DOS-derived bytes and eight
+target allocator metric bytes match on Falcon030 Hatari. See
+`analysis/arena-allocator.md` for the comparison boundary, memory requirements,
+negative checks and remaining Unproven production contracts.
+
+The independent-arena fixture now obtains the selected 15 selector bytes through
+an actual GEMDOS read from the shipped executable's file offset `7F333`, rather
+than embedding the captured bytes. See `analysis/arena-allocator.md` for the
+bounded adapter, authority check, negative witness and remaining limitations.
+
+The selected native chain reads the table filename template from initialized
+executable object-2 data as well as its selector bytes; fixture input overlays
+are cleared for the loaded template. See `analysis/arena-allocator.md`.

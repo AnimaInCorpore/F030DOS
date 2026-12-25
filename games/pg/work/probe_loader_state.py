@@ -17,6 +17,12 @@ class LoaderStateProbe:
         record['loader_state'] = []
         record['loader_reads'] = []
         record['loader_strings'] = []
+        record['country_dispatch'] = []
+        record['scenario_header'] = []
+        self.header_pending = None
+        self.scenario_open_pending = None
+        record['scenario_open'] = []
+        self.country_pending = None
 
     def arm(self, exe, delta):
         for name, (entry, end) in SPECS.items():
@@ -45,6 +51,26 @@ class LoaderStateProbe:
                     if self.rsp.command(f'Z0,{address:x},1') != 'OK':
                         raise RuntimeError('loader read breakpoint rejected')
                     self.points[address] = (name, phase)
+        for v, phase, length in ((0x37388, 'scenario-open-entry', 5), (0x3738d, 'scenario-open-exit', 1)):
+            f, address = v + 0x482A4, v + 0x482A4 + delta
+            expected = exe[f:f + length]
+            if self.read(address, length) != expected or self.rsp.command(f'Z0,{address:x},1') != 'OK':
+                raise RuntimeError('scenario open boundary mismatch')
+            self.points[address] = ('scenario-open', phase)
+        for v, phase in ((0x373b9, 'header-entry'), (0x37700, 'header-exit')):
+            f, address = v + 0x482A4, v + 0x482A4 + delta
+            expected = exe[f:f + 1]
+            if self.read(address, 1) != expected or self.rsp.command(f'Z0,{address:x},1') != 'OK':
+                raise RuntimeError('scenario header boundary mismatch')
+            self.points[address] = ('scenario-header', phase)
+        for v, phase, expected in ((0x3771B, 'country-entry', bytes.fromhex('e891180000')),
+                                   (0x37720, 'country-exit', bytes.fromhex('ebea'))):
+            f, address = v + 0x482A4, v + 0x482A4 + delta
+            if exe[f:f + len(expected)] != expected or self.read(address, len(expected)) != expected:
+                raise RuntimeError('country dispatch boundary mismatch')
+            if self.rsp.command(f'Z0,{address:x},1') != 'OK':
+                raise RuntimeError('country dispatch breakpoint rejected')
+            self.points[address] = ('country-dispatch', phase)
         for name, entry, end, prefix in (
                 ('sub_00060907', 0x60907, 0x60925, bytes.fromhex('51508a0a')),
                 ('sub_00060926', 0x60926, 0x6095C, bytes.fromhex('51565789c7'))):
@@ -66,6 +92,78 @@ class LoaderStateProbe:
 
     def hit(self, regs, at):
         name, phase = self.points[regs['EIP']]
+        if phase == 'scenario-open-entry':
+            path = self.memory(regs['EAX'], 260)
+            mode = self.memory(regs['EDX'], 16)
+            if b'\0' not in path or b'\0' not in mode or self.scenario_open_pending:
+                raise RuntimeError('invalid scenario open input')
+            self.scenario_open_pending = {'path': path.split(b'\0',1)[0].decode('cp437'),
+                'mode': mode.split(b'\0',1)[0].decode('cp437'),
+                'at': at, 'registersBefore': regs.copy()}
+            return
+        if phase == 'scenario-open-exit':
+            event=self.scenario_open_pending
+            if not event or event['registersBefore']['ESP'] != regs['ESP']:
+                raise RuntimeError('scenario open return mismatch')
+            self.scenario_open_pending = None
+            event['registersAfter'] = regs.copy()
+            self.record['scenario_open'].append(event)
+            return
+        if phase in ('header-entry', 'header-exit'):
+
+            if phase == 'header-entry':
+                if self.header_pending is not None:
+                    raise RuntimeError('unexpected scenario header entry')
+                self.header_pending = (regs['ESP'], regs['EBP'])
+            else:
+                if self.header_pending != (regs['ESP'], regs['EBP']):
+                    raise RuntimeError('scenario header frame differs')
+                self.header_pending = None
+            self.record['scenario_header'].append({'phase': phase, 'at': at,
+                'registers': regs.copy(),
+                'frameHex': self.memory(regs['EBP']-0x6c, 0x6c).hex(),
+                'arena': self.save(phase+'.obj2', self.memory(BASE, 0x33240))})
+            return
+        if phase in ('country-entry', 'country-exit'):
+
+            if phase == 'country-entry':
+                if self.country_pending is not None or regs['EDX'] != 0:
+                    raise RuntimeError('unexpected country dispatch entry')
+                side = regs['EAX']
+                if side not in (0, 1):
+                    raise RuntimeError('unexpected country side')
+                self.country_pending = (side, regs['ESP'])
+            else:
+                if self.country_pending is None or regs['ESP'] != self.country_pending[1]:
+                    raise RuntimeError('country dispatch return stack mismatch')
+                side = self.country_pending[0]
+                self.country_pending = None
+            arena = self.memory(BASE, 0x33240)
+            event = {'side': side, 'phase': phase, 'at': at, 'registers': regs.copy(),
+                     'arena': self.save(f'country-{side}-{phase}.obj2', arena)}
+            if phase == 'country-entry':
+                lists = []
+                for slot in range(5):
+                    country = arena[0x1dd68 + 2 * slot + side]
+                    if not country:
+                        break
+                    group = arena[0x1067b + country]
+                    for index in range(12):
+                        offset = 0xf23c + group * 48 + index * 4
+                        pointer = int.from_bytes(arena[offset:offset + 4], 'little')
+                        raw = bytearray()
+                        for n in range(4096):
+                            word = self.read(pointer + 2 * n, 2)
+                            raw.extend(word)
+                            if word == b'\xff\xff':
+                                break
+                        else:
+                            raise RuntimeError('country equipment list lacks terminator')
+                        lists.append({'slot': slot, 'country': country, 'group': group,
+                                      'index': index, 'pointer': pointer, 'hex': raw.hex()})
+                event['lists'] = lists
+            self.record['country_dispatch'].append(event)
+            return
         if phase == 'string-entry':
             if not self.pending:
                 return
@@ -163,5 +261,5 @@ class LoaderStateProbe:
         self.record['loader_state'].append(event)
 
     def finish(self):
-        if self.pending or self.read_pending or self.string_pending or self.done != set(SPECS):
+        if self.pending or self.read_pending or self.string_pending or self.country_pending or self.scenario_open_pending or len(self.record['scenario_open']) != 1 or self.header_pending or len(self.record['scenario_header']) != 2 or self.done != set(SPECS):
             self.record['problems'].append('requested loader/class state contracts did not complete')

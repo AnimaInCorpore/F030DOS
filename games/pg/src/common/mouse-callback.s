@@ -1,0 +1,191 @@
+        section text,code
+        xdef sub_00049DD7_bounded
+; DOS PANZER.EXE SHA256 115ada29636b32c3e07446fdf4569d97324d357a1e71dafb859dd95c3cb69a86.
+; Bounded sub_00049DD7 timer callback: a0=arena, a1=six-byte DOS-driver
+; input representation. External mouse/button/draw callbacks are excluded.
+; Caller must synchronize with the sampler; interrupt safety remains Unproven.
+sub_00049DD7_bounded:
+        movem.l d0-d7/a0-a6,-(sp)
+        movea.l a0,a6
+        movea.l a1,a5
+        movea.l a6,a0
+        adda.l #$21ba,a0
+        bsr mcb_get32
+        addq.l #1,d0
+        bsr mcb_put32
+        movea.l a6,a0
+        adda.l #$f04c,a0
+        bsr mcb_get32
+        tst.l d0
+        bgt .done
+        addq.l #1,d0
+        bsr mcb_put32
+        movea.l a6,a0
+        adda.l #$f044,a0
+        bsr mcb_get32
+        movea.l a6,a0
+        adda.l #$f058,a0
+        bsr mcb_put32
+        movea.l a6,a0
+        adda.l #$f08c,a0
+        bsr mcb_get32
+        movea.l a6,a0
+        adda.l #$f094,a0
+        bsr mcb_put32
+        movea.l a6,a0
+        adda.l #$f048,a0
+        bsr mcb_get32
+        movea.l a6,a0
+        adda.l #$f080,a0
+        bsr mcb_put32
+        moveq #0,d0
+        btst #0,(a5)
+        beq .button0
+        moveq #1,d0
+.button0:
+        movea.l a6,a0
+        adda.l #$f044,a0
+        bsr mcb_put32
+        moveq #0,d0
+        btst #1,(a5)
+        beq .button1
+        moveq #1,d0
+.button1:
+        movea.l a6,a0
+        adda.l #$f08c,a0
+        bsr mcb_put32
+        moveq #0,d0
+        btst #2,(a5)
+        beq .button2
+        moveq #1,d0
+.button2:
+        movea.l a6,a0
+        adda.l #$f048,a0
+        bsr mcb_put32
+        movea.l a6,a0
+        adda.l #$f044,a0
+        bsr mcb_get32
+        move.l d0,d4
+        movea.l a6,a0
+        adda.l #$f058,a0
+        bsr mcb_get32
+        cmp.l d4,d0
+        bne .button_changed
+        movea.l a6,a0
+        adda.l #$f08c,a0
+        bsr mcb_get32
+        move.l d0,d4
+        movea.l a6,a0
+        adda.l #$f094,a0
+        bsr mcb_get32
+        cmp.l d4,d0
+        bne .button_changed
+        movea.l a6,a0
+        adda.l #$f048,a0
+        bsr mcb_get32
+        move.l d0,d4
+        movea.l a6,a0
+        adda.l #$f080,a0
+        bsr mcb_get32
+        cmp.l d4,d0
+        beq .buttons_done
+.button_changed:
+        movea.l a6,a0
+        adda.l #$eff0,a0
+        bsr mcb_get32
+        tst.l d0
+        bne pg_mouse_callback_unproven
+.buttons_done:
+        movea.l a6,a0
+        adda.l #$f088,a0
+        bsr mcb_get32
+        tst.l d0
+        bgt .unlock
+        movea.l a6,a0
+        adda.l #$f05c,a0
+        bsr mcb_get32
+        movea.l a6,a0
+        adda.l #$f07c,a0
+        bsr mcb_put32
+        movea.l a6,a0
+        adda.l #$f060,a0
+        bsr mcb_get32
+        movea.l a6,a0
+        adda.l #$f078,a0
+        bsr mcb_put32
+        moveq #0,d0
+        move.b 3(a5),d0
+        lsl.w #8,d0
+        move.b 2(a5),d0
+        ext.l d0
+        asr.l #3,d0
+        movea.l a6,a0
+        adda.l #$f05c,a0
+        bsr mcb_put32
+        moveq #0,d0
+        move.b 5(a5),d0
+        lsl.w #8,d0
+        move.b 4(a5),d0
+        ext.l d0
+        asr.l #3,d0
+        movea.l a6,a0
+        adda.l #$f060,a0
+        bsr mcb_put32
+        movea.l a6,a0
+        adda.l #$f05c,a0
+        bsr mcb_get32
+        move.l d0,d4
+        movea.l a6,a0
+        adda.l #$f07c,a0
+        bsr mcb_get32
+        cmp.l d4,d0
+        bne .moved
+        movea.l a6,a0
+        adda.l #$f060,a0
+        bsr mcb_get32
+        move.l d0,d4
+        movea.l a6,a0
+        adda.l #$f078,a0
+        bsr mcb_get32
+        cmp.l d4,d0
+        beq .unlock
+.moved:
+        movea.l a6,a0
+        adda.l #$f000,a0
+        bsr mcb_get32
+        tst.l d0
+        bne pg_mouse_callback_unproven
+        movea.l a6,a0
+        adda.l #$eff4,a0
+        bsr mcb_get32
+        tst.l d0
+        bpl pg_mouse_callback_unproven
+.unlock:
+        movea.l a6,a0
+        adda.l #$f04c,a0
+        bsr mcb_get32
+        subq.l #1,d0
+        bsr mcb_put32
+.done:
+        movem.l (sp)+,d0-d7/a0-a6
+        rts
+mcb_get32:
+        moveq #0,d0
+        move.b 3(a0),d0
+        lsl.l #8,d0
+        move.b 2(a0),d0
+        lsl.l #8,d0
+        move.b 1(a0),d0
+        lsl.l #8,d0
+        move.b (a0),d0
+        rts
+mcb_put32:
+        move.l d0,d3
+        move.b d3,(a0)+
+        lsr.l #8,d3
+        move.b d3,(a0)+
+        lsr.l #8,d3
+        move.b d3,(a0)+
+        lsr.l #8,d3
+        move.b d3,(a0)
+        rts

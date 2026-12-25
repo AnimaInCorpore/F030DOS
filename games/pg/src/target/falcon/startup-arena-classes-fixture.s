@@ -1,0 +1,95 @@
+        section text,code
+startup_to_classes_arena_fixture:
+        movem.l d0-d7/a0-a6,-(sp)
+        movea.l a0,a6
+        movea.l a1,a5
+        bsr pg_pool_init
+        bsr sub_00012A82_defaults
+        bsr sub_00012A82_table_slot
+        movea.l a6,a0
+        bsr sub_0001039E_graphics
+; Fixture seam: one later captured owner-index byte is not produced yet.
+        movea.l a6,a0
+        adda.l #$300a0,a0
+        move.b (a0),d0
+        movea.l a6,a0
+        adda.l #$cc4d,a0
+        move.b d0,(a0)
+        movea.l a6,a0
+        moveq #20,d0
+        moveq #20,d1
+        move.l #574,d2
+        move.l #445,d3
+        bsr sub_00012A82_bitmap
+        movea.l a6,a0
+        moveq #1,d0
+        bsr sub_00012A82_viewport_first
+; Original selected intervening zero fill; record returned DOS EAX/EDX.
+        movea.l a6,a0
+        moveq #0,d1
+        bsr sub_00048174
+        move.l d1,d5
+        movea.l a6,a0
+        adda.l #$300a4,a0
+        bsr startup_put32
+        move.l d5,d0
+        movea.l a6,a0
+        adda.l #$300a8,a0
+        bsr startup_put32
+; Compare every target pixel to the connected DOS all-zero fill capture.
+        lea pg_bitmap_pixels,a0
+        move.l #236430,d4
+.verify_map_clear:
+        tst.b (a0)+
+        bne pg_fill_unproven
+        subq.l #1,d4
+        bne .verify_map_clear
+        movea.l a6,a0
+        moveq #1,d0
+        bsr sub_00012A82_viewport
+        bsr pg_read_executable_data
+        lea pg_executable_selectors,a1
+        bsr sub_00038817
+        movea.l a6,a0
+        adda.l #$cc90,a0
+        move.b #68,(a0)+
+        clr.b (a0)
+        subq.l #3,a0
+        move.b #51,(a0)+
+        clr.b (a0)
+        movea.l a6,a0
+        bsr sub_00038C91
+; Fixture-only target allocator metrics; not original DOS state.
+        move.l pg_pool_top,d0
+        movea.l a6,a0
+        adda.l #$30090,a0
+        bsr startup_put32
+        move.l pg_pool_count,d0
+        movea.l a6,a0
+        adda.l #$30094,a0
+        bsr startup_put32
+        movea.l a6,a0
+        movea.l a5,a1
+        bsr startup_to_map_fixture
+        movea.l a6,a0
+        bsr sub_00037216_postmap
+        movea.l a6,a0
+        bsr sub_00039244
+        movea.l a6,a0
+        adda.l #$30084,a0
+        bsr startup_put32
+        movea.l a6,a0
+        adda.l #$74f0,a0
+        bsr header_load32
+        movea.l a6,a0
+        adda.l #$3008c,a0
+        bsr startup_put32
+        movea.l a6,a0
+        bsr sub_0003AFF3
+        movea.l a6,a0
+        adda.l #$30088,a0
+        bsr startup_put32
+        movem.l (sp)+,d0-d7/a0-a6
+        rts
+sub_00063D41:
+        bra pg_resource_error

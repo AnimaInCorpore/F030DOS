@@ -8280,6 +8280,15 @@
    "sha256": "6309d7ca7708467c5371197eaf54bf1205d55e0b5ce627b46cde25c2d27d11fb"
   },
   {
+   "path": "games/pg/analysis/arena-allocator.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "259516d65ddece329080f0ec30d5658a4e4f5475",
+   "bytes": 19945,
+   "sha256": "4721a40a249652cc2dcdd936eccd1788044c92990a922899e6da1352a032a15a"
+  },
+  {
    "path": "games/pg/analysis/audio.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8287,6 +8296,15 @@
    "git_object": "e8a2c754663a7e33e5f7e483e0ee613dc176f925",
    "bytes": 4698,
    "sha256": "e979e162372f03b81fb695b5950939eaec431dc61bd44694a285916610328ab6"
+  },
+  {
+   "path": "games/pg/analysis/country-dispatch.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "fa14f1f0e09ec93efe445ffe1979b064d4317482",
+   "bytes": 4302,
+   "sha256": "079b0cb4da521f92cc900a631b48a17534c64eace06fcc13beeedddb19a6f3a6"
   },
   {
    "path": "games/pg/analysis/cross-project.md",
@@ -8307,6 +8325,15 @@
    "sha256": "15a77f7d3d216799eff3f60febe385e6af529f87223ff9df949218b444d1f9f2"
   },
   {
+   "path": "games/pg/analysis/equipment-country-producers.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3eff858b20c7cafce9ed5f8b43168818d8789e31",
+   "bytes": 6962,
+   "sha256": "147614d3f3780241b9765e4513facb43dfd719510684da6e2d8780576e50f01c"
+  },
+  {
    "path": "games/pg/analysis/executable.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8316,6 +8343,15 @@
    "sha256": "c802d4ebfb1a792a86d2cde44ae94930580fca3326f65486745fd66af9f860cf"
   },
   {
+   "path": "games/pg/analysis/functions/sub_0001039E.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e5dff9401c24f9c156604eff5a22d9823ba5d890",
+   "bytes": 2513,
+   "sha256": "895c16c815b424e8da56672eeded2e40f0677b42ab8a4c40a2d0193952cb4120"
+  },
+  {
    "path": "games/pg/analysis/functions/sub_00010976.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8323,6 +8359,15 @@
    "git_object": "0a72d08be2ed090138157f6fcf096ce423ff4cdf",
    "bytes": 3412,
    "sha256": "476e58635881801ea28b5590eee1dc2c07bf2f1299a34d81709d48f67fba1379"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00012A82.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "43e3d99cc433bbcb378d8e78ce099cf8c03e02a9",
+   "bytes": 3803,
+   "sha256": "d76a24b5ded9cded7ac4be1bb211b4106035a801a064bc489d5fdd66aa6f1c04"
   },
   {
    "path": "games/pg/analysis/functions/sub_00014BF6.md",
@@ -8343,6 +8388,15 @@
    "sha256": "a826626e152a0a675e6dcd8e8a793b2e918cf147331e01a24ccfe017ca2e00af"
   },
   {
+   "path": "games/pg/analysis/functions/sub_000370CE.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d00e7f51eb81b491a4efc52bc42a339b0cae2db6",
+   "bytes": 1961,
+   "sha256": "d20ac001d247f8afe25c12f510ceca257328b30e54be60c828b67b5cf4ea3598"
+  },
+  {
    "path": "games/pg/analysis/functions/sub_00037216.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8359,6 +8413,15 @@
    "git_object": "62f1bc901f07a7c5eace5609e52abc0af4787d98",
    "bytes": 5176,
    "sha256": "856cf57286d13aa409f906c996ba90af9e8aa22f86e894939402df389c3c8b05"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_000382DC.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "762e6cc83c4827bce7a631f8c1aca8fc00ee7918",
+   "bytes": 1920,
+   "sha256": "f5f41279edb700db2d15250b0f82ebe4339aa19a52f260e4e2c6934c648a2104"
   },
   {
    "path": "games/pg/analysis/functions/sub_00038817.md",
@@ -8379,6 +8442,24 @@
    "sha256": "ef6f9dca4bcc41703455ce3761fb3be426dddbbd541223852345701fdac49d98"
   },
   {
+   "path": "games/pg/analysis/functions/sub_00038EC6.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d4a37a97b0d1b32b6132916e87596075cd7a6808",
+   "bytes": 3454,
+   "sha256": "028c16b9138b21276212ae0bed40ed5814bc2e90584c18a472a9fc171f4df35d"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00038FB1.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "93e8e613d8ce30a030cb2f943d0a67196a3e181f",
+   "bytes": 2632,
+   "sha256": "dbd0dc53f25de6ca28b8f631cf66a0b58f0c5eecbba9a8b63e32b4bb2a3647b6"
+  },
+  {
    "path": "games/pg/analysis/functions/sub_00039244.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8397,6 +8478,69 @@
    "sha256": "082e99592766cfa2446ac61e19d025f04f91ac63e73af0ac204f39f67d83b45a"
   },
   {
+   "path": "games/pg/analysis/functions/sub_00046DD5.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "796c9e3fcbcab9a1b386dea1288df4357f1b9179",
+   "bytes": 6746,
+   "sha256": "0b741999e72077c40184c05ae61743063eb8745449d88c4bbd15d353964e3e2b"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00046E7D.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3b4a951fa1cdbcfc9941facca9cda9f050a06b47",
+   "bytes": 3035,
+   "sha256": "36c6ee4590f7ca70fecd4c5f916d932fc98a47321bfb40a5478ada843a844f60"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_000476CD.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a3682a7e9ca916f210cd11c72375e3f3b6a7925b",
+   "bytes": 907,
+   "sha256": "8eb5958eb0a4ca7f9822dba4627ce28d28e75b45c23c773d57433cf33f104607"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_0004772C.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "be2dc5191327b776fcddb3fbada198b419cb4b51",
+   "bytes": 2540,
+   "sha256": "c02697b186466da08cb2882218fa9f01030af4559ff3d121e377f7e3c62aed73"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00047878.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "29a0ab3e29edcda1b2fbcdf0b08718fdaea94223",
+   "bytes": 844,
+   "sha256": "09580f2898a60fc2c0814788009ee121c75ba81949d8b6fe90fd0d31cc6bf11a"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00047FA4.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c8c324135a8e2178d1e2e26a54c0679c5c467b3e",
+   "bytes": 3073,
+   "sha256": "c95cdd641a2dfafb7a758f4ae837ceadef4247c4748a05b2c5e28e7ba704875b"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_0004806D.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b7f284df581bfda8bba35ee699a985798359af11",
+   "bytes": 2927,
+   "sha256": "c184dfa54c79ccabebb05473d6f1df68523101748a2a4d4b715cb74258e21aa7"
+  },
+  {
    "path": "games/pg/analysis/functions/sub_00048105.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8404,6 +8548,24 @@
    "git_object": "6be23cb90644ab7fd91331f1c496dc4f145b9673",
    "bytes": 2992,
    "sha256": "26557981c293a8132af4283517832627dafddb56ded188c1864586821e347188"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00048174.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2207a9261fa9d144b1f97d938e42ec454f6d7ac1",
+   "bytes": 2003,
+   "sha256": "23c1c2663f990a19dd00496bc014297f554f94825f91666af83f53e33010a769"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_000481AB.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b27357d1c92627184889df5dbe43334ff1a9376b",
+   "bytes": 2406,
+   "sha256": "9aa0f98efbd3e7feddc7b3e01f3ecb25430f5f3f9ee8bc65fde9231699cea97a"
   },
   {
    "path": "games/pg/analysis/functions/sub_00048350.md",
@@ -8431,6 +8593,51 @@
    "git_object": "8cbf1f4015b1ff64b2c012cb157b285522325404",
    "bytes": 4990,
    "sha256": "bd871e1c6bf71c00b7f9bec1c0189deab15e8e6798bde48c8c9e932660683476"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00049C59.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5a9b2e9f569a05983e21f9b747372ada30e951ba",
+   "bytes": 3145,
+   "sha256": "3948df5607442cab69606a6e1a1be942b0ad880b31538bc7b72469555c20ef4a"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00049DD7.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ff484f33a58f444eaf6af0fa598107827f9bbe74",
+   "bytes": 4713,
+   "sha256": "50aad0694e3c199c47a115dfbfe341b126fd4cd0a8385bc75055f71c79a0f068"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_0004A485.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9cef51f80a26d2dc5e13933dafd699234afad30f",
+   "bytes": 1246,
+   "sha256": "7e2e339d48cc52cfb0db33570943f790059d18ffdf7f5220169e7e5ba3899700"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_00053283.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "39cf9e61aacd8c1c4e0af15b128d3be03fdb1bb7",
+   "bytes": 3663,
+   "sha256": "0afd27fb2b39bd42426d26d83fa3c2f304aa914eaec04f30b23454b31be0a883"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_0005758D.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "14ab8b700e0e22e9fd09bfe59d151122166bdb53",
+   "bytes": 888,
+   "sha256": "c010e1075aafe2dd7a348cd2334d42cf7ea91406dbf5efcafc3c04911b1020ee"
   },
   {
    "path": "games/pg/analysis/functions/sub_00058AB4.md",
@@ -8467,6 +8674,15 @@
    "git_object": "205bcdb2d354442105b17fcfbcee20a8a7dc4b52",
    "bytes": 692,
    "sha256": "870dd3da8458e97972dd48bd01ae82bf5ea90c16016916173dda706704f87bef"
+  },
+  {
+   "path": "games/pg/analysis/functions/sub_0005A948.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "06a01e23697ac97d30adf99658bee60b58fa8de8",
+   "bytes": 825,
+   "sha256": "bd18c19a6a7ac1c36d861087aa6f4043add3ed740980ed4ac267ecf5eb3a96d9"
   },
   {
    "path": "games/pg/analysis/functions/sub_00060907.md",
@@ -8514,6 +8730,15 @@
    "sha256": "18c9ac1e87d0ceebdc0282d83ac0203f0fc047f0efc55d460d18f309a7775d5e"
   },
   {
+   "path": "games/pg/analysis/go-explore.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "af4fa8ac85e8a2700bb4715a2cdc72ad03d5d72e",
+   "bytes": 7703,
+   "sha256": "7067e1bc0453e79400f365ece0ae5eb8930f9ecd122a4c596dc44c0792ea7116"
+  },
+  {
    "path": "games/pg/analysis/rendering.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8521,6 +8746,33 @@
    "git_object": "ae451e409f8f7044181b663a5ba735dc8ab87835",
    "bytes": 8383,
    "sha256": "f3bb74b69ec35c5c0ad2a550d3c8ce72711cc72ffbec64cdbc84ad7b9a8d5d6d"
+  },
+  {
+   "path": "games/pg/analysis/resource-adapter.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c3b45c50558ecbd62ccb7f8d854d7db6fbbb2b9c",
+   "bytes": 2839,
+   "sha256": "d8e592b940ed16a01004392e5a0fffed429ebc905513c69b63412d6f24ee5edf"
+  },
+  {
+   "path": "games/pg/analysis/resource-compositor.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "317688b278ceb4d7a7dec5c347a33b24865609a4",
+   "bytes": 15570,
+   "sha256": "66114a4648e801801e2c573b5eeb5912abfc048f4097d90db56e41db91861530"
+  },
+  {
+   "path": "games/pg/analysis/rng-input-lineage.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "531ddc14bf32f9c57cca1d6eb6381a22d1c16e1d",
+   "bytes": 4164,
+   "sha256": "9150350122985cdf6a37259ae915e55a45ece4afe18587fb0751f07ef4988aa7"
   },
   {
    "path": "games/pg/analysis/scenario-fields.md",
@@ -8575,6 +8827,15 @@
    "git_object": "4122dca9bc2c89b003c90422adcc9f4b79a5bb13",
    "bytes": 6373,
    "sha256": "819aee83ae90c339e5855de1d8af53285546df83801a20e7fa848d02c2321a94"
+  },
+  {
+   "path": "games/pg/analysis/viewport-present-adapter.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5d9a682b0e051997f6d58614fe13cc0386c68d00",
+   "bytes": 5716,
+   "sha256": "313a18b9f12dc8cb5e3a1913326277b28791de8f27a5b04b6268ef76d71b0b9b"
   },
   {
    "path": "games/pg/analysis/x86-flag-validation.md",
@@ -8658,6 +8919,15 @@
    "sha256": "60cda945846c030192be9000e963ad9c2ab302bd77b90a2b3f1823190b4bd449"
   },
   {
+   "path": "games/pg/src/common/equipment-date.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "094c21b105cfdf149acf1a2b0deddbfc6932da42",
+   "bytes": 3334,
+   "sha256": "5d77454d3c205f9cc16697ef229d268c71ab06e9c1224340f9d84fc500754b8e"
+  },
+  {
    "path": "games/pg/src/common/geometry.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8665,6 +8935,24 @@
    "git_object": "2645e02c617f53c677d1dbe6ff79d22bf0ba5e6c",
    "bytes": 2573,
    "sha256": "421f46b14351b7c33c7cc5126ce856ed6afeabbcc4081918790e728dc781333b"
+  },
+  {
+   "path": "games/pg/src/common/graphics-boot.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0d86cadf44256fb2e5db1cc8f042c7c8b180aea6",
+   "bytes": 3929,
+   "sha256": "8eaa0369cf73de41efc6044801214981daf7754f2129f34dbf8091d6787addd9"
+  },
+  {
+   "path": "games/pg/src/common/keyboard-poll.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9b7ec375e4827f2ebaa019572444394e2b0a8454",
+   "bytes": 1136,
+   "sha256": "65da8cdf5cd9f4007636046bafd8c40d335074efe39676527bf8a575b5892f8b"
   },
   {
    "path": "games/pg/src/common/layers.s",
@@ -8685,6 +8973,33 @@
    "sha256": "88f93156eaee549ba90debfd513b5519bb66c8a026105febbbe5f95a3e82cf8d"
   },
   {
+   "path": "games/pg/src/common/mouse-callback.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ad83cb8a128e698592d69d4c2ab7be6ddf3e6b7b",
+   "bytes": 4404,
+   "sha256": "85206beb44fe3332eb10af4ad63f6f8778a1ad1f5575059858ca5aa7d366c9d6"
+  },
+  {
+   "path": "games/pg/src/common/mouse-poll.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b82e4005a4ca565954dbeef3a35a7f76b5f15b70",
+   "bytes": 995,
+   "sha256": "afd9c13a3c29fc113652c3f08d9b70734234a98ec85ff3ae15bc8e9b5d65bd27"
+  },
+  {
+   "path": "games/pg/src/common/mouse-sampler.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "de0ea4aaa859b18e8ad1d2ed224a250dd96ec9a5",
+   "bytes": 1542,
+   "sha256": "87d4ed2711e7db735819829287dd9370350f43e9c8b08d907bd6641e07fc6978"
+  },
+  {
    "path": "games/pg/src/common/objectives.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8701,6 +9016,69 @@
    "git_object": "c46ec3ea505e789f4d9ac66cb4c60076b1849b4f",
    "bytes": 1806,
    "sha256": "c08dbddad92d12b8d38ef76912d4d1099dba2f3d9e6873f8d9fcc57a7ea1b9f8"
+  },
+  {
+   "path": "games/pg/src/common/scenario-header.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f8aaee9f79c76fce16ed0a3eb7456c5e263fa3e5",
+   "bytes": 6019,
+   "sha256": "eef6490416fff56683c0c73275781d9c86eec27cec3b1c49b7fa635aaa258916"
+  },
+  {
+   "path": "games/pg/src/common/scenario-map-setup.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ae986deb1f46d17644bb4899664177869f893c92",
+   "bytes": 1167,
+   "sha256": "325595edc2fd5e0b35d572c2a8b9dcec0f6229362f125399abc890fce69624aa"
+  },
+  {
+   "path": "games/pg/src/common/scenario-postmap.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c61cc04a54e4b83a82faeafd35b1d3f3b68e423f",
+   "bytes": 666,
+   "sha256": "16dffa0fc37bbb36c54e63abe0cfb91adead81a5dc4f4ed500a8595558236602"
+  },
+  {
+   "path": "games/pg/src/common/scenario-setup.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "740799d1a1825ebf313569cefa985802e3e9fb03",
+   "bytes": 2586,
+   "sha256": "af4e6681a79394fbb071864abf57f9a609f98a02aa0784acbc2ddce82b3be048"
+  },
+  {
+   "path": "games/pg/src/common/startup-boot.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "829f190df796c3fcec50c20f0c2a2ac7f5ba1cc3",
+   "bytes": 686,
+   "sha256": "d7c8b694fd6e90240103cb1ad9cb43f45e46046d8cf8a4f3b14515c0510a414d"
+  },
+  {
+   "path": "games/pg/src/common/startup-producers.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5ce97c0f8d8c09a535171151c7a8dd553bf29e45",
+   "bytes": 3004,
+   "sha256": "c8956115140020dad0a1f993d3f9238c6741caa6c1c96f30403e1088ddac9cc6"
+  },
+  {
+   "path": "games/pg/src/common/startup-viewport.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "be2fd5b523aa127deeea08adc524c6f62756b37b",
+   "bytes": 2074,
+   "sha256": "08e729c873ef49290f4cdcbdd71b4d1baef906c187d935fc69d68e8e770af74d"
   },
   {
    "path": "games/pg/src/common/strings.s",
@@ -8739,6 +9117,15 @@
    "sha256": "79797cac1088d7afc9aa03f14b02eae9c7d71549558f925a0f25be131e854f9e"
   },
   {
+   "path": "games/pg/src/common/viewport-fill.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "70f936c2b6f668b1407afef2226fae499f327a26",
+   "bytes": 3481,
+   "sha256": "78baca37b7ac88c18ecc7b0b00131cae7906c0bb2761ffae9ee9ebdc3c8b0d7f"
+  },
+  {
    "path": "games/pg/src/common/x86rt.i",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8746,6 +9133,42 @@
    "git_object": "ae1ab7e01f81084f3e3288beeb13cb9c72c96c6b",
    "bytes": 12070,
    "sha256": "dc4a7df9a15153d652736b78e31bbbda4b168fa6a74989501d07cee33b5a1469"
+  },
+  {
+   "path": "games/pg/src/target/falcon/arena-allocator.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "eb429072607121cc29475e7a18a0ac35795ba3a4",
+   "bytes": 2646,
+   "sha256": "137dae16186ff2dbfbf60c10cd12c3e08acebd44a9b338516b1db4d489e6b73f"
+  },
+  {
+   "path": "games/pg/src/target/falcon/campmap-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "114f2e99b7888a940e4ae9a806948082018dbc8e",
+   "bytes": 2794,
+   "sha256": "37f24ddb0801db8dc2576e0f147f1bc3e335ced1376a206efd69b048f10dea35"
+  },
+  {
+   "path": "games/pg/src/target/falcon/compose-campaign-videl-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d14be281fff606993ca48862b999aa1e5fa18c4a",
+   "bytes": 19104,
+   "sha256": "bf3f46e5531df6e10e84b1a23224764d2140470ecd99f71c3b46cdd50c6493cf"
+  },
+  {
+   "path": "games/pg/src/target/falcon/compose-campmap-videl-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1679a70b3ce337eaa4e8fcf1127fa40f6cac8182",
+   "bytes": 18314,
+   "sha256": "0b64e97507b4d688c614db76c565ab3cf37cb8847e661592859097d52dc41c70"
   },
   {
    "path": "games/pg/src/target/falcon/compose-fixture.s",
@@ -8757,6 +9180,51 @@
    "sha256": "af1605edb0dae47425ccc875fa6a5361965f3cd10d11974f3cb45957a7dc8bfe"
   },
   {
+   "path": "games/pg/src/target/falcon/compose-present-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6beadafaf63fee043c8531bd763d934029c3520a",
+   "bytes": 12382,
+   "sha256": "c5d2d5c4ac9bb5bdab41650e0ec0b6d419b536ec1aaf064c830f516545594a29"
+  },
+  {
+   "path": "games/pg/src/target/falcon/compose-resource-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b6350d75b8d1b48e4ef93383023a0b95f6fa243d",
+   "bytes": 8454,
+   "sha256": "9d7173b36a00ac1a2736ae541fc96cbc209fe67c24343211f43e85df90e1a83b"
+  },
+  {
+   "path": "games/pg/src/target/falcon/compose-startup-videl-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "40b11bbae58f6cb08d224f0801c3e3540ccb647d",
+   "bytes": 16940,
+   "sha256": "29a06cc3dee95b6398702995ee1f18a8b588692eac187d6288e6461d7ef42f89"
+  },
+  {
+   "path": "games/pg/src/target/falcon/compose-videl-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5c5f8bb597ddc346f419ce5df24450fe2d9380a4",
+   "bytes": 14782,
+   "sha256": "92f029839c6bec6ac357e25b5465105f7372ad3636e4d148c30fa3d7ea968aba"
+  },
+  {
+   "path": "games/pg/src/target/falcon/compose-viewport-campaign-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b28556693314e57d902bc7673822a02888f51913",
+   "bytes": 20769,
+   "sha256": "32fa95a733357199eb0700019c4d6fd7287679729b0d0e3d3cf9efc9ce0f3fc7"
+  },
+  {
    "path": "games/pg/src/target/falcon/draw-fixture.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8766,6 +9234,33 @@
    "sha256": "2ba597f13cb97a94ab537dcfc31d17439eee17d6023f6c6d33f42a3ea0190463"
   },
   {
+   "path": "games/pg/src/target/falcon/executable-selectors.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "10b325b273b33b577b95cc43cfc9aad7e75cde9d",
+   "bytes": 4217,
+   "sha256": "7fecef1f1e97b55fda55ef2cf670367100752bc19dc4e1defe43071f814e9e5b"
+  },
+  {
+   "path": "games/pg/src/target/falcon/gemdos-keyboard-adapter.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6211f07b6e0ad0d13eb6b54b5f0881e1b135babc",
+   "bytes": 1233,
+   "sha256": "f44ba610af5ba04b85a86d29c5b47069ba07cc256d6af6e0189e063385a033d2"
+  },
+  {
+   "path": "games/pg/src/target/falcon/gemdos-resource-adapter.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6715e26e21c3a41338d617ea12ced0617aa1320c",
+   "bytes": 2622,
+   "sha256": "9a8ae99ffd5698eaa133cd280a2550a44154b049a7e9cd2129e0ef14c9aab19f"
+  },
+  {
    "path": "games/pg/src/target/falcon/geometry-fixtures.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8773,6 +9268,51 @@
    "git_object": "f1feb070fdb1711c62b9ac9ea728ed8b36522b41",
    "bytes": 3950,
    "sha256": "8900df616f6066d7fe1572c3b48094472b6ce63e08a9107945e422ca511e248f"
+  },
+  {
+   "path": "games/pg/src/target/falcon/keyboard-gemdos-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e39e81d759be80441e58851d6b8f3a4df93c80e8",
+   "bytes": 370,
+   "sha256": "ca0080d939999f8320648766bbc4e455b3a14e32bd045773750469e569fd363b"
+  },
+  {
+   "path": "games/pg/src/target/falcon/keyboard-key-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "20696d904118e32044abc0d24d0d8ebfb3cc7778",
+   "bytes": 708,
+   "sha256": "f28d4a6804a76dce61c6070433b0fb3621e065ae0c16414e44fd52defc329c7c"
+  },
+  {
+   "path": "games/pg/src/target/falcon/keyboard-live-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0cac9f09b7b1e02d4df790460b5ae264896a1bc7",
+   "bytes": 1273,
+   "sha256": "d7ac5ab4447e20ad481aeae7fa92844895ec0807ad8e025a44eee7d0b47f4cfb"
+  },
+  {
+   "path": "games/pg/src/target/falcon/keyboard-poll-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "10909da432235c036deebcb210f6ccff091e3655",
+   "bytes": 373,
+   "sha256": "d3a7fbf1da2e7ff28581fc3de8c47bd72a2a1dbe90783a6305322c6ce82f779c"
+  },
+  {
+   "path": "games/pg/src/target/falcon/keyboard-present-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6fca660f30fd20d28c8c38f9abaac4397ed0da7b",
+   "bytes": 374,
+   "sha256": "fd33459e6a01972a1d5896e5c1389b7e96429bff046acadba0734bf51080328d"
   },
   {
    "path": "games/pg/src/target/falcon/layers-fixture.s",
@@ -8793,6 +9333,33 @@
    "sha256": "a5947268c0ce1e8f2fb04e2aa1aa0ff5ad64d07138833fd094b3aec63c346726"
   },
   {
+   "path": "games/pg/src/target/falcon/mouse-callback-poll-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "673ab085a86d5bb2418a41993cf065440a654be5",
+   "bytes": 586,
+   "sha256": "3ddac70ebd7b974d824c4e92d6527b5c5ae1b7d356feef464ce8d5b916d29268"
+  },
+  {
+   "path": "games/pg/src/target/falcon/mouse-poll-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9d900b1f33f7eb327b405972c10d770d1d1fcd28",
+   "bytes": 445,
+   "sha256": "c117c98a8b5c80ead93e87f38124f3d37ea7b157b0b631c9ea707deffdd291ab"
+  },
+  {
+   "path": "games/pg/src/target/falcon/mouse-sampler-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b487e70e4a734ebe79b4a39f687f6b7ed711a799",
+   "bytes": 597,
+   "sha256": "f7b1230839742400f38476c5ac0ef2c1aa5f045a6ff729724d0178baaf9b768a"
+  },
+  {
    "path": "games/pg/src/target/falcon/present-fixture.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8809,6 +9376,15 @@
    "git_object": "7627b20957eccf9e8eb142fa9cacaafce95b5ff8",
    "bytes": 2209,
    "sha256": "c55d0085bb97cdbf676212e01655dd1d973984a0a747869fe18072e25b6d1a1c"
+  },
+  {
+   "path": "games/pg/src/target/falcon/scenario-chain-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c8f3c1c29975936c695b6b8f84e478fcc48b4914",
+   "bytes": 2681,
+   "sha256": "bbd6d10d585cdc7093eaec9e830a16e66010acac134ce4eb751ddb648c5223a2"
   },
   {
    "path": "games/pg/src/target/falcon/shape-fixture.s",
@@ -8829,6 +9405,42 @@
    "sha256": "e37299d513822ca260f0737f2944d00692f114a6e4de849285c91d005bff9057"
   },
   {
+   "path": "games/pg/src/target/falcon/startup-arena-classes-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6f3d51ed4cd205e24c61373eac56d9072fc5434b",
+   "bytes": 2573,
+   "sha256": "67f41461984d3f3f5f0842ca997c17d571867ba846c1e08a08b8ff02b64db250"
+  },
+  {
+   "path": "games/pg/src/target/falcon/startup-bitmap.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "acfc8644de0cf5379f234e16193ed96bf1166a50",
+   "bytes": 3335,
+   "sha256": "e222dbc310f1bcb8b3131ba81fb3f64f9ca11606e6f6044f67d61c6493dafb14"
+  },
+  {
+   "path": "games/pg/src/target/falcon/startup-classes-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ef2619e51e7c2191b50959bbd1c43c36ea79b945",
+   "bytes": 1408,
+   "sha256": "a3a6c7cb7788c9497673593cb8ad19bc1d90ee1abb49e6fe931f5898c5a60676"
+  },
+  {
+   "path": "games/pg/src/target/falcon/table-alloc-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d2127ec316a88ffa62824ffe5bd5487de2ec7cfc",
+   "bytes": 1344,
+   "sha256": "f7b61c61935ecd0314ad4540c50d81f6769a3acf80354f44c811624eeff2b7c1"
+  },
+  {
    "path": "games/pg/src/target/falcon/table-fixture-adapters.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8847,6 +9459,69 @@
    "sha256": "119d857046217a0b2a5b526fd1a223d9177b68b6cd07dca126eae13389933c38"
   },
   {
+   "path": "games/pg/src/target/falcon/videl-adapter.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "aeee93d314575225e9659b3a71450899d1909261",
+   "bytes": 2845,
+   "sha256": "a49b80f19387059b38073a5308587eb986f41b57549f51a55c4899c2cefeb4a5"
+  },
+  {
+   "path": "games/pg/src/target/falcon/viewport-fill-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bdcaa6706241081cd47fc4e925cadd79eab71c0f",
+   "bytes": 603,
+   "sha256": "7d6a141b63c54e01121220652268ff58964875e402fb94eb2e0d0749461ed055"
+  },
+  {
+   "path": "games/pg/src/target/falcon/viewport-present-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6e9ea754864c60e31cfd05f2296c1c814f9ebf02",
+   "bytes": 6090,
+   "sha256": "6ec06fb7aa0634b6a0dc369601d10667d09386c5d69a39a7f1411345c288c11f"
+  },
+  {
+   "path": "games/pg/src/target/falcon/viewport-present.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6e823d0f5660cc5f2c59bd13c4e725ce18b8930b",
+   "bytes": 2190,
+   "sha256": "20b4533e2a60935407a4ef20566557abf0a44aa0e1d0886d95d208e5d9f73ecf"
+  },
+  {
+   "path": "games/pg/src/target/falcon/viewport-videl-fixture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "fc7696565ee79cfd560c753087764905f27afcb4",
+   "bytes": 9554,
+   "sha256": "a9088076e700377a6021c236b285e80953e5dd4aef43481b4b59fbca73e77d03"
+  },
+  {
+   "path": "games/pg/tests/country-dispatch-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5dcc7bb2839f7d0914ac895c85c0308032f7553a",
+   "bytes": 721,
+   "sha256": "f0b1b0a28b19a6e0f7431f20ea244fd580331f150bb6cceb088141a34592f5b9"
+  },
+  {
+   "path": "games/pg/tests/country-dispatch-witness.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3aff1fecded30fdcaba5b878c51263b72489149b",
+   "bytes": 942,
+   "sha256": "701ea7d209d8fd344094b915b6d097b34a1e3187b65ef5b9e06ec2f7e55e20bf"
+  },
+  {
    "path": "games/pg/tests/draw-reference.mjs",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8854,6 +9529,24 @@
    "git_object": "df8612026049bbcf437c78b0a729b13ca7a6a854",
    "bytes": 746,
    "sha256": "510dc6ebbfb532e45360f10889aafd656e6bf65bd268d2472ad09a37522d5e64"
+  },
+  {
+   "path": "games/pg/tests/equipment-date-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "8ec1fa731d1467e86a0150d1594543fbefc2b565",
+   "bytes": 768,
+   "sha256": "ffedd703be7ef7e0a7e7c5af6913135fe01a149dcf383dcda0000a8ee0f98b74"
+  },
+  {
+   "path": "games/pg/tests/equipment-date-witness.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2662faf2f5969608f816f35113c74cc33e06c5d6",
+   "bytes": 1269,
+   "sha256": "4a3cf5404a0db6e2de71363a78d4537f09843d7d66959f3d7437cd7029bba12c"
   },
   {
    "path": "games/pg/tests/fixtures/dos-compose.bin.z",
@@ -9054,6 +9747,24 @@
    "sha256": "d824edc36e53a4233331280874b49c36a37a630fbb7ae2819b111dc0bdc7351c"
   },
   {
+   "path": "games/pg/tests/keyboard-key-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6c5e11e2029de56285789ae78252b17a7f32d5cf",
+   "bytes": 813,
+   "sha256": "1e653068b5446853cd4fe236c79f52a9963d6a1fa2a9678b90a56043834ab86e"
+  },
+  {
+   "path": "games/pg/tests/keyboard-poll-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "308e70f8b90614eeebc70cde66c6e1e8730fa937",
+   "bytes": 880,
+   "sha256": "92d610fb07ca5a5902779554e59d80982944aa9fad9e2ed962c313f089d97281"
+  },
+  {
    "path": "games/pg/tests/layer-dispatch-reference.mjs",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9081,6 +9792,42 @@
    "sha256": "d65f626fb208d109eee216a13e942317c871659d110b99b2642cd2f04f03ee86"
   },
   {
+   "path": "games/pg/tests/mouse-callback-poll-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "68992bbdef8d2965a2060add649f4bf5fc67fdb5",
+   "bytes": 1630,
+   "sha256": "b6dffc030badb9ee8a7035e851a3d0bdefc566861f4c5ea39b788d0057993d5f"
+  },
+  {
+   "path": "games/pg/tests/mouse-callback-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "26c995cf31d9e36833d401f5e07a053a648db9e6",
+   "bytes": 1085,
+   "sha256": "ad39c4075962dcb93686dbd00cb721a2a3ab701cd0adf3b092f85a24805a4120"
+  },
+  {
+   "path": "games/pg/tests/mouse-poll-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "99ae9c1f8c20120eb27f756dd215ebe268846bca",
+   "bytes": 988,
+   "sha256": "11bef9ebabd6cf3636fefbdb1d42ca90cc9386be5bcf0a36185eee50b129f8d4"
+  },
+  {
+   "path": "games/pg/tests/mouse-sampler-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "486515e9fe8b2689c1399affc89f2b989e646936",
+   "bytes": 1368,
+   "sha256": "c546bf0a5a56be5381163e32998b3feacb4aa45383ea10ae02803d877cc7a692"
+  },
+  {
    "path": "games/pg/tests/objectives-reference.mjs",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9097,6 +9844,60 @@
    "git_object": "05acb888385b399f053b5a1043ad999d2d74e05f",
    "bytes": 534,
    "sha256": "95edc532c69d5b94ec52dcf7d8a09522d4c9ea0df4a770eb95d647b2b064bc95"
+  },
+  {
+   "path": "games/pg/tests/scenario-header-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "83c897fdcbbd175d9d0c096540c70f7cb1229374",
+   "bytes": 1434,
+   "sha256": "876477c5c64c291099034100bc4b4ce5f162d23a4514b7ad47d30b267bbdf64c"
+  },
+  {
+   "path": "games/pg/tests/scenario-header-unit-chain.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3b2498e2be49823fdd64d5d31b287c416f519688",
+   "bytes": 2656,
+   "sha256": "281874b00cdc61ce3c6f95e76a3f65472f1ed8f5c44d901a07c11724bfcc19ac"
+  },
+  {
+   "path": "games/pg/tests/scenario-setup-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e96096b02b7b1f2dc92ef71abbde5c2761973ff4",
+   "bytes": 1138,
+   "sha256": "ec4a545119543c8e343481d97d0b45b86b56254a58ddc9c6b21126c3a0769c0b"
+  },
+  {
+   "path": "games/pg/tests/scenario-tail-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e3ac33f9ab74abc2d8b0c77cdfbb692970e91cff",
+   "bytes": 934,
+   "sha256": "8b89fe750ca08986b4ddacb1e3692f158345c5bb9f2b915e9f6b358433a59543"
+  },
+  {
+   "path": "games/pg/tests/startup-country-chain.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b70216e296577c345630f7804f450f4dd1aa8c5b",
+   "bytes": 2585,
+   "sha256": "2215040065c67f29307dc1250557f59fb6bcdc91b61efd6406e48920fc547509"
+  },
+  {
+   "path": "games/pg/tests/startup-producers-reference.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bd6a54ba46acb3b3ab54ffad8faddb3b0656c0ba",
+   "bytes": 1728,
+   "sha256": "275b018a399410615dbde0ab36ef3975c6655d4b765101d78f9e79037817f297"
   },
   {
    "path": "games/pg/tests/table-init-reference.mjs",
@@ -9133,6 +9934,150 @@
    "git_object": "42f11a5738afd6b0670e2ccd644e325d4fa08711",
    "bytes": 450,
    "sha256": "ace4a319912d03bb39450ebe90a7f2b90b97184758d78cfba0d5e1b9f10817fa"
+  },
+  {
+   "path": "games/pg/tools/analyze-go-explore-rng.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "204cc67ae84143d346ee2f039c2dec23479be303",
+   "bytes": 1384,
+   "sha256": "08d3c50f3eeabd2eae1aceb64cf735466f99aa84727d70486ed24961f0d7ccb9"
+  },
+  {
+   "path": "games/pg/tools/check-arena-allocator.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "25fa4edc5cc01c5b180b3625de2461da8c6d1977",
+   "bytes": 5069,
+   "sha256": "0ce2a9a46aa412430ba8919c01bfebe29a432513a44bcb33f60e7bc28ff067cd"
+  },
+  {
+   "path": "games/pg/tools/check-compose-caller.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "7fa14b95d859826d1afe3ffe25ce1087341f917c",
+   "bytes": 2096,
+   "sha256": "7ffd4b43d4484c78098178c58bfed0da24916ad1c3bebdb5b8b20f5557855148"
+  },
+  {
+   "path": "games/pg/tools/check-compose-lineage.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c66772e8dde25fdff74c12a9b22335e663558898",
+   "bytes": 6785,
+   "sha256": "f5717e4c199f8079a42a25219c72e5bde119d259743bbd44e59a4a5441fc5542"
+  },
+  {
+   "path": "games/pg/tools/check-compose-pixel-writer.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c9472432dbb7839029a8a22dfdf781646ba89664",
+   "bytes": 1414,
+   "sha256": "a3f8ce405304fc041a8450d57b3c58f13c6dea2e6c455f92927925aed84407fa"
+  },
+  {
+   "path": "games/pg/tools/check-equipment-producer-witness.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "de35d82d73948ceecceaca30a991e839a8f17762",
+   "bytes": 3096,
+   "sha256": "4ca3e5149acea02d568643fd5a5bded05c39e6a603042b65c86c669f2d3e377c"
+  },
+  {
+   "path": "games/pg/tools/check-flag-viewport.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "cbef5c349a5dec86a7c67db3e692b8dd1d9d4668",
+   "bytes": 2943,
+   "sha256": "552e5800df7698a7541929b29b5e21fa4713de3e82715aa3e79445c5c5ed47ed"
+  },
+  {
+   "path": "games/pg/tools/check-go-explore-archive.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c22a5be4be96f531db13594ddefc24af2b126584",
+   "bytes": 2866,
+   "sha256": "ee84d565cbf6e01902b6f94df1c2b8bdb75531a54144066bec47792229264202"
+  },
+  {
+   "path": "games/pg/tools/check-native-campmap.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "27d8488ff04d4ad76a2ab2a0429636a1a1725364",
+   "bytes": 3728,
+   "sha256": "7719f74035f771e94cf7eecdf64310ce7368a2960a5a864eaf06f35e7a7eba70"
+  },
+  {
+   "path": "games/pg/tools/check-native-compose-campaign-videl.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0ce050ec5b55d5f33d9e707e8acd345d32a56c9a",
+   "bytes": 18426,
+   "sha256": "6ad71796f0ecd3abf46703f8785b941342d9adad8b18506e07b0f453a7850e39"
+  },
+  {
+   "path": "games/pg/tools/check-native-compose-campmap-videl.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b32be7f3f9a3a10f1c4335432e848f6f1ef5e58f",
+   "bytes": 18432,
+   "sha256": "00ddb01d55bf95bb1985d4b6ea4fc778ef0a5bd42062b8db5c72bea3b6d8772e"
+  },
+  {
+   "path": "games/pg/tools/check-native-compose-present.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d02ecdc4b9d99bacc3fafa4b12425a6245625f04",
+   "bytes": 11804,
+   "sha256": "67ad54127ac5ad0b329dd6e81d2152d57d2c6fde853542d5e3109930dbd55b7f"
+  },
+  {
+   "path": "games/pg/tools/check-native-compose-resources.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d2fce39d34a9930a1e1cefe9222d40d738933244",
+   "bytes": 7448,
+   "sha256": "55a37370db41e2427e688620d2a0a6553a58dd53b6e6846e4e1440bc450306ef"
+  },
+  {
+   "path": "games/pg/tools/check-native-compose-startup-videl.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "8b654ab18e8982b24c06db957b284a43c25b68fa",
+   "bytes": 17190,
+   "sha256": "f0f3c7bdd096f91b8b7c3f32f449251cccbdf3d5107e6394e2952cd783050615"
+  },
+  {
+   "path": "games/pg/tools/check-native-compose-videl.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5223d74a0db7ecdc3b5069aa97522a7e57b85c79",
+   "bytes": 15510,
+   "sha256": "0d267b442900eb81498f9cb9db098244f9e0594ae5451d3914037b6a907b81d1"
+  },
+  {
+   "path": "games/pg/tools/check-native-compose-viewport-campaign.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "21eefea4ca459b97bb3d7838a564d7016f91a608",
+   "bytes": 19187,
+   "sha256": "61e7410938f63396f332f1657e5753b3efde9cce84bc027fd7050749d7c9f66e"
   },
   {
    "path": "games/pg/tools/check-native-compose.py",
@@ -9225,6 +10170,33 @@
    "sha256": "675228b378e14f3e7652baada40612ed59d3fa25fa19c22b8aa2b3fabdb51c6a"
   },
   {
+   "path": "games/pg/tools/check-native-viewport-present.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "aaee29735a50f863557c9ecfe73b9fe7148d38d0",
+   "bytes": 4303,
+   "sha256": "fd9e9241b0e9697231e1212eb08e25020cbf474835689e0bf68c3be7384ac805"
+  },
+  {
+   "path": "games/pg/tools/check-native-viewport-videl.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6b3e2dd732b55b1630ae0972c65ab45c4ae9ccf1",
+   "bytes": 7656,
+   "sha256": "697624c431b9b84154ef86c5d715e90a94d0374fc7d80a658b59c656baea26ca"
+  },
+  {
+   "path": "games/pg/tools/collect-backbuffer-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "280ef12f97c18a93a028cef4754efb9e908941ef",
+   "bytes": 1935,
+   "sha256": "68872881268368693b97f709da409a8ce709af29e6b523b6b3ecdfecd8e64613"
+  },
+  {
    "path": "games/pg/tools/collect-compose-fixtures.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9234,6 +10206,15 @@
    "sha256": "b3fd29821c11926599302a50f0ed550c08ddbc6e1757b9596c847a5c009addb1"
   },
   {
+   "path": "games/pg/tools/collect-country-dispatch-fixtures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9fc4aa77242f5d2f1d9ba8d6e12656f4ef2c4688",
+   "bytes": 2836,
+   "sha256": "921946702e4c73830dce5e76cc3ebde630ff62020d638271c3a6e211485b672f"
+  },
+  {
    "path": "games/pg/tools/collect-draw-fixtures.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9241,6 +10222,15 @@
    "git_object": "66b84f87420a0cdff872019f86d18da488057819",
    "bytes": 1952,
    "sha256": "ec609f7c419eaf0cb55de16668721f8025df6e8fff9416320d4bd70190b77066"
+  },
+  {
+   "path": "games/pg/tools/collect-equipment-date-fixtures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "09b6e8ae3252bd1e57bea09904fae04423740f5c",
+   "bytes": 1005,
+   "sha256": "f7207a715604aa39ee1d23fef2f9da4f0060201b362c81715a57cbb1d904c6c5"
   },
   {
    "path": "games/pg/tools/collect-frame-fixture.py",
@@ -9259,6 +10249,24 @@
    "git_object": "a889ab246ca20f38616a8c904a89ce6b5c04ab71",
    "bytes": 1328,
    "sha256": "0b077a0ac0a57844589a159f37b275cdbb979190fcc6f22327299551c69a9944"
+  },
+  {
+   "path": "games/pg/tools/collect-keyboard-key-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "382c955484070be37e3f0befa81713cab335c38d",
+   "bytes": 2308,
+   "sha256": "281a64304ccffedbf9e482515b1c9609429a6060efc9510e50f52bfba4946450"
+  },
+  {
+   "path": "games/pg/tools/collect-keyboard-poll-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e5ba86b8cc1735b52f66311281a02cc504c2de17",
+   "bytes": 1585,
+   "sha256": "86cd2a92167830b606fbefd9e9d2d75e3c2ef1bd99b1716ae5f4f5e6bbe0b1dd"
   },
   {
    "path": "games/pg/tools/collect-layer-dispatch-fixtures.py",
@@ -9288,6 +10296,42 @@
    "sha256": "c708b45183554578f4553f5dce617bd4de1bcb6a305cb8822bf37392e4530fb3"
   },
   {
+   "path": "games/pg/tools/collect-mouse-callback-chain-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "591c426e599fe46bb5c6ebeca1c7e38484a9ead7",
+   "bytes": 1073,
+   "sha256": "a5f85b4ae7b0381c066b1aaef9c792a555f683d5e577d0b232097cbb1b5836c5"
+  },
+  {
+   "path": "games/pg/tools/collect-mouse-callback-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d1642b27971d8733df9fe5bf255fb5a3a11f09ed",
+   "bytes": 1491,
+   "sha256": "213c66fec956cc44a372a45dc884ac2c62fab47b4d19b90e70a1076b48b43b7d"
+  },
+  {
+   "path": "games/pg/tools/collect-mouse-poll-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bbaefd5184b0045477a8076375ae43739d1f0a68",
+   "bytes": 2104,
+   "sha256": "bd577836356b16f2e2d3632a2bbf798b4b11c76d4d9065a2fc54d38a9b91cf28"
+  },
+  {
+   "path": "games/pg/tools/collect-mouse-sampler-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d2549e076668a20403d1fc8421159fe74fb8b86e",
+   "bytes": 803,
+   "sha256": "2f6739e0c4ebd0b5093839ce69854223266281bf58518faf40e65d7682a6a378"
+  },
+  {
    "path": "games/pg/tools/collect-objective-fixtures.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9306,6 +10350,15 @@
    "sha256": "8cbcf4563a6a3ef28ccb1f37d14ad75ad741e8056df3bd6c50ad940d644022fb"
   },
   {
+   "path": "games/pg/tools/collect-present-palette.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c5d72b127cda601360fe1f74172bf5826fd76a93",
+   "bytes": 1813,
+   "sha256": "28e18c00c8cf3da97c4fd8ca4676554f6679de2a3c5c4c2930b537e8ae5271a3"
+  },
+  {
    "path": "games/pg/tools/collect-rng-fixtures.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9315,6 +10368,42 @@
    "sha256": "be9528c9b19b6b2871447bf5a56c61c59e6a64ac65de6f027f955987af421703"
   },
   {
+   "path": "games/pg/tools/collect-rng-lineage.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e520ccc91f6b3bb5f326650ffd7a38ef12f2322b",
+   "bytes": 2891,
+   "sha256": "804805525ea436e885437a664368e981a545ba4654c22223f0716d2d8ec2a879"
+  },
+  {
+   "path": "games/pg/tools/collect-scenario-header-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ec122c046bdb991d0adfe1b644a50dc5b37b85a0",
+   "bytes": 2107,
+   "sha256": "3a27eecdb57321098e16420c24ec321564c883780260b68120071e6e98cec6b1"
+  },
+  {
+   "path": "games/pg/tools/collect-scenario-setup-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f65930e48cbaeeef2e59d9cddfd824ac3097b0a9",
+   "bytes": 1956,
+   "sha256": "81b9d9caf538bba47e3df522e58fdf8a885b7fd16bd3f6d3036070a87bd2de0f"
+  },
+  {
+   "path": "games/pg/tools/collect-scenario-tail-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4a5fde74043ce770209e36d6f0a8fd0bb9aade93",
+   "bytes": 1943,
+   "sha256": "c92b38837ac1bc447bba8cb9a052b5b3c8ce310d2d0ffaf9758a23115bf8f72e"
+  },
+  {
    "path": "games/pg/tools/collect-shape-fixtures.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9322,6 +10411,51 @@
    "git_object": "984ba191c02ccb80f7f8402cc77393bd691dff03",
    "bytes": 4544,
    "sha256": "edc5d017cbe2d963e1578d02ad9a08b3ebd6992e5db746c22ac8fbd12f436b3a"
+  },
+  {
+   "path": "games/pg/tools/collect-startup-bitmap-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b9fcdabe55baa8c23f5e1fa66fbdb962cea5b16e",
+   "bytes": 1939,
+   "sha256": "8044a6f69135bb02b85cfe95279123da6d8f1abfb98622e2b02a69827a7d16e5"
+  },
+  {
+   "path": "games/pg/tools/collect-startup-fill-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "cc0ac752b0e526cb3f73af3f4b050fef30909463",
+   "bytes": 1485,
+   "sha256": "52522fcc923b9dd0713ec5453373c98b62399d0088af85fe6fd31880632b3935"
+  },
+  {
+   "path": "games/pg/tools/collect-startup-producer-fixtures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "17854a6cebd103850c6ba8e6cd9d8f5fa1c154a8",
+   "bytes": 4579,
+   "sha256": "f55a4f9cc61ad96adb0bef3b0f407e9c0e940efbe3e37d6f43555a262c136c9b"
+  },
+  {
+   "path": "games/pg/tools/collect-startup-viewport-first-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "cd4a28a46b66b35c38bba38c5fa413c100d5ed9a",
+   "bytes": 1705,
+   "sha256": "5488a3912b710915124d1f4250cbb2dd7e9bfe44fdb09da381fe4c39c27904d5"
+  },
+  {
+   "path": "games/pg/tools/collect-startup-viewport-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0d7c1d669228f8b52c40ba3fcb0ddbb97ba00c06",
+   "bytes": 2079,
+   "sha256": "93a7f95bec31251e96831d0bafd160b12a603b1a4a3f0e35df7f5198e832e955"
   },
   {
    "path": "games/pg/tools/collect-table-init-fixtures.py",
@@ -9349,6 +10483,177 @@
    "git_object": "70e6efad19d9f4e481e2f5b174bbd73c9a6b5dba",
    "bytes": 4650,
    "sha256": "abb26afd29e52faea4cccd4267cc5e716f054835305ef205872c009ca1b696af"
+  },
+  {
+   "path": "games/pg/tools/compare-go-explore-replay.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1d6801ac75bf32d9528800497d9974a56cad6f32",
+   "bytes": 2004,
+   "sha256": "8090c98ede7c0b8baf70028345267617f879fb1c0f0487f6edcae4b9a72b6019"
+  },
+  {
+   "path": "games/pg/tools/prepare-arena-objectives-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a4d97cf932ac705a7eb7866f48dd4f07f6cdcb02",
+   "bytes": 11270,
+   "sha256": "207c51166cd162d2d6a0670d6cb4752c41a2410c392b0b61fe46687c3c2d02eb"
+  },
+  {
+   "path": "games/pg/tools/prepare-country-dispatch-native-fixtures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "62d41edeb1c3cddd7072b4fddbc533e18b2f1689",
+   "bytes": 1614,
+   "sha256": "62860af95eff944492cac6f98d04760dc0f375b5b8a51fdd9f1e169391926d8e"
+  },
+  {
+   "path": "games/pg/tools/prepare-equipment-date-native-fixtures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c817a1d12c5de3566fc5050c2ef413e5188e32f4",
+   "bytes": 797,
+   "sha256": "133b19970b037391605d004504937d157bd4bac85dae3952616d634dd2e7470a"
+  },
+  {
+   "path": "games/pg/tools/prepare-keyboard-key-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "de3454d370aacca5511485fd5fe428b1645962b8",
+   "bytes": 715,
+   "sha256": "e464d1604dc79032e73dff8509fe96e247e601bcadc3ef6de934914317886a92"
+  },
+  {
+   "path": "games/pg/tools/prepare-keyboard-poll-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b411a94ee2720a37debd70c38bac320a71d16f34",
+   "bytes": 724,
+   "sha256": "973236153b976764de9b651549b8d1d11ffb9e4cb9d5b697bfa09c8a277c6c21"
+  },
+  {
+   "path": "games/pg/tools/prepare-mouse-callback-chain-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "62cc5baf19c7ae66d36e52f0bf57dd0741dfb007",
+   "bytes": 1108,
+   "sha256": "184e92a678ebc9e08ac19b80bab8912c56a0268b65a8d6f54a8981fa7b5fd4e9"
+  },
+  {
+   "path": "games/pg/tools/prepare-mouse-callback-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1cdc18f96d6937d9c2b5df7a246c3acbd2755e97",
+   "bytes": 767,
+   "sha256": "ac4d4b8f8f70db20c0501bae9b8f7e18af8b763ec77b50cee14dbe48cc2131d7"
+  },
+  {
+   "path": "games/pg/tools/prepare-mouse-poll-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "cd9b2249803843803f5b8ae96040115e84acf965",
+   "bytes": 844,
+   "sha256": "be6297e5cca0ee8eca0a401ad412d00a3817db1f086c78b49b79eac3d75d5e8e"
+  },
+  {
+   "path": "games/pg/tools/prepare-mouse-sampler-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "8f8a858e1457b8220dc0f0b32efa36572f4733a1",
+   "bytes": 1080,
+   "sha256": "332e238dc2a24afad73985f9b6e907eeea1105e444c7162861604d4f9f8c62f7"
+  },
+  {
+   "path": "games/pg/tools/prepare-scenario-chain-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c55f79c0e7db33a124af1385f776d5d1a22d1694",
+   "bytes": 3455,
+   "sha256": "f7890d83c81973aaad85e5635bd0a10a93c477b96ef68f41ed9d218306114990"
+  },
+  {
+   "path": "games/pg/tools/prepare-scenario-header-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "17f99db3f12bb17e268e19a41070eaf4a0675b5b",
+   "bytes": 1387,
+   "sha256": "af7bcfa427094008e35f7064c932d3b0f8cd954cf6195909469358cfff540f52"
+  },
+  {
+   "path": "games/pg/tools/prepare-scenario-setup-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ca952c74c63570e465eb3284665a382854fddcee",
+   "bytes": 1193,
+   "sha256": "30b1ecfc4a1067a25b77d8009b33ce138b64778256c63f4b59280c9eb535d26f"
+  },
+  {
+   "path": "games/pg/tools/prepare-scenario-tail-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b3ea682d204055b431a8c45f41bc1e7f2819d604",
+   "bytes": 1105,
+   "sha256": "077b4b4c2b4cb006df0f9bbfb55dea0c5ec7573bf42db51e63da16f832a6d2b0"
+  },
+  {
+   "path": "games/pg/tools/prepare-startup-map-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3f41fbb1ba086d59da40be73fe59b4e622b730e9",
+   "bytes": 1636,
+   "sha256": "df415655a7b5c2f11ece07bb798f78394f586d9e8013fe2a1d5fba35a6cae581"
+  },
+  {
+   "path": "games/pg/tools/prepare-startup-native-fixtures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "70a16466d3af9dea95692159dab98061915b4495",
+   "bytes": 1694,
+   "sha256": "8501d6c6767905dd717a7cc6c312f1b6afd3ef0f51a240f5f4020b9dd81f0fb7"
+  },
+  {
+   "path": "games/pg/tools/prepare-startup-objectives-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "be6de6a8bfd05f5b7a704bfb2aa902f93ec575fe",
+   "bytes": 4131,
+   "sha256": "8919448d5aa347511f769d12c1a4b6f23a6967f8826e76902d3690bf6f69db71"
+  },
+  {
+   "path": "games/pg/tools/prepare-startup-scenario-chain-native-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "71f5878f2dd754ea302e8c1ebb14322c926367c8",
+   "bytes": 2234,
+   "sha256": "a221d17bdcb00f0eaa6cdba5a3f1ec60a0375ce1fa84d5287095d497448a1d32"
+  },
+  {
+   "path": "games/pg/tools/prepare-startup-setup-scenario-chain-fixture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "dacfbc430766528c58f2006f4c206bdf6a5e1db4",
+   "bytes": 2429,
+   "sha256": "c0cd80c040c2c899fa07f8f91313f5ca739ee0bf103b985fe175f063de382e91"
   },
   {
    "path": "games/pg/tools/re/.gitkeep",
@@ -9522,6 +10827,15 @@
    "sha256": "0f1a424edc24419d5ae3c01c69f50466886d743f4a84e818289fa80fbd2bd0dd"
   },
   {
+   "path": "games/pg/web/reference/equipment-date.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3bb30ca723e9d98c30d72f19d6a290be056810d1",
+   "bytes": 1736,
+   "sha256": "3ea942af9d87511826966cd822cf74d214b1254140ebd8466360a4efe2802337"
+  },
+  {
    "path": "games/pg/web/reference/geometry.mjs",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9529,6 +10843,15 @@
    "git_object": "c1de5f3a4fd9c3c96f7911da284e4f2ed91d54b2",
    "bytes": 1494,
    "sha256": "f011a8e8c12c42e8cc5460039d230c6c281bcdd2caa98b390e38cb5e93d3eb23"
+  },
+  {
+   "path": "games/pg/web/reference/keyboard-poll.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ba1d021ba920a3ae04138f8caa5a3d5d6448648a",
+   "bytes": 580,
+   "sha256": "4ea8164b90daa1e30ac99ae228b8bc8cd1db08fd402f53091e2d4d346d86b0b7"
   },
   {
    "path": "games/pg/web/reference/layers.mjs",
@@ -9549,6 +10872,33 @@
    "sha256": "8fdd8977fd9dd240d08f5d9bf611b3b1af8b5bba7c95b2f009c7df55b1d620fb"
   },
   {
+   "path": "games/pg/web/reference/mouse-callback.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a857541089217b72c027f4403d1670b04c8b3600",
+   "bytes": 1266,
+   "sha256": "61b6e1ab4b27c5b68c076bccfa1f60f8ed58f5a1df01e24a46ed7000a810f020"
+  },
+  {
+   "path": "games/pg/web/reference/mouse-poll.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0b90b3d9e2ad85172563ae1ac33a25bd552c9e07",
+   "bytes": 646,
+   "sha256": "997138c71ccb54fe711937c24b7f38b823fdd8c63e3de68aac318af9fbaad367"
+  },
+  {
+   "path": "games/pg/web/reference/mouse-sampler.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "357c23800381dc20f5e22bbbc31bf1988ccd929a",
+   "bytes": 491,
+   "sha256": "42c40bc3c66e40676f7b6f17c2b29be46bbbf39395e22e14a0e6e5039170fa1a"
+  },
+  {
    "path": "games/pg/web/reference/objectives.mjs",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9565,6 +10915,24 @@
    "git_object": "32f256eba45cefde6becc2ec8780b7ae5916e9ec",
    "bytes": 898,
    "sha256": "631d72924c5e5b9768976879b16c58e31ca120071292fa4130d7c5f699738017"
+  },
+  {
+   "path": "games/pg/web/reference/scenario-header.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "09879380f90c5403bd79d762a9360165ab6d70f0",
+   "bytes": 3825,
+   "sha256": "635b602a6915b8c1014c09cd47e522c4f33b50b2b5e0d96e1a4a3e3ff282b3c5"
+  },
+  {
+   "path": "games/pg/web/reference/startup-producers.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b67de2d78e4bbf79d1ed02b26058200f7d803697",
+   "bytes": 2220,
+   "sha256": "88901e546f42b9e6af6ae3f08e72f1348be5b4021d3d8ea9da031c0e33541bb0"
   },
   {
    "path": "games/pg/web/reference/strings.mjs",
@@ -9675,6 +11043,15 @@
    "sha256": "0931fb3805d9dbc8cbedb05bbaaa772a8fea7fa1b57873cbc10544fabb631f8a"
   },
   {
+   "path": "games/pg/work/go_explore.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "7d95d899f5f3cbce0cee082b7e06a58adfaf685c",
+   "bytes": 10140,
+   "sha256": "77ab8cc691645463a39d5b19a270612369918255706d9ed69eb7a0d5e54c4089"
+  },
+  {
    "path": "games/pg/work/le_map.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9691,6 +11068,15 @@
    "git_object": "8c86c7bc5ffcaee492829ad50e5bd6866422d4bc",
    "bytes": 4391,
    "sha256": "f7198a570f63f6dd47c20338a4421f5239d9773fcf7a54542ee50a01a104f20b"
+  },
+  {
+   "path": "games/pg/work/probe_backbuffer_boot.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "84b9dfba9c5ef3f2f5a66db96ac7eabc426a7726",
+   "bytes": 1925,
+   "sha256": "44e1bdfd27744691468f694b46aa2bb53965b5a99a2cdb1ddb717be3d8debb06"
   },
   {
    "path": "games/pg/work/probe_break_trace.py",
@@ -9738,6 +11124,15 @@
    "sha256": "c455134e470b07dfc8b8225e4725dfa58fae62858f7fd6dcd9448def40f7d298"
   },
   {
+   "path": "games/pg/work/probe_equipment_date.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "69f813ea3034b2dd52c072de4ef27e15763e6bc8",
+   "bytes": 4897,
+   "sha256": "e5843e28f0defc303e569024a78f7188ab62c10cb7d29aa952cdafc78630bc8f"
+  },
+  {
    "path": "games/pg/work/probe_file_io.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9754,6 +11149,33 @@
    "git_object": "e6ccf8e3d6c2bffb7efe15bde1331fe22482ebb2",
    "bytes": 9382,
    "sha256": "7cf16977c3aa38067ac70feb105aef270d5811df3b518385163c34f8afeaca59"
+  },
+  {
+   "path": "games/pg/work/probe_keyboard_extended.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "29e553f99f730837e7aba66b7d2e0348c1d565f5",
+   "bytes": 2234,
+   "sha256": "b40fede9b165cc563654a090db946797bc56e5eaa47e4faff00bfd580acf48b6"
+  },
+  {
+   "path": "games/pg/work/probe_keyboard_key.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bfa409c5c23b7550503e0f0ff1da07fe7b6e03c3",
+   "bytes": 2476,
+   "sha256": "3d6ce3dad41b5acfd6354a5aa7c15aa2999ebefa5e4ce6a9123d4e231a276a89"
+  },
+  {
+   "path": "games/pg/work/probe_keyboard_poll.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "47ae4ddf1d327dfab3495e9074e87fb014cd09eb",
+   "bytes": 2444,
+   "sha256": "6d9f3b37f7bbe02c0f84076c9ab176075a1c45540176a7b1806f70f290f3e81d"
   },
   {
    "path": "games/pg/work/probe_layer_contracts.py",
@@ -9792,6 +11214,24 @@
    "sha256": "549088091544a61b9df88aea765fa5a4ea2065db3bec8df063f02dba82a5c80c"
   },
   {
+   "path": "games/pg/work/probe_mouse_callback.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1029386496159e37b3e87a8b86f62af0f067c376",
+   "bytes": 5307,
+   "sha256": "b2161eea5979e9d7ea9b0e17e456a3fe1670bbd0f17df55c3e1adefe01386104"
+  },
+  {
+   "path": "games/pg/work/probe_mouse_poll.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "56390644fca2b5a4514742304ab3897e753ae024",
+   "bytes": 5701,
+   "sha256": "656c07e8698ddeec1921c5c6f502725167a8c9e4d1f32eeddfdd2c5cc1967725"
+  },
+  {
    "path": "games/pg/work/probe_objectives.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9819,6 +11259,15 @@
    "sha256": "01a29a7cca6f7bff225f269bef00c6860061481335ff6891ca7515834c754489"
   },
   {
+   "path": "games/pg/work/probe_rng_boot.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "cc5c233c8890cf9991d8813465cd26f8d61ce4a5",
+   "bytes": 2065,
+   "sha256": "805054f2ec32b905c8482247e051075830d10f4aa1c2b7d3978c160708d10999"
+  },
+  {
    "path": "games/pg/work/probe_rng_contracts.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9837,6 +11286,15 @@
    "sha256": "4208a3afcf6bd1771baab0f8b00f1e7a8edc9a1cb5219748b3186f1ada5bde18"
   },
   {
+   "path": "games/pg/work/probe_scenario_tail.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "566450b13de7c665a4ed05038a600d3b104a01cb",
+   "bytes": 2149,
+   "sha256": "1b714b4b60b54c59a4ec01e561b10acdd6bb1dee4803fdd155765e72b3e456f7"
+  },
+  {
    "path": "games/pg/work/probe_shape_contracts.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -9853,6 +11311,24 @@
    "git_object": "ac566dc154b2e850c31de6cfe6bd7cf206e29799",
    "bytes": 3565,
    "sha256": "673a77c9e955d81b3d4f5cd8dad4697f36c930c6bb02d9947d3ec9f945e15ad1"
+  },
+  {
+   "path": "games/pg/work/probe_startup_fill.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bb2f1637a59cc25aa4fa691a93595f68885f9545",
+   "bytes": 3928,
+   "sha256": "a9aab0330bc9b515c60ffc225719a023ec96e82087f9f16c0e3f3c21cd60a888"
+  },
+  {
+   "path": "games/pg/work/probe_startup_producers.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0dc1999c5b554f376b7e05ec2147d894dcf6854a",
+   "bytes": 4687,
+   "sha256": "96739f7776c8d0e6dd29deac40c89d0cb4adb8255e521ac8f4ed0180446c4b33"
   },
   {
    "path": "games/pg/work/probe_tail_write.py",
@@ -9880,6 +11356,24 @@
    "git_object": "9b914151ea7de877086038f1c92667367746cb33",
    "bytes": 10275,
    "sha256": "5c6124437ac5b568a1d1818e74b1c764d19e981013690645e89954ee52cc8747"
+  },
+  {
+   "path": "games/pg/work/probe_viewport_boot.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "7e196f948ad6e43c39359c8a9417a87891a247a0",
+   "bytes": 1920,
+   "sha256": "06cc5ce29c4b71440ad810d83a491cc92b81cd2a02dfad560d37004e9f073f51"
+  },
+  {
+   "path": "games/pg/work/probe_viewport_prefix.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "033d980d5a44865d43e7b82504ac9e610b25589e",
+   "bytes": 1994,
+   "sha256": "0a5e4051948e9e1db9fe0bc6ee1e06ddec026bde57cbf80d9677d3297aca9260"
   },
   {
    "path": "games/pg/work/probe_writers.py",
@@ -9916,6 +11410,24 @@
    "git_object": "573a576197d075f72ca1dd305deeb06b3753317b",
    "bytes": 3791,
    "sha256": "8c277099f0443e743ec212c31904e3c223932d54ef22c6a874506422acdd9454"
+  },
+  {
+   "path": "games/pg/work/replay_go_explore.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3560ca4f0358b2922962be7950f582d6e31a1df2",
+   "bytes": 5159,
+   "sha256": "8ff0ead3014193f2c0c0a6a606db12bae1d4089641da44f02f95f704dc235ea7"
+  },
+  {
+   "path": "games/pg/work/routes/poland-extended-key.json",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e15119b2dbad665487bb684fa51d938f76f32f57",
+   "bytes": 2235,
+   "sha256": "da9e17842b301c747f94eb43eb7ceb59edd3036aec0cf7f52c143c9da8773c1b"
   },
   {
    "path": "games/pg/work/routes/poland-layers.json",

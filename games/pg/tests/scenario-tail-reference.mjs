@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import {sub_00037216_map_setup} from '../web/reference/scenario-header.mjs';
+const f=JSON.parse(fs.readFileSync(new URL('./fixtures/dos-scenario-tail.json',import.meta.url)));
+const decode=e=>new Uint8Array(zlib.inflateSync(Buffer.from(e.arenaZlibBase64,'base64')));
+const state=decode(f.events[0]),expected=decode(f.events[1]);
+const frame=Uint8Array.from(Buffer.from(f.events[0].frameHex,'hex')),end=Uint8Array.from(Buffer.from(f.events[1].frameHex,'hex'));
+let calls=0;
+sub_00037216_map_setup(state,frame,{close(stream){calls++;assert.equal(stream,f.close.registersBefore.EAX);return f.close.registersAfter.EAX;}});
+assert.equal(calls,1);
+for(const [o,n] of [[0xcc28,15],[0x28ed9,1]])assert.deepEqual(state.slice(o,o+n),expected.slice(o,o+n));
+assert.equal(frame[0x60],end[0x60]);
+console.log('PASS DOS scenario close and map name');

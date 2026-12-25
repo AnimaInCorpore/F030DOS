@@ -8,6 +8,7 @@ to a function pointer the present path uses (display-driver exports 5, 6, 11 and
 callbacks), with its stack arguments. Expected values are DOS output only.
 """
 import struct
+import hashlib
 
 ENTRY = 0x481AB
 ENTRY_BYTES = bytes.fromhex('53515256575589e581')
@@ -24,10 +25,11 @@ WANTED = (1, 2, 3, 4)                   # record indices of the tactical frame (
 
 
 class PresentProbe:
-    def __init__(self, rsp, qmp, read, record, out, activate_at=None):
+    def __init__(self, rsp, qmp, read, record, out, activate_at=None, capture_palette=False):
         self.rsp, self.qmp, self.read, self.record, self.out = rsp, qmp, read, record, out
         self.points, self.pending, self.count, self.seen_calls = {}, None, 0, 0
         self.activate_at = activate_at          # route checkpoint from which witnesses are recorded
+        self.capture_palette = capture_palette
         self.recording = activate_at is None
         record['present_contracts'] = []
 
@@ -86,6 +88,11 @@ class PresentProbe:
               'screenBeforeFile': self.save(LFB, SCREEN_BYTES, f'present-{n}.screen.before'),
               'lowBeforeFile': self.save(0, LOW_BYTES, f'present-{n}.low.before'),
               'registers': {k: regs[k] for k in ('EAX', 'EBX', 'ECX', 'EDX', 'ESI', 'EDI', 'EBP')}}
+        if self.capture_palette:
+            shot=self.out/f'present-{n}.screen.before.ppm'
+            self.qmp.hmp(f'screendump "{shot.as_posix()}"')
+            if not shot.is_file():raise RuntimeError('present screenshot missing')
+            ev['screenBeforePpm']={'file':shot.name,'sha256':hashlib.sha256(shot.read_bytes()).hexdigest()}
         self.pending = ev
         self.insert(ret, ('leave',))
         for name, address in pointers.items():

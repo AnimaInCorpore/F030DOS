@@ -57,3 +57,14 @@ inside sub_00037216 now produces complete Poland unit records equal to DOS
 in JS/native. The new capture's full unit array is unchanged at this class
 routine's entry; see `../unit-producers.md`. Equipment/country tables, seed/
 threshold/header producers and complete connected initialization remain open.
+
+2026-10-26 integration witness: the resource-backed native fixture now reaches
+this body after table, scenario, map and objective work. It matches all class
+outputs, averages and final random seed against the same scenario-setup DOS
+run; the seed immediately before the call is also compared. The seed's boot
+producer remains captured, not implemented. Allocation identities and initial
+state are also fixture seams; see `sub_00037216.md`.
+
+The selected resource-backed arena chain now reads the initialized bytes at
+`2C13` from the identified executable instead of the captured arena input.
+See `analysis/arena-allocator.md`; random seed production remains Unproven.

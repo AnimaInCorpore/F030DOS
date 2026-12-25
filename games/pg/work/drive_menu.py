@@ -28,6 +28,19 @@ from probe_layer_contracts import LayerProbe
 from probe_layer_dispatch import LayerDispatchProbe
 from probe_objectives import ObjectiveProbe
 from probe_unit_producers import UnitProducerProbe
+from probe_equipment_date import EquipmentDateProbe
+from probe_startup_producers import StartupProducerProbe
+from probe_viewport_boot import BootViewportProbe
+from probe_viewport_prefix import BootViewportPrefixProbe
+from probe_backbuffer_boot import BootBackbufferProbe
+from probe_startup_fill import StartupFillProbe
+from probe_scenario_tail import ScenarioTailProbe
+from probe_rng_boot import BootRngProbe
+from probe_keyboard_poll import BootKeyboardProbe
+from probe_keyboard_key import BootKeyboardKeyProbe
+from probe_keyboard_extended import BootKeyboardExtendedProbe
+from probe_mouse_poll import BootMouseProbe
+from probe_mouse_callback import MouseCallbackProbe
 from probe_shape_contracts import ShapeProbe
 from probe_compose_contracts import ComposeProbe
 from probe_present_contracts import PresentProbe
@@ -80,9 +93,12 @@ def main():
     ap.add_argument('--compose-contracts', nargs='?', const='start',
                     help='capture entry/exit witnesses of the static-frame compositor sub_00014BF6 '
                          '(not together with --shape-contracts), optionally from a route checkpoint')
+    ap.add_argument('--compose-lineage', action='store_true',
+                    help='also capture selected bitmap boundaries before the compositor')
     ap.add_argument('--present-contracts', nargs='?', const='start',
                     help='capture entry/exit witnesses of the present function sub_000481AB (whole data window and '
                          'screen before/after, driver calls); not with the other primitive probes')
+    ap.add_argument('--present-palette', action='store_true', help='capture present-entry PPM for indexed palette evidence')
     ap.add_argument('--time-scale', type=float, default=1.0,
                     help='stretch the route schedule (event times and waits) for a slower host or guest; default 1')
     ap.add_argument('--loader-state', action='store_true')
@@ -91,10 +107,37 @@ def main():
     ap.add_argument('--layer-dispatch-contracts', action='store_true')
     ap.add_argument('--objective-contracts', action='store_true')
     ap.add_argument('--unit-producers', action='store_true')
+    ap.add_argument('--equipment-date', action='store_true')
+    ap.add_argument('--startup-producers', action='store_true')
+    ap.add_argument('--viewport-boot', action='store_true')
+    ap.add_argument('--viewport-prefix', action='store_true')
+    ap.add_argument('--backbuffer-boot', action='store_true')
+    ap.add_argument('--startup-fill', action='store_true')
+    ap.add_argument('--scenario-tail', action='store_true')
+    ap.add_argument('--rng-boot', action='store_true')
+    ap.add_argument('--keyboard-poll-boot', action='store_true')
+    ap.add_argument('--keyboard-key-boot', action='store_true')
+    ap.add_argument('--keyboard-extended', action='store_true')
+    ap.add_argument('--mouse-poll-boot', action='store_true')
+    ap.add_argument('--mouse-callback', action='store_true')
     args = ap.parse_args()
+    if args.present_palette and not args.present_contracts:
+        ap.error('--present-palette requires --present-contracts')
+    if sum((args.backbuffer_boot,args.viewport_boot,args.viewport_prefix))>1:
+        ap.error('viewport probes share breakpoints')
+    if sum((args.keyboard_extended,args.keyboard_key_boot,args.keyboard_poll_boot))>1:
+        ap.error('select one keyboard poll probe')
+    if args.keyboard_key_boot and args.keyboard_poll_boot:
+        ap.error('keyboard boot probes share breakpoints')
+    if args.rng_boot and args.rng_contracts:
+        ap.error('--rng-boot and --rng-contracts share breakpoints')
+    if args.scenario_tail and args.unit_producers:
+        ap.error('--scenario-tail and --unit-producers share a breakpoint')
+    if args.equipment_date and args.unit_producers:
+        ap.error('--equipment-date and --unit-producers share a breakpoint')
     if args.layer_dispatch_contracts and args.layer_contracts:
         ap.error('select one layer probe')
-    args.open_files = args.unit_producers or args.objective_contracts or args.layer_dispatch_contracts or args.layer_contracts or args.open_files or args.file_io or args.geometry_contracts or args.draw_contracts or args.writers or args.loader_state or args.rng_contracts or args.shape_contracts or args.compose_contracts or args.present_contracts
+    args.open_files = args.startup_fill or args.backbuffer_boot or args.viewport_prefix or args.viewport_boot or args.mouse_callback or args.mouse_poll_boot or args.keyboard_extended or args.keyboard_key_boot or args.keyboard_poll_boot or args.rng_boot or args.scenario_tail or args.startup_producers or args.equipment_date or args.unit_producers or args.objective_contracts or args.layer_dispatch_contracts or args.layer_contracts or args.open_files or args.file_io or args.geometry_contracts or args.draw_contracts or args.writers or args.loader_state or args.rng_contracts or args.shape_contracts or args.compose_contracts or args.present_contracts
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     hdd = args.hdd.resolve()
@@ -108,7 +151,7 @@ def main():
                '-qmp', f'tcp:127.0.0.1:{port},server=on,wait=off']
     if args.open_files:
         command += ['-gdb', f'tcp:127.0.0.1:{gdb_port}']
-    if args.objective_contracts:
+    if args.startup_fill or args.backbuffer_boot or args.viewport_prefix or args.viewport_boot or args.objective_contracts or args.rng_boot or args.keyboard_poll_boot or args.keyboard_key_boot or args.keyboard_extended or args.mouse_poll_boot:
         command += ['-S']
     if args.trace:
         plugin = ROOT.parents[1] / 'method/dos/trace/x86trace.so'
@@ -131,6 +174,8 @@ def main():
         record['writers_probe_sha256'] = digest(ROOT / 'work/probe_writers.py')
     if args.shape_contracts and args.compose_contracts:
         raise SystemExit('--shape-contracts and --compose-contracts both use the shape primitive breakpoint')
+    if args.compose_lineage and not args.compose_contracts:
+        raise SystemExit('--compose-lineage requires --compose-contracts')
     if args.present_contracts and (args.shape_contracts or args.compose_contracts):
         raise SystemExit('--present-contracts cannot be combined with --shape-contracts or --compose-contracts')
     if args.present_contracts:
@@ -143,6 +188,32 @@ def main():
         record['loader_state_probe_sha256'] = digest(ROOT / 'work/probe_loader_state.py')
     if args.layer_contracts:
         record['layer_probe_sha256'] = digest(ROOT / 'work/probe_layer_contracts.py')
+    if args.mouse_callback:
+        record['mouse_callback_probe_sha256'] = digest(ROOT / 'work/probe_mouse_callback.py')
+    if args.mouse_poll_boot:
+        record['mouse_poll_probe_sha256'] = digest(ROOT / 'work/probe_mouse_poll.py')
+    if args.keyboard_extended:
+        record['keyboard_extended_probe_sha256'] = digest(ROOT / 'work/probe_keyboard_extended.py')
+    if args.keyboard_key_boot:
+        record['keyboard_key_probe_sha256'] = digest(ROOT / 'work/probe_keyboard_key.py')
+    if args.keyboard_poll_boot:
+        record['keyboard_poll_probe_sha256'] = digest(ROOT / 'work/probe_keyboard_poll.py')
+    if args.rng_boot:
+        record['rng_boot_probe_sha256'] = digest(ROOT / 'work/probe_rng_boot.py')
+    if args.scenario_tail:
+        record['scenario_tail_probe_sha256'] = digest(ROOT / 'work/probe_scenario_tail.py')
+    if args.startup_fill:
+        record['startup_fill_probe_sha256'] = digest(ROOT / 'work/probe_startup_fill.py')
+    if args.backbuffer_boot:
+        record['backbuffer_boot_probe_sha256'] = digest(ROOT / 'work/probe_backbuffer_boot.py')
+    if args.viewport_prefix:
+        record['viewport_prefix_probe_sha256'] = digest(ROOT / 'work/probe_viewport_prefix.py')
+    if args.viewport_boot:
+        record['viewport_boot_probe_sha256'] = digest(ROOT / 'work/probe_viewport_boot.py')
+    if args.startup_producers:
+        record['startup_producers_probe_sha256'] = digest(ROOT / 'work/probe_startup_producers.py')
+    if args.equipment_date:
+        record['equipment_date_probe_sha256'] = digest(ROOT / 'work/probe_equipment_date.py')
     if args.unit_producers:
         record['unit_producer_probe_sha256'] = digest(ROOT / 'work/probe_unit_producers.py')
     if args.objective_contracts:
@@ -182,12 +253,65 @@ def main():
         present_probe = None
         objective_probe = None
         unit_probe = None
+        equipment_date_probe = None
+        startup_fill_probe = None
+        backbuffer_boot_probe = None
+        viewport_prefix_probe = None
+        viewport_boot_probe = None
+        startup_producer_probe = None
+        scenario_tail_probe = None
+        rng_boot_probe = None
+        keyboard_boot_probe = None
+        keyboard_key_probe = None
+        keyboard_extended_probe = None
+        mouse_boot_probe = None
+        mouse_callback_probe = None
         try:
             qmp = run_qemu.Qmp(port)
             if args.open_files:
                 rsp = Rsp(gdb_port)
                 rsp.command('qSupported:multiprocess+;xmlRegisters=i386')
                 rsp.command('?')
+                if args.mouse_poll_boot:
+                    mouse_boot_probe = BootMouseProbe(rsp, qmp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record)
+                    mouse_boot_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.keyboard_extended:
+                    keyboard_extended_probe = BootKeyboardExtendedProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record)
+                    keyboard_extended_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.keyboard_key_boot:
+                    keyboard_key_probe = BootKeyboardKeyProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record)
+                    keyboard_key_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.keyboard_poll_boot:
+                    keyboard_boot_probe = BootKeyboardProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record)
+                    keyboard_boot_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.rng_boot:
+                    rng_boot_probe = BootRngProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record)
+                    rng_boot_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.startup_fill:
+                    startup_fill_probe = StartupFillProbe(rsp, qmp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record, out)
+                    startup_fill_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.backbuffer_boot:
+                    backbuffer_boot_probe = BootBackbufferProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record, out)
+                    backbuffer_boot_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.viewport_prefix:
+                    viewport_prefix_probe = BootViewportPrefixProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record, out)
+                    viewport_prefix_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.viewport_boot:
+                    viewport_boot_probe = BootViewportProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record, out)
+                    viewport_boot_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
+                if args.startup_producers:
+                    startup_producer_probe = StartupProducerProbe(rsp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record, out)
+                    startup_producer_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
+                    open_entry = -1
                 if args.objective_contracts:
                     objective_probe = ObjectiveProbe(rsp, qmp, lambda a,n: bytes.fromhex(rsp.command(f'm{a:x},{n:x}')), record, out)
                     objective_probe.arm_boot((ROOT / 'game/EXE/PANZER.EXE').read_bytes())
@@ -207,10 +331,15 @@ def main():
                               if rsp and open_entry else None)
                     if status and not status.get('return', {}).get('running', True):
                         regs = rsp_registers(rsp.command('g'))
-                        probes = [p for p in (io_probe, geometry_probe, loader_probe, rng_probe, layer_probe, draw_probe, writer_probe, shape_probe, compose_probe, present_probe, objective_probe, unit_probe) if p]
+                        probes = [p for p in (io_probe, geometry_probe, loader_probe, rng_probe, layer_probe, draw_probe, writer_probe, shape_probe, compose_probe, present_probe, objective_probe, unit_probe, equipment_date_probe, startup_producer_probe, viewport_boot_probe, viewport_prefix_probe, backbuffer_boot_probe, startup_fill_probe, scenario_tail_probe, rng_boot_probe, keyboard_boot_probe, keyboard_key_probe, keyboard_extended_probe, mouse_boot_probe, mouse_callback_probe) if p]
                         if (writer_probe and regs['EIP'] != open_entry and
                                 not any(regs['EIP'] in p.points for p in probes) and writer_probe.owns_stop()):
                             writer_probe.hit_watch(regs, round(time.monotonic() - started, 3))
+                            qmp.hmp('cont')
+                            continue
+                        if (compose_probe and compose_probe.owns_watch() and regs['EIP'] != open_entry and
+                                not any(regs['EIP'] in p.points for p in probes)):
+                            compose_probe.hit_watch(regs, round(time.monotonic() - started, 3))
                             qmp.hmp('cont')
                             continue
                         if regs['EIP'] != open_entry and not any(regs['EIP'] in p.points for p in probes):
@@ -339,6 +468,15 @@ def main():
                             if args.file_io:
                                 io_probe = FileIoProbe(rsp, read_memory, out, record)
                                 io_probe.arm(exe, delta)
+                            if args.mouse_callback:
+                                mouse_callback_probe = MouseCallbackProbe(rsp, qmp, read_memory, record)
+                                mouse_callback_probe.arm(exe, delta)
+                            if args.scenario_tail:
+                                scenario_tail_probe = ScenarioTailProbe(rsp, read_memory, record, out)
+                                scenario_tail_probe.arm(exe, delta)
+                            if args.equipment_date:
+                                equipment_date_probe = EquipmentDateProbe(rsp, qmp, read_memory, record)
+                                equipment_date_probe.arm(exe, delta)
                             if args.unit_producers:
                                 unit_probe = UnitProducerProbe(rsp, qmp, read_memory, record)
                                 unit_probe.arm(exe, delta)
@@ -353,11 +491,12 @@ def main():
                                 writer_probe.arm(exe, delta)
                             if args.present_contracts:
                                 present_probe = PresentProbe(rsp, qmp, read_memory, record, out,
-                                                             None if args.present_contracts == 'start' else args.present_contracts)
+                                                             None if args.present_contracts == 'start' else args.present_contracts, args.present_palette)
                                 present_probe.arm(exe, delta)
                             if args.compose_contracts:
                                 compose_probe = ComposeProbe(rsp, qmp, read_memory, record, out,
-                                                             None if args.compose_contracts == 'start' else args.compose_contracts)
+                                                             None if args.compose_contracts == 'start' else args.compose_contracts,
+                                                             args.compose_lineage)
                                 compose_probe.arm(exe, delta)
                             if args.shape_contracts:
                                 shape_probe = ShapeProbe(rsp, qmp, read_memory, record, out,
@@ -388,6 +527,32 @@ def main():
                 print(f"{event['at']:7.3f} {kind}: {reply}", flush=True)
             if script:
                 record['problems'].append('deadline or guest exit before all scripted events')
+            if mouse_callback_probe:
+                mouse_callback_probe.finish()
+            if mouse_boot_probe:
+                mouse_boot_probe.finish()
+            if keyboard_extended_probe:
+                keyboard_extended_probe.finish()
+            if keyboard_key_probe:
+                keyboard_key_probe.finish()
+            if keyboard_boot_probe:
+                keyboard_boot_probe.finish()
+            if rng_boot_probe:
+                rng_boot_probe.finish()
+            if scenario_tail_probe:
+                scenario_tail_probe.finish()
+            if startup_fill_probe:
+                startup_fill_probe.finish()
+            if backbuffer_boot_probe:
+                backbuffer_boot_probe.finish()
+            if viewport_prefix_probe:
+                viewport_prefix_probe.finish()
+            if viewport_boot_probe:
+                viewport_boot_probe.finish()
+            if startup_producer_probe:
+                startup_producer_probe.finish()
+            if equipment_date_probe:
+                equipment_date_probe.finish()
             if unit_probe:
                 unit_probe.finish()
             if objective_probe:
