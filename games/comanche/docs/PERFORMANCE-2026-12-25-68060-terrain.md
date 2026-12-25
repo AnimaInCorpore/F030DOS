@@ -94,6 +94,47 @@ scheduled by hand on paper with this marcher's method needs 8-10 clocks a sample
 clocks a frame with the same memory and clock, against 1.11M here. That is
 within the model's error. That loop was never written or run.
 
+## The 68030 beside them
+
+The 68030 image's `render_terrain_ring`, on a stock Falcon in Hatari, and the
+models above on the same 15 frames (DEMO1, records 10 to 290 in steps of 20,
+192 columns):
+
+| Machine | M clocks/frame | ms/frame | a second | Source |
+|---|---:|---:|---:|---|
+| 68030 at 16 MHz | 7.34 | 458 (400-501) | 2.2 | Hatari |
+| 486DX2-66, original | 2.96 (2.4-4.1) | 44 (37-61) | 23 (16-27) | model |
+| Pentium 90, original | 2.17 (1.9-2.9) | 24 (21-32) | 41 (31-48) | model |
+| 68060 at 66 MHz, before | 2.33 | 35 | 29 | model |
+| 68060 at 66 MHz, now | 1.05 | 16 | 63 | model |
+
+The 68030's range is its fastest and slowest frame; the PCs' is the board.
+
+- Running the same marcher, the 68060 needs a third of the 68030's clocks, and
+  its clock is four times faster: 13 times faster in all, 29 times with
+  `render_terrain_060`.
+- Low detail (96 columns), records 12 to 292: 4.47M clocks, 279 ms, 3.6 a second.
+- With the program and its data in 32-bit TT-RAM, still at 16 MHz: 5.60M clocks,
+  349 ms. Hatari's TT-RAM timing has not been checked against hardware.
+
+Setup: Hatari 2.6.1-devel, F030Arcade build of 2026-12-23 (a305097b),
+`--machine falcon --cpulevel 3 --cpuclock 16 --memsize 14 --cpu-exact true
+--compatible true --dsp off --sound off --monitor rgb`, TOS 4.02, 50 Hz.
+`CycleCounter` was read at the marcher's entry and return, interrupts included.
+EmuTOS gives the same within 0.3%, and every buffer read is the same.
+
+This build's Falcon timing was fitted to runs on a real Falcon030 (F030Arcade
+`f030probe`): on 2026-11-23 its mean error was 2.2% for instruction pairs, 4.8%
+for caches and ST-RAM and 8.6% over all lines. `BFEXTU`, twice a sample here,
+is not among the probe's instructions and follows the manual. The marcher itself
+has not been timed on a Falcon.
+
+**Older 68030 figures in this port are too low.** At records 60 to 80 the same
+image takes 6.62M cycles in the marcher and 9.63M a whole frame (1.67 fps).
+The build of 2026-11-09, before that calibration, gives 3.78M and 5.88M (2.73
+fps). Nearly all of the difference is the 68030 manual timing, which
+`HATARI_CPU030_TIMING=off` switches off (3.91M).
+
 ## Verification
 
 - 1,120 replayed frames, half at each detail: surface, both margins and

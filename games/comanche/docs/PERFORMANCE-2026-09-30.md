@@ -5,6 +5,12 @@ Measured 2026-09-30 on `origin/dos-fidelity-audit`, commit
 `../F030Comanche-fast`. These results do not describe master. No rendering
 implementation was changed in this investigation.
 
+> **2026-12-25: the absolute figures below are too fast.** They come from a
+> Hatari build older than the 2026-11-23 calibration against a real Falcon030.
+> The calibrated build gives 1.67 fps at HIGH records 60..80, not 2.5, and 6.62M
+> marcher cycles a frame, not 3.4M. The shares and savings were not measured
+> again. See [PERFORMANCE-2026-12-25](PERFORMANCE-2026-12-25-68060-terrain.md).
+
 ## Measurements
 
 F030Arcade's third-party Hatari 2.6.1-devel (2026-09-22), cycle-exact

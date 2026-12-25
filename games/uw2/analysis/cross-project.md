@@ -2641,6 +2641,14 @@ load-bearing policies, so their names are known here:
   `AND` mask and, in its low six bits, a shift count. The speed is not yet
   confirmed on hardware. *(CMN
   `docs/PERFORMANCE-2026-12-25-68060-terrain.md`, 2026-12-25.)*
+- **Measure 68030 code again if its figure predates the 2026-11-23 Hatari pin.**
+  From 1fd48884 on, the F030Arcade fork charges the MC68030 manual's
+  overlaps, cache cases and ST-RAM wait states by default, and its bus is fitted to
+  a real Falcon030 (`f030probe`). CMN's terrain marcher went from 3.78M cycles
+  a frame on the 2026-11-09 build to 6.62M, a whole frame from 2.73 to 1.67 fps,
+  same image and records. `HATARI_CPU030_TIMING=off` brings most of the old
+  figure back, so a changed number can be traced to the emulator. *(CMN
+  `docs/PERFORMANCE-2026-12-25-68060-terrain.md`, 2026-12-25.)*
 - **Hatari's debugger can crash when a breakpoint's command file adds many
   breakpoints.** With 27 added from one hit, the 2026-12-23 F030Arcade build
   failed with an access violation; arming each next breakpoint from the last
