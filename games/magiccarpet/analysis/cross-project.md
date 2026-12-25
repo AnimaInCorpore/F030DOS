@@ -521,6 +521,45 @@ failure. *(METHOD.md §2.4; F29 `docs/X86DISASSEMBLE.md` §5.)*
 
 ## 5. Bookkeeping that pays for itself
 
+**Validate GPU asset tools with fresh outputs.** On Windows, test a CUDA operation and run a small input
+through its normal entry point to a fresh output. Record the GPU, runtime,
+model, inputs and output. GPU detection or an existing export alone does not
+establish usability. In the 2026-11-27 RTX 5090 Laptop GPU check, PyTorch
+2.6.0+cu126 reported CUDA available but a tensor allocation failed because
+the build lacked compatible kernels. PyTorch 2.11.0+cu128 passed the tensor
+check. This evidence concerns the asset-tool host environment. On Windows
+without symlink privileges, sequentially prefetch Hugging Face configuration
+files with `snapshot_download(..., max_workers=1)` if the first parallel
+download fails with WinError 1314. This resolved the MV-Adapter SDXL config
+cache failure with huggingface-hub 0.32.1. The subsequent GPU smoke test
+produced six views using local model weights.
+
+For native Windows CUDA extensions, record the Python, PyTorch, CUDA compiler,
+MSVC toolset and GPU architecture used for the wheel, and run an actual
+kernel after installation. On the RTX 5090 workstation, the Hunyuan3D Wrapper
+rasterizers built and ran with CPython 3.12, PyTorch 2.11.0+cu128, CUDA 12.8,
+the installed MSVC 19.51 compiler with 14.44 STL headers, and sm_120. One
+extension also needed its Python binding header kept out of the CUDA
+translation unit. A wheel built against PyTorch 2.7 failed to import there.
+
+Repeat the target budget check after UV unwrapping and interchange import.
+In the F030TREX asset check, the same 800-triangle TriFlow sample exported
+with 404 vertices before texturing and 1,955 after Hunyuan UV unwrap,
+textured GLB export and Blender reimport. The latter used 14,487 of 14,647
+DSP X words. Record evaluated vertices and corner normals as well as
+triangles. When extraction fails during indexing, check that the source
+layout file can actually be read. In the Battlefront tests the profile
+loaded and file entries were visible while direct layout reads on the
+installed game volume returned a device-read error. Windows NTFS event 140
+reported “no media” on the corresponding USB SSD. After direct reads
+recovered without software changes, both profiles produced fresh OBJ and
+PNG exports. Verify actual payload reads and decode the results before
+treating a successful profile load or directory listing as recovery.
+
+Check Hatari option spellings against the executable used for the run. The
+2026-11-23 Hatari 2.6.1-devel Windows build accepts `--avirecord true` with
+`--avi-file`. It rejects `--avi-record` before emulation starts.
+
 **Keep resolved indirect targets in a file, with the evidence.** F29's
 `re/seeds.txt` holds every resolved indirect jump together with the reasoning
 that fixed its table length; the disassembler reads it automatically, so coverage
@@ -1352,6 +1391,17 @@ and computes refresh separately. F030Arcade's R-Type RGB mode rendered
 in Hatari yet failed to lock on the target monitor. A Screens Pain mode
 dump from that Falcon supplied the working timing.
 *(F030Arcade `PORTING.md`, commit `7b8a9ac`, and CMN `docs/VIDEL.md`, 2026-11-18.)*
+
+**Test the DSP host port before every word of a program load.**
+`Dsp_BlkUnpacked` tests TXDE before its first word only. On a 68060 it
+outruns a 32 MHz DSP whose loader writes P memory: at a 32 MHz CPU clock
+CMN's OPL2 kernel load lost words and the DSP ran into illegal instructions,
+at 16 MHz the loader waited for the missing words and the game hung. Send
+each word after a port test with a timeout. Hatari builds before F030Arcade's
+2026-12-17 pin ran the DSP at 64 MHz with `--cpuclock 32` and hid this, so
+repeat 68060 DSP checks made on older builds. Verified in Hatari (2026-12-23
+build) at 8, 16 and 32 MHz, not on a CT60.
+*(F030OPL2 `docs/68k-host.md`, commit `784e572`, 2026-12-25.)*
 
 ### Measure the misregistration of a frame pair before reading any code
 

@@ -2237,3 +2237,42 @@ dependency changes, revalidate its affected consumers before reusing their old
 results. Shared documents distribute policy; shared harness checks establish
 copy equality. Neither establishes that a game's oracle boots or its port is
 ready.
+
+For a Windows GPU asset tool, test a CUDA operation and run a small input
+through its normal entry point to a fresh output. Record the GPU, runtime,
+model, inputs and output. GPU detection or an existing export alone does not
+establish usability. In the 2026-11-27 RTX 5090 Laptop GPU check, PyTorch
+2.6.0+cu126 reported CUDA available but a tensor allocation failed because
+the build lacked compatible kernels. PyTorch 2.11.0+cu128 passed the tensor
+check. This evidence concerns the asset-tool host environment. On Windows
+without symlink privileges, sequentially prefetch Hugging Face configuration
+files with `snapshot_download(..., max_workers=1)` if the first parallel
+download fails with WinError 1314. This resolved the MV-Adapter SDXL config
+cache failure with huggingface-hub 0.32.1. The subsequent GPU smoke test
+produced six views using local model weights.
+
+For native Windows CUDA extensions, record the Python, PyTorch, CUDA compiler,
+MSVC toolset and GPU architecture used for the wheel, and run an actual
+kernel after installation. On the RTX 5090 workstation, the Hunyuan3D Wrapper
+rasterizers built and ran with CPython 3.12, PyTorch 2.11.0+cu128, CUDA 12.8,
+the installed MSVC 19.51 compiler with 14.44 STL headers, and sm_120. One
+extension also needed its Python binding header kept out of the CUDA
+translation unit. A wheel built against PyTorch 2.7 failed to import there.
+
+Repeat the target budget check after UV unwrapping and interchange import.
+In the F030TREX asset check, the same 800-triangle TriFlow sample exported
+with 404 vertices before texturing and 1,955 after Hunyuan UV unwrap,
+textured GLB export and Blender reimport. The latter used 14,487 of 14,647
+DSP X words. Record evaluated vertices and corner normals as well as
+triangles. When extraction fails during indexing, check that the source
+layout file can actually be read. In the Battlefront tests the profile
+loaded and file entries were visible while direct layout reads on the
+installed game volume returned a device-read error. Windows NTFS event 140
+reported “no media” on the corresponding USB SSD. After direct reads
+recovered without software changes, both profiles produced fresh OBJ and
+PNG exports. Verify actual payload reads and decode the results before
+treating a successful profile load or directory listing as recovery.
+
+Check Hatari option spellings against the executable used for the run. The
+2026-11-23 Hatari 2.6.1-devel Windows build accepts `--avirecord true` with
+`--avi-file`. It rejects `--avi-record` before emulation starts.
