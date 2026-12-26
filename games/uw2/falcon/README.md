@@ -21,13 +21,17 @@ the panel, sound, everything else.
 ```
 python -B build.py walk --play                        the castle; builds it if it is not there
 python -B build.py ice --level 24 --play              another slot of LEV.ARK
+python -B build.py castle-full --size 256x240 --play --full   the largest picture, Hatari in full screen
 python -B build.py small --tables --memory 4 --play   for 4 MB
 python -B build.py p0 --path 160 --check              a test along a fixed way
 python -B build.py k0 --keys 160 --steps 16 --check   and one with keys from a list
 ```
 
-On the castle's test way it makes 22 pictures a second at 176x112 in Hatari; the
-figures are in [falcon-3d.md](../../uw/analysis/falcon-3d.md). It has never run on a
+`--play` starts a program that is already there as it is. `--clock 32` gives Hatari a
+68030 twice as fast as a Falcon's. F11 switches between window and full screen.
+
+On the castle's test way it makes 22 pictures a second at 176x112 in Hatari and 8.3 at
+256x240; the figures are in [falcon-3d.md](../../uw/analysis/falcon-3d.md). It has never run on a
 real Falcon.
 
 | File | |

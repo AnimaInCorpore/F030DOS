@@ -67,8 +67,8 @@ SOUTH		equ	1
 EAST		equ	2
 WEST		equ	3
 
-VERTEX_ROOM	equ	160			; a tile never needs more
-TRIANGLE_ROOM	equ	160
+VERTEX_ROOM	equ	200			; a tile never needs more
+TRIANGLE_ROOM	equ	200
 
 ; -----------------------------------------------------------------------------
 ; Start: the texels of all light levels
@@ -962,20 +962,17 @@ see_point
 	move.w	d0,P_HI(a6)
 	; The DSP wants it ahead, and not too far aside
 	moveq	#1,d0
-	cmpi.w	#NEAR,d2
+	cmpi.w	#WHOLE,d2
 	blt.s	.bad
-	tst.w	d3
+	move.w	d2,d1
+	mulu.w	#SIDE8,d1
+	lsr.l	#3,d1
+	ext.l	d3
 	bpl.s	.plus
-	neg.w	d3
-.plus	move.w	d2,d1
-	lsr.w	#3,d1
-	neg.w	d1
-	add.w	d2,d1				; 1.875 of the depth, by halves
-	add.w	d2,d1
-	bvs.s	.good
-	cmp.w	d1,d3
+	neg.l	d3
+.plus	cmp.l	d1,d3
 	bgt.s	.bad
-.good	moveq	#0,d0
+	moveq	#0,d0
 .bad	move.w	d0,P_BAD(a6)
 	bra.s	.clear
 .aside	tst.w	d3
@@ -1253,6 +1250,30 @@ cut_square
 	bsr	cut_plane
 	beq	.nothing
 
+	if	WHOLE-NEAR
+	move.l	a1,a2				; near ones may reach too far up or down
+	move.w	d7,d0
+	subq.w	#1,d0
+.near	cmpi.w	#WHOLE,Q_AHEAD(a2)
+	blt.s	.high
+	lea	CORNER_BYTES(a2),a2
+	dbra	d0,.near
+	bra.s	.whole
+.high	moveq	#-1,d6
+	bsr	.tall
+	lea	cut_b,a0
+	lea	cut_a,a1
+	bsr	cut_plane
+	beq	.nothing
+	moveq	#0,d6
+	bsr	.tall
+	lea	cut_a,a0
+	lea	cut_b,a1
+	bsr	cut_plane
+	beq	.nothing
+.whole
+	endc
+
 	lea	cut_b,a0			; its corners go out
 	lea	cut_at,a1
 	move.w	d7,d6
@@ -1320,20 +1341,38 @@ cut_square
 .sides	movem.l	d7/a1,-(sp)
 	subq.w	#1,d7
 .side	move.w	Q_AHEAD(a1),d0
-	move.w	d0,d1
-	asr.w	#3,d1
-	add.w	d0,d0
-	sub.w	d1,d0				; 1.875 of the depth
+	muls.w	#SIDE8,d0
+	asr.l	#3,d0
 	move.w	Q_RIGHT(a1),d1
+	ext.l	d1
 	tst.w	d6
 	bpl.s	.plus
-	neg.w	d1
-.plus	add.w	d1,d0
+	neg.l	d1
+.plus	add.l	d1,d0
+	asr.l	#1,d0				; halves, for they are to fit a word
 	move.w	d0,Q_IN(a1)
 	lea	CORNER_BYTES(a1),a1
 	dbra	d7,.side
 	movem.l	(sp)+,d7/a1
 	rts
+
+	if	WHOLE-NEAR
+; The same for the plane above (d6 < 0) or below: STEEP times the depth
+.tall	movem.l	d7/a1,-(sp)
+	subq.w	#1,d7
+.one	move.w	Q_AHEAD(a1),d0
+	mulu.w	#STEEP,d0
+	move.w	Q_H(a1),d1
+	tst.w	d6
+	bpl.s	.up
+	neg.w	d1
+.up	add.w	d1,d0
+	move.w	d0,Q_IN(a1)
+	lea	CORNER_BYTES(a1),a1
+	dbra	d7,.one
+	movem.l	(sp)+,d7/a1
+	rts
+	endc
 
 ; The d7 corners at a0 without those outside the plane, to a1: d7 = how many.
 ; Keeps a0-a1.  Z = nothing is left

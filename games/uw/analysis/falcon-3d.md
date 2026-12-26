@@ -157,20 +157,37 @@ So finding the tiles costs the castle 3.6 ms a picture net against the film (45.
 41.5), and wide levels up to 42 ms in one picture. Spans, not triangles, still take
 most of the time: 34 to 40 ms.
 
+The same ways at 256x240, the size of F030TREX's PS1 T-Rex demo, square pixels, 160 pictures:
+
+| Level slot | ms a picture | A second | Slowest | Wrong pixels |
+|---|---:|---:|---:|---:|
+| 0, castle | 120.7 | 8.3 | 141 ms | 0.07 % |
+| 0, castle, 4 MB | 190.0 | 5.3 | 209 ms | 0.06 % |
+| 3 | 133.5 | 7.5 | 193 ms | 0.07 % |
+| 25 | 139.0 | 7.2 | 168 ms | 0.04 % |
+| 32 | 124.6 | 8.0 | 137 ms | 0.11 % |
+| 55 | 115.1 | 8.7 | 133 ms | 0.04 % |
+
+3.1 times the pixels take 2.7 times as long in the castle. With Hatari's 68030 at 32
+MHz, which no stock Falcon has, the castle takes 66.2 ms: 15.1 a second.
+
 - **Order:** a ray leaves a tile only through a side that faces away from the eye, so it
   is one tile further each time, counted along rows and columns. A queue from the
   eye's own tile gives all tiles front to back without sorting. In a tile with a
   diagonal wall, the wall goes before the floor and ceiling it hides.
 - **Visibility:** each tile keeps the first and last screen column that the open sides
   before it leave. Tiles more than 12.5 away are left black.
-- **Near walls** are cut at 520 units and at two side planes on the 68030.
+- **Near walls** are cut at 520 units and at two side planes on the 68030. At 256x240 a
+  corner nearer than 989 units can lie outside the rows the DSP takes (-1024 to 1023), so
+  such polygons are also cut above and below. The side planes follow the picture's width.
 - **Steep near walls** overflowed the DSP's steps per column. Only the ratios of 1/z,
   U/z and V/z count, so the DSP halves all three until its limit flag stays clear.
 
 **Checked:** every picture of the six ways above and of six walks with keys from a list
 (levels 0, 2, 3, 24, 56, 58), against rays that share only the reading of the tiles. A
 pixel counts as right if it shows a texel at most one away from where a ray within one
-pixel hits. The worst picture has 1.8 % wrong. The walker was never inside a wall.
+pixel hits. The worst picture has 1.8 % wrong. The walker was never inside a wall. At 256x240
+the five ways, the 4 MB one and key walks in levels 0, 24 and 58: at most 0.9 % wrong.
 Separately, key presses sent to Hatari's window walked, turned and ended the program.
 
 ## Method
@@ -227,4 +244,6 @@ error columns come from the model.
 - ✗ Withdrawn 2026-12-26: "A corner may lie at most 16,383 units from its object's
   origin." That was the converter's limit, not the DSP's: the walk draws corners up to
   27,378 units away correctly. The films use four objects around the camera for it.
+- A span of 256 pixels is entry 256 of tables that had 256 entries. It is the next
+  table's entry 0, which nothing else reads: that now holds the value (`draw_persp.s`).
 - The player counts sets times triangles in 16 bits.

@@ -6,16 +6,17 @@ of it: the program puts corners on whole rows, and far away a row covers several
 Target artefact: no DOS counterpart."""
 import os, sys
 for n in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"): os.environ.setdefault(n, "1")
-import math, struct
+import math, re, struct
 from multiprocessing import Pool
 from pathlib import Path
 import numpy as np
-from level import AROUND, ASPECT, BACK, CEILING, CORNERS, ENDS, EYE, FAR, HFOV, OPEN, STEP, UNIT, WORK, Level
+from level import AROUND, BACK, CEILING, CORNERS, ENDS, EYE, FAR, HFOV, OPEN, STEP, UNIT, WORK, Level
 
 D, NUMBER, KIND = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]          # keys: and the steps a picture
 STEPS = int(sys.argv[4]) if len(sys.argv) > 4 else 4
-W, H = 176, 112
-FX = W / 2 / math.tan(math.radians(HFOV / 2)); FY = FX / ASPECT
+EQU = {k: int(v) for k, v in re.findall(r"(?m)^(WIDTH|HEIGHT|ASPECT)\s+equ\s+(\d+)", (D / "scene.i").read_text())}
+W, H = EQU["WIDTH"], EQU["HEIGHT"]
+FX = W / 2 / math.tan(math.radians(HFOV / 2)); FY = FX / EQU["ASPECT"] * 1000
 LEVEL = Level(NUMBER)
 
 

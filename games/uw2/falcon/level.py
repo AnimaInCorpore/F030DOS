@@ -11,7 +11,7 @@ from ark import Ark  # noqa: E402
 
 UNIT, STEPS = 2048, 512                     # a tile, a step of height
 EYE = round(.68 * UNIT)                     # placeholders: eye, lens, reach, light, ceiling's texture
-HFOV, ASPECT, FAR, CEILING = 64, 1.2, 12, 15
+HFOV, FAR, CEILING = 64, 12, 15
 AROUND = 14
 SIDES = "nsew"
 OPEN = {0: "", 1: "nsew", 2: "se", 3: "sw", 4: "ne", 5: "nw", 6: "nsew", 7: "nsew", 8: "nsew", 9: "nsew"}
@@ -126,12 +126,17 @@ def keys(steps, seed):
     return out + [(65535, 0, 0)]
 
 
-def write(out, number, width, height, direct, pictures, steps, seed, Blob, coverage, rgb565, limits):
+def write(out, number, width, height, aspect, direct, pictures, steps, seed, Blob, coverage, rgb565, limits):
     """scene.bin, scene.i and model.inc for the player.  Returns the path."""
     level, o = Level(number), Blob()
     vertices, triangles = limits
-    wide = width / 2 / math.tan(math.radians(HFOV / 2)); high = wide / ASPECT
-    o.add("PD_INV", "L", [0] + [min(0x7FFFFF, round((1 << 23) / n)) for n in range(1, 256)])
+    wide = width / 2 / math.tan(math.radians(HFOV / 2)); high = wide / aspect
+    # The DSP takes columns from -409 to 409 and rows from -1024 to 1023.  What is nearer than WHOLE could reach
+    # beyond although some of it shows, as a tile is at most 2896 deep and a piece of a wall 2048 high.
+    side8 = min(15, int((409 - width / 2 - 8) / wide * 8)); steep = (1024 - height / 2 - 8) / high
+    whole = max(520, math.ceil((height / 2 / high * 2896 + 2048) / (steep - height / 2 / high)))
+    assert side8 / 8 > width / 2 / wide + .2 and steep >= 3
+    o.add("PD_INV", "L", [15] + [min(0x7FFFFF, round((1 << 23) / n)) for n in range(1, 256)])
     for name, words in zip(("PD_COVERX", "PD_COVERY"), coverage()): o.add(name, "L", words)
     o.add("PD_CELLS", "B", level.cells())
     around = []
@@ -171,7 +176,8 @@ def write(out, number, width, height, direct, pictures, steps, seed, Blob, cover
     o.write(out / "scene.bin", out / "scene.i", [
         ("WIDTH", width), ("HEIGHT", height), ("OBJECTS", 1), ("SETS", 2), ("VERTICES", vertices), ("TRIANGLES", triangles), ("SAMPLES", pictures),
         ("STEP_TIME", 2 * 256), ("DSP_XUV", xuv), ("DSP_XPROJ", xproj), ("DSP_YTRI", ytri), ("BLACK", 1), ("POINTS", 0), ("LIVE", 0),
-        ("DIRECT", int(direct)), ("SMALL", 0), ("STREAM_KB", 128), ("SHAPES", 0), ("SHADOWS", 0), ("LEVELS", 0), ("FILLED", 0),
+        ("DIRECT", int(direct)), ("SMALL", 0), ("STREAM_KB", 128 if width * height < 30000 else 256), ("SHAPES", 0), ("SHADOWS", 0), ("LEVELS", 0), ("FILLED", 0),
+        ("ASPECT", round(aspect * 1000)), ("SIDE8", side8), ("STEEP", min(4, int(steep))), ("WHOLE", whole),
         ("CELL_LONGS", 1), ("CELL_ROWS", height // 4), ("LIGHT_BYTES", light_bytes), ("CEILING", CEILING), ("EYE", EYE),
         ("LENS", round(wide)), ("LENS_X", round(wide / 400 * 32768)), ("LENS_MID", round((width - 256) / 2 / 400 * 32768)), ("LENS_Y", round(high / 1000 * 32768)),
         ("ROW_DEPTH", int(high / (height / 2 + 1) * 256)),

@@ -182,6 +182,8 @@ stream_limit
 	movem.l	(sp)+,d0-d1
 	rts
 
+	; For 256 pixels the entry 0 of the next table counts; behind the last one lies
+	; xinv, whose entry 0 has to be 15 then.
 	; For 0 to 255 pixels, for the DSP: the span's second unit << 8; pixels of
 	; its first piece / 256; 2^11 / them; whole pieces after it
 	cnop	0,4
@@ -192,19 +194,19 @@ persp_tables
 	dc.l	(((.n-1)>>4)<<16)!((PLEN-1-((.n-1)&15))*STEP_BYTES<<8)
 .n	set	.n+1
 	endr
-	dc.l	0
+	dc.l	15<<16
 .n	set	1
 	rept	255
 	dc.l	(((.n-1)&15)+1)<<15
 .n	set	.n+1
 	endr
-	dc.l	0
+	dc.l	PLEN<<15
 .n	set	1
 	rept	255
 	dc.l	(4096/(((.n-1)&15)+1)+1)>>1
 .n	set	.n+1
 	endr
-	dc.l	0
+	dc.l	4096/PLEN/2
 .n	set	1
 	rept	255
 	dc.l	(.n-1)>>4

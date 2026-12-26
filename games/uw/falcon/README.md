@@ -29,7 +29,7 @@ python -B build.py l1t --tables --memory 4 --run
 `--run` times the film in Hatari, `--check` also dumps and compares the pictures,
 `--affine` builds F030TREX's renderer without the change. Set `DOSBOX`, and
 `F030TREX`, `HATARI` and `TOS402` if they are not in the usual places.
-F030TREX's `ssi_dma4.o` has to be built. The picture has to be less than 256
+F030TREX's `ssi_dma4.o` has to be built. The picture can be at most 256
 pixels wide.
 
 The output goes to `games/uw/build/falcon`. It holds game data: never commit or

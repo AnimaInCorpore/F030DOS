@@ -6,7 +6,7 @@ src,model,out=sys.argv[1:4]
 read=lambda p: open(p,encoding='latin-1').read().replace('\r\n','\n')
 sym={}
 for m in re.finditer(r'(?m)^(\w+)\s+equ\s+(\d+)',read(model)): sym[m[1]]=int(m[2])
-W=sym['SCREEN_W']; assert W<256 and not sym['LIVE'] and not sym['SMALL']
+W=sym['SCREEN_W']; assert W<=256 and not sym['LIVE'] and not sym['SMALL']
 sym.update(WIDE=0,BIG=0,HIRES=0,STEPS=1,WINDOW=0,COLS=(W+23)//24)
 flat=[]; state=[]
 for l in read(src).split('\n'):

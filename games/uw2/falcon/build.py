@@ -1,6 +1,6 @@
 """Build the walk through a level of Underworld II for the Falcon, and time or check it.
 
-  build.py NAME [--level 0] [--tables] [--memory 14] [--play] the program to walk with: WALK.TOS
+  build.py NAME [--level 0] [--size 256x240] [--tables] [--memory 14] [--play]   the program to walk with: WALK.TOS
            [--path N | --keys N [--seed S]] [--run] [--check]  a test of N pictures instead, along a fixed way or
                                                               with keys from a list
 
@@ -44,15 +44,16 @@ def prepare(d):
     shutil.copy(HERE / "walk.s", src / "scene.s")
     p = src / "ps1_demo.s"; s = uw.text(p)
     for table in ("dc.l\t1,DSP_XUV,TRIANGLES*2,data+PD_UV\n", "dc.l\t2,DSP_YTRI,TRIANGLES*3,data+PD_TRI\n"): s = uw.once(s, "\t" + table, "")
+    s = uw.once(s, "moveq\t#12-1,d5", "moveq\t#30-1,d5")       # steps of 10 ms in a picture at most
     s = uw.once(s, "cmpi.b\t#$39,d0", "cmpi.b\t#$7f,d0")       # the space bar is not for tests here
     p.write_text(s, "latin-1", newline="\n")
 
 
-def play(d, memory):
+def play(d, a):
     c = d / "run"; c.mkdir(exist_ok=True); shutil.copy(d / "WALK.TOS", c)
-    subprocess.run([uw.HATARI, "--machine", "falcon", "--cpulevel", "3", "--cpuclock", "16", "--cpu-exact", "true", "--mmu", "false", "--videl-contention", "true",
-                    "--fpu", "none", "--dsp", "emu", "--memsize", str(memory), "--ttram", "0", "--monitor", "rgb", "--tos", uw.TOS, "--fast-boot", "true", "--patch-tos", "true",
-                    "--sound", "off", "--confirm-quit", "off", "--harddrive", str(c), "--auto", "C:\\WALK.TOS"], cwd=c)
+    subprocess.run([uw.HATARI, "--machine", "falcon", "--cpulevel", "3", "--cpuclock", str(a.clock), "--cpu-exact", "true", "--mmu", "false", "--videl-contention", "true",
+                    "--fpu", "none", "--dsp", "emu", "--memsize", str(a.memory), "--ttram", "0", "--monitor", "rgb", "--tos", uw.TOS, "--fast-boot", "true", "--patch-tos", "true",
+                    "--sound", "off", "--statusbar", "false", "--drive-led", "false", *(["--fullscreen"] if a.full else ["--window", "--zoom", str(a.zoom)]), "--confirm-quit", "off", "--harddrive", str(c), "--auto", "C:\\WALK.TOS"], cwd=c)
 
 
 if __name__ == "__main__":
@@ -62,18 +63,23 @@ if __name__ == "__main__":
     p.add_argument("--seed", type=int, default=1); p.add_argument("--steps", type=int, default=4, help="of 10 ms a picture, with keys")
     p.add_argument("--list", type=int, help="a picture whose corners and triangles go to run/WALK.LST")
     p.add_argument("--log", action="store_true", help="the program to walk with writes WALK.LOG when it ends")
+    p.add_argument("--size", default="176x112", help="of the picture: up to 256x240, in steps of 8")
+    p.add_argument("--aspect", type=float, help="a pixel's height by its width; 1.2 at 176x112, else 1, as Hatari shows them")
+    p.add_argument("--clock", type=int, default=16, help="MHz of the 68030 with --play; a Falcon has 16")
+    p.add_argument("--zoom", type=float, default=2, help="of Hatari's window with --play")
+    p.add_argument("--full", action="store_true", help="with --play: Hatari takes the whole screen; F11 changes that")
     p.add_argument("--play", action="store_true", help="start NAME's WALK.TOS in Hatari; builds it only if it is not there")
     for f in ("tables", "run", "check"): p.add_argument("--" + f, action="store_true")
     a = p.parse_args(); a.dump, a.affine, test = a.check, False, a.path or a.keys
     if (a.run or a.check) and not test: p.error("--run and --check need --path or --keys")
-    d = OUT / a.name
-    if a.play and (d / "WALK.TOS").exists(): play(d, a.memory); sys.exit()
+    d = OUT / a.name; width, height = map(int, a.size.split("x"))
+    if a.play and (d / "WALK.TOS").exists(): play(d, a); sys.exit()
     shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
     prepare(d)
     from make_ps1_demo import Blob, coverage
     from make_scene_demo import rgb565
     import level
-    level.write(d, a.level, 176, 112, not a.tables, test or 100, (a.keys or 1) * a.steps, a.seed, Blob, coverage, rgb565, LIMITS)
+    level.write(d, a.level, width, height, a.aspect or (1.2 if height == 112 else 1), not a.tables, test or 100, (a.keys or 1) * a.steps, a.seed, Blob, coverage, rgb565, LIMITS)
     a.pictures = test
     options = ["-DSTAY", *(["-DWALK_LOG"] if a.log else [])]
     if test: options = ["-DPS1_BENCH=%d" % test, "-DWALK_LOG", *(["-DPS1_DUMP=1"] if a.dump else []), "-DWALK_PATH" if a.path else "-DWALK_KEYS", "-DWALK_STEPS=%d" % a.steps, *(["-DWALK_LIST=%d" % a.list] if a.list is not None else [])]
@@ -82,4 +88,4 @@ if __name__ == "__main__":
     if a.check:
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path[:3]))
         print(uw.tool(sys.executable, "-B", HERE / "check.py", d, a.level, "keys" if a.keys else "path", a.steps, env=env).strip())
-    if a.play: play(d, a.memory)
+    if a.play: play(d, a)
