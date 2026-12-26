@@ -93,7 +93,7 @@ def program(d, a, patch=None, scene=(), name="FILM.TOS"):
 
 def run(d, a):
     c = d / "run"; shutil.rmtree(c, ignore_errors=True); c.mkdir(); shutil.copy(d / "FILM.TOS", c / "B.TOS")
-    vbls = int(700 + a.pictures * (24 if a.dump else 9))
+    vbls = int(700 + a.pictures * (24 if a.dump else getattr(a, "blanks", 9)))
     t = time.time()
     subprocess.run([HATARI, "--machine", "falcon", "--cpulevel", "3", "--cpuclock", "16", "--cpu-exact", "true", "--mmu", "false", "--videl-contention", "true",
                     "--fpu", "none", "--dsp", "emu", "--memsize", str(a.memory), "--ttram", "0", "--monitor", "rgb", "--tos", TOS, "--fast-boot", "true",

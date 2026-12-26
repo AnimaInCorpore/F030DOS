@@ -1,5 +1,5 @@
 ; -----------------------------------------------------------------------------
-; A walk through a level of Underworld II, steered with the keyboard.  Takes the
+; A walk through a level of Underworld II, steered with keyboard and mouse.  Takes the
 ; place of scene.s in a private copy of F030TREX's player (build.py).
 ; Target artefact: nothing here has a DOS counterpart.  Movement, collisions,
 ; keys, lens and light are placeholders, not the original's rules.
@@ -12,6 +12,10 @@
 ; screen columns anything of it can show: what the sides leave open that lead to
 ; it.  Their surfaces go to the DSP in that order, corners relative to the eye.
 ;
+; Looking up and down moves the horizon by whole rows, LOOK_MOST at most: upright
+; edges stay upright, so the search by columns holds.  It is the depth times a factor
+; in the matrix row that gives the DSP its rows.
+;
 ; Units: 2048 a tile, 512 a step of height.  x goes east, y north; angles count
 ; from north, clockwise.  A tile is (x & 63) + y * 64.
 ; Switches: WALK_PATH   positions from a list, to compare with the film
@@ -22,6 +26,8 @@
 UNIT		equ	2048
 AROUND		equ	14			; tiles that the tables reach to a side
 NEAR		equ	520			; the DSP takes nothing nearer than 501
+DUCK		equ	NEAR*(HEIGHT/2+LOOK_MOST)*256/HIGH256+8	; the eye stays so far below the
+						; ceiling, for that would show nearer.  Placeholder
 CENTRE		equ	WIDTH/2
 
 ; What build.py knows of a tile
@@ -36,6 +42,9 @@ C_TOP		equ	10			; highest corner of the floor
 C_LOW		equ	11			; and lowest
 C_STEP_TEX	equ	12			; of the next tile's, per side
 C_STEP_H	equ	16			; per side its floor at the left and the right end
+C_TREE		equ	24			; what is in it, 0: nothing; bit 31: a door too
+C_BRIDGE	equ	28			; top of a bridge, in eighths of a step
+C_DOOR		equ	29			; its number + 1
 CELL		equ	32
 
 ; A corner of tiles, as this picture sees it
@@ -91,29 +100,15 @@ make_triangle_table
 	lea	data+PD_CLUTS,a1		; a light level's colours
 	lea	lit_texels,a4
 	moveq	#16-1,d7
-.light	lea	data+PD_USED,a3
-	move.w	(a3)+,d6			; so many textures
-	subq.w	#1,d6
-.texture
+.light	lea	data+PD_TEXELS,a0
+	move.l	a4,a2
+	move.w	#LIGHT_BYTES/8-1,d5
 	moveq	#0,d0
-	move.w	(a3)+,d0
-	move.l	(data+PD_PLACE,d0.w*4),d0	; in the page of 256 columns
-	lea	data+PD_TEXELS,a0
-	add.l	d0,a0
-	add.l	d0,d0
-	lea	(a4,d0.l),a2
-	moveq	#64-1,d5
-	moveq	#0,d0
-.row	moveq	#64/4-1,d4
 .texel	rept	4
 	move.b	(a0)+,d0
 	move.w	(a1,d0.w*2),(a2)+
 	endr
-	dbra	d4,.texel
-	lea	256-64(a0),a0
-	lea	(256-64)*2(a2),a2
-	dbra	d5,.row
-	dbra	d6,.texture
+	dbra	d5,.texel
 	lea	512(a1),a1
 	add.l	#LIGHT_BYTES,a4
 	dbra	d7,.light
@@ -127,10 +122,17 @@ engine_start
 	move.l	(a0)+,pos_y
 	move.w	(a0)+,heading
 	clr.w	step
+	clr.w	ticks
 	clr.b	quit
 	clr.l	speed_ahead			; and aside
 	clr.w	speed_turn
+	clr.l	mouse_x				; and mouse_y
+	clr.w	look
 	clr.w	picture
+	bsr	doors_start
+	clr.w	floor_now
+	bsr	ground
+	move.w	d0,floor_now			; once more: now it may be on a bridge
 	bsr	ground
 	move.w	d0,floor_now
 	ext.l	d0
@@ -151,8 +153,10 @@ engine_start
 engine_step
 	add.l	#STEP_TIME,due
 	ifd	WALK_PATH
+	addq.w	#4,ticks
+	moveq	#0,d0
 	move.w	step,d0				; a picture a step
-	mulu.w	#12,d0
+	lsl.l	#4,d0
 	lea	data+PD_PATH,a0
 	add.l	d0,a0
 	move.l	(a0)+,pos_x
@@ -162,6 +166,7 @@ engine_step
 	move.w	(a0)+,d0
 	lsl.l	#8,d0
 	move.l	d0,pos_z
+	move.w	(a0)+,look
 	rts
 	endc
 	ifd	WALK_KEYS
@@ -173,8 +178,13 @@ engine_step
 	bne.s	.no_key
 	addq.l	#2,a0
 	move.w	(a0)+,d0
-	lea	keys,a1
 	move.w	(a0)+,d2
+	cmpi.w	#128,d0				; 128, 129: the mouse, right and down
+	blo.s	.a_key
+	lea	mouse_x-128*2,a1
+	add.w	d2,(a1,d0.w*2)
+	bra.s	.key
+.a_key	lea	keys,a1
 	move.b	d2,(a1,d0.w)
 	bra.s	.key
 .no_key	move.l	a0,key_script
@@ -210,6 +220,8 @@ TOWARDS	macro					; speed \1 gets nearer to \2
 
 walk_step
 	movem.l	d2-d7,-(sp)
+	addq.w	#1,ticks
+	bsr	doors_step
 	lea	keys,a0
 	tst.b	1(a0)				; Esc
 	beq.s	.stay
@@ -231,6 +243,24 @@ walk_step
 	TOWARDS	speed_turn,d2
 	move.w	speed_turn,d0
 	add.w	d0,heading
+	move.w	mouse_x,d0			; what came since: more may come meanwhile
+	sub.w	d0,mouse_x
+	muls.w	#MOUSE_TURN,d0
+	add.w	d0,heading
+	move.w	mouse_y,d0
+	sub.w	d0,mouse_y
+	muls.w	#MOUSE_LOOK,d0
+	move.w	look,d1
+	ext.l	d1
+	sub.l	d0,d1				; away from the user looks up
+	cmpi.l	#LOOK_MOST*256,d1
+	ble.s	.not_up
+	move.l	#LOOK_MOST*256,d1
+.not_up	cmpi.l	#-LOOK_MOST*256,d1
+	bge.s	.not_down
+	move.l	#-LOOK_MOST*256,d1
+.not_down
+	move.w	d1,look
 
 	move.w	heading,d0			; along x and y
 	lsr.w	#4,d0
@@ -307,12 +337,38 @@ walk_step
 	movem.l	(sp)+,d2-d7
 	rts
 
+; The mouse: TOS calls mousevec of KBDVECS with a packet at a0, header, right, down.
+; build.py has keys_open and keys_close call these; key_vector is 4 before KBDVECS.
+mouse_open
+	move.l	key_vector,a0
+	move.l	4+16(a0),old_mouse
+	move.l	#mouse_event,4+16(a0)
+	rts
+mouse_close
+	move.l	key_vector,a0
+	move.l	old_mouse,4+16(a0)
+	rts
+mouse_event
+	move.w	d0,-(sp)
+	move.b	(a0),d0
+	andi.b	#3,d0
+	move.b	d0,mouse_button
+	move.b	1(a0),d0
+	ext.w	d0
+	add.w	d0,mouse_x
+	move.b	2(a0),d0
+	ext.w	d0
+	add.w	d0,mouse_y
+	move.w	(sp)+,d0
+	rts
+
 ; Is there room for the walker at d0, d1?  Then it goes there, and Z = 1.  Its four
 ; corners need a floor that is not much higher than its own, and a ceiling.
 ; Changes d0-d5 and a0-a1.
 WIDE_TO_SIDE	equ	614			; .3 tile: the near plane cuts no wall
 CLIMB		equ	512+64
 TALL		equ	1500
+DOOR_THICK	equ	128			; to either side
 room_at
 	move.l	d0,try_x
 	move.l	d1,try_y
@@ -320,21 +376,114 @@ room_at
 	asr.l	#8,d1
 	add.l	#WIDE_TO_SIDE,d0
 	add.l	#WIDE_TO_SIDE,d1
-	bsr.s	floor_at
+	bsr	floor_at
 	bne.s	.no
 	sub.l	#2*WIDE_TO_SIDE,d0
-	bsr.s	floor_at
+	bsr	floor_at
 	bne.s	.no
 	sub.l	#2*WIDE_TO_SIDE,d1
-	bsr.s	floor_at
+	bsr	floor_at
 	bne.s	.no
 	add.l	#2*WIDE_TO_SIDE,d0
-	bsr.s	floor_at
+	bsr	floor_at
 	bne.s	.no
+	ifnd	WALK_EMPTY
+	bsr.s	thing_at
+	bne.s	.no
+	endc
 	move.l	try_x,pos_x
 	move.l	try_y,pos_y
 	moveq	#0,d0
 .no	rts
+
+	ifnd	WALK_EMPTY
+; Does something solid stand at try_x, try_y?  Z = 0: yes.  It does not hold a walker
+; who is in it already and leaves.  Changes d0-d5 and a0-a1
+STEP_OVER	equ	128
+thing_at
+	move.l	try_y,d1
+	asr.l	#8,d1
+	move.l	d1,d2
+	lsr.l	#5,d2
+	andi.w	#$ffc0,d2
+	move.l	try_x,d0
+	asr.l	#8,d0
+	move.l	d0,d3
+	lsr.l	#8,d3
+	lsr.l	#3,d3
+	or.w	d3,d2				; the tile
+	lea	data+PD_SOLIDS,a0
+	moveq	#0,d3
+	move.w	(a0,d2.w*2),d3
+	beq.s	.free
+	lea	(a0,d3.l*2),a0
+	andi.w	#UNIT-1,d0
+	andi.w	#UNIT-1,d1
+	move.w	(a0)+,d5
+	subq.w	#1,d5
+.thing	move.w	d0,d2
+	sub.w	(a0),d2
+	bpl.s	.plus_x
+	neg.w	d2
+.plus_x	cmp.w	4(a0),d2
+	bge.s	.next
+	move.w	d1,d3
+	sub.w	2(a0),d3
+	bpl.s	.plus_y
+	neg.w	d3
+.plus_y	cmp.w	6(a0),d3
+	bge.s	.next
+	move.w	floor_now,d4
+	add.w	#STEP_OVER,d4
+	cmp.w	10(a0),d4
+	bge.s	.next				; it is below the walker
+	add.w	#TALL-STEP_OVER,d4
+	cmp.w	8(a0),d4
+	ble.s	.next				; or above
+	bsr.s	.was				; nearer than before?
+	blt.s	.stop
+.next	lea	12(a0),a0
+	dbra	d5,.thing
+.free	moveq	#0,d3
+	rts
+.stop	moveq	#1,d3
+	rts
+
+	; N = pos_x, pos_y are not in the thing at a0, or (d2, d3) is nearer to it
+.was	movem.l	d0-d1,-(sp)
+	move.l	pos_x,d4
+	asr.l	#8,d4
+	add.w	d4,d0
+	move.l	try_x,d4
+	asr.l	#8,d4
+	sub.w	d4,d0
+	sub.w	(a0),d0
+	bpl.s	.was_x
+	neg.w	d0
+.was_x	move.l	pos_y,d4
+	asr.l	#8,d4
+	add.w	d4,d1
+	move.l	try_y,d4
+	asr.l	#8,d4
+	sub.w	d4,d1
+	sub.w	2(a0),d1
+	bpl.s	.was_y
+	neg.w	d1
+.was_y	moveq	#-1,d4
+	cmp.w	4(a0),d0
+	bge.s	.outside
+	cmp.w	6(a0),d1
+	bge.s	.outside
+	add.w	d2,d3
+	add.w	d1,d0
+	cmp.w	d0,d3
+	bra.s	.compared
+.outside
+	tst.w	d4
+.compared
+	movem.l	(sp)+,d0-d1
+	rts
+	endc
 
 ground						; d0 = floor below the walker
 	move.l	pos_x,d0
@@ -378,17 +527,17 @@ floor_at
 	bra.s	.up_w
 .sw	eori.w	#UNIT-1,d3			; x + y < a tile
 	cmp.w	d3,d4
-	bgt.s	.shut
+	bgt	.shut
 	bra.s	.flat
 .se	cmp.w	d3,d4				; y < x
-	bgt.s	.shut
+	bgt	.shut
 	bra.s	.flat
 .ne	eori.w	#UNIT-1,d3
 	cmp.w	d3,d4
-	blt.s	.shut
+	blt	.shut
 	bra.s	.flat
 .nw	cmp.w	d3,d4
-	blt.s	.shut
+	blt	.shut
 	bra.s	.flat
 .up_n	move.w	d4,d5
 	bra.s	.slope
@@ -405,6 +554,43 @@ floor_at
 	moveq	#9,d3
 	lsl.w	d3,d2
 	add.w	d5,d2
+	moveq	#0,d3
+	move.b	C_BRIDGE(a0),d3
+	beq.s	.no_bridge
+	lsl.w	#6,d3
+	move.w	d3,d4
+	sub.w	floor_now,d4
+	cmpi.w	#CLIMB,d4
+	bgt.s	.no_bridge			; it leads over the walker's head
+	cmp.w	d2,d3
+	ble.s	.no_bridge
+	move.w	d3,d2
+.no_bridge
+	if	DOORS
+	moveq	#0,d3
+	move.b	C_DOOR(a0),d3
+	beq.s	.no_door
+	cmpi.b	#4,(door_state-1,d3.w)
+	bhs.s	.no_door
+	lsl.w	#4,d3
+	lea	data+PD_DOORS-DOOR,a0
+	add.w	d3,a0
+	move.w	#UNIT-1,d3			; how far from the plane of the door
+	and.w	d0,d3
+	sub.w	D_X(a0),d3
+	muls.w	D_NX(a0),d3
+	move.w	#UNIT-1,d4
+	and.w	d1,d4
+	sub.w	D_Y(a0),d4
+	muls.w	D_NY(a0),d4
+	add.l	d4,d3
+	bpl.s	.this_side
+	neg.l	d3
+.this_side
+	cmpi.l	#DOOR_THICK*16384,d3
+	blt.s	.shut
+.no_door
+	endc
 	cmpi.w	#16*512-TALL,d2
 	bgt.s	.shut
 	move.w	d2,d3
@@ -499,13 +685,43 @@ build_view
 .unsee	clr.w	(a0)
 	addq.l	#SEEN,a0
 	dbra	d0,.unsee
+	lea	thing_points,a0
+	move.w	#THING_POINTS-1,d0
+.unsent	clr.l	(a0)+
+	dbra	d0,.unsent
 .stamped
 	; Camera
+	move.w	look,d0
+	add.w	#128,d0
+	asr.w	#8,d0
+	move.w	d0,horizon			; so many rows below the middle
+	move.w	d0,d1
+	add.w	#HEIGHT/2+1,d1			; rows above it, and below
+	move.l	#HIGH256,d2
+	divu.w	d1,d2
+	move.w	d2,row_up
+	move.w	#HEIGHT/2+1,d1
+	sub.w	d0,d1
+	move.l	#HIGH256,d2
+	divu.w	d1,d2
+	move.w	d2,row_down
+	tst.w	d0
+	bpl.s	.up
+	neg.w	d0
+.up	move.w	(data+PD_WHOLE,d0.w*2),whole_now
+
 	move.w	heading,d0
 	lsr.w	#4,d0
 	lea	data+PD_SINE,a0
 	move.w	(a0,d0.w*2),d6			; sine and cosine, 2.14
 	move.w	1024*2(a0,d0.w*2),d7
+	move.w	d6,view_sin
+	move.w	d7,view_cos
+	moveq	#0,d0
+	move.w	ticks,d0
+	divu.w	#ANIM_TIME,d0
+	move.w	d0,anim
+	move.l	#3*WIDTH*HEIGHT,sprite_room
 	lea	view_matrix,a1
 	clr.l	(a1)+				; depth: 0, sin, 0, cos
 	move.w	d6,d0
@@ -534,16 +750,30 @@ build_view
 	asr.l	d2,d1
 	move.l	d1,(a1)+
 	clr.l	(a1)+
-	clr.l	(a1)+				; down
-	clr.l	(a1)+
+	clr.l	(a1)+				; down: and the horizon's rows / 1000 of the
+	move.w	horizon,d3			; depth
+	muls.w	#8389,d3
+	asr.l	#8,d3
+	move.w	d6,d0
+	muls.w	d3,d0
+	add.l	#8192,d0
+	asr.l	d2,d0
+	move.l	d0,(a1)+
 	move.l	#-LENS_Y,(a1)+
-	clr.l	(a1)+
+	move.w	d7,d0
+	muls.w	d3,d0
+	add.l	#8192,d0
+	asr.l	d2,d0
+	move.l	d0,(a1)+
 
 	; Heights as the eye sees them, and from which depth on they show
 	move.l	pos_z,d0
 	asr.l	#8,d0
 	add.w	#EYE,d0
-	move.w	d0,eye_z
+	cmpi.w	#16*512-DUCK,d0
+	ble.s	.eye
+	move.w	#16*512-DUCK,d0
+.eye	move.w	d0,eye_z
 	neg.w	d0
 	lea	heights,a0
 	lea	height_words,a1
@@ -566,14 +796,20 @@ build_view
 	beq.s	.level
 	bmi.s	.below
 	move.w	d0,d1
-	mulu.w	#ROW_DEPTH,d1
+	mulu.w	row_up,d1
 	lsr.l	#8,d1
+	cmpi.l	#$7fff,d1
+	ble.s	.level
+	move.w	#$7fff,d1
 	bra.s	.level
 .below	move.w	d0,d2
 	neg.w	d2
-	mulu.w	#ROW_DEPTH,d2
+	mulu.w	row_down,d2
 	lsr.l	#8,d2
-	move.w	d2,d4
+	cmpi.l	#$7fff,d2
+	ble.s	.near
+	move.w	#$7fff,d2
+.near	move.w	d2,d4
 .level	move.w	d1,(a2)+
 	move.w	d2,(a3)+
 	move.w	d4,(a4)+
@@ -667,6 +903,15 @@ AT	macro					; the corner \1 is known, \2 from d7
 	ble.s	.far3
 	move.w	d0,d6
 .far3
+	; What is in it is nearer than its own surfaces
+	ifnd	WALK_EMPTY
+	move.l	C_TREE(a1),d0
+	beq.s	.no_things
+	tst.w	d6
+	ble.s	.no_things
+	bsr	things
+.no_things
+	endc
 	; The wall across a tile: before the floor and the ceiling that it hides
 	move.b	C_KIND(a1),d0
 	subq.b	#2,d0
@@ -883,6 +1128,19 @@ SIDE	macro
 	andi.w	#1,d0
 	move.w	hole_lo,(hole_of,d0.w*4)
 	move.w	hole_hi,(hole_of+2,d0.w*4)
+	move.w	horizon,d1			; in these rows
+	add.w	#HOLE_FIRST,d1
+	move.w	d1,d2
+	add.w	#HOLE_ROWS,d2
+	tst.w	d1
+	bpl.s	.top
+	moveq	#0,d1
+.top	cmpi.w	#HEIGHT,d2
+	ble.s	.bottom
+	move.w	#HEIGHT,d2
+.bottom	sub.w	d1,d2
+	move.w	d1,(hole_rows,d0.w*4)
+	move.w	d2,(hole_rows+2,d0.w*4)
 	rts
 
 ; Table a0: 30 corners of tiles, the eye's own from AROUND on, d2 = the eye's
@@ -962,7 +1220,7 @@ see_point
 	move.w	d0,P_HI(a6)
 	; The DSP wants it ahead, and not too far aside
 	moveq	#1,d0
-	cmpi.w	#WHOLE,d2
+	cmp.w	whole_now,d2
 	blt.s	.bad
 	move.w	d2,d1
 	mulu.w	#SIDE8,d1
@@ -1233,48 +1491,45 @@ cut_square
 	move.w	d0,(a1)+
 	dbra	d7,.corner
 	moveq	#4,d7
+	bra.s	cut_some
+cut_polygon					; the same with the d7 corners in cut_a
+	movem.l	d0-d7/a0-a4,-(sp)
+cut_some
 	lea	cut_a,a0
 	lea	cut_b,a1
 	bsr	cut_plane
 	beq	.nothing
 	moveq	#-1,d6
 	bsr	.sides
-	lea	cut_b,a0
-	lea	cut_a,a1
 	bsr	cut_plane
 	beq	.nothing
 	moveq	#0,d6
 	bsr	.sides
-	lea	cut_a,a0
-	lea	cut_b,a1
 	bsr	cut_plane
 	beq	.nothing
 
-	if	WHOLE-NEAR
-	move.l	a1,a2				; near ones may reach too far up or down
+	move.l	a0,a2				; near ones may reach too far up or down
 	move.w	d7,d0
 	subq.w	#1,d0
-.near	cmpi.w	#WHOLE,Q_AHEAD(a2)
-	blt.s	.high
+	move.w	whole_now,d1
+	tst.b	doubled				; twice as far and as large: that does not
+	beq.s	.near				; hold for them
+	move.w	#$7fff,d1
+.near	cmp.w	Q_AHEAD(a2),d1
+	bgt.s	.high
 	lea	CORNER_BYTES(a2),a2
 	dbra	d0,.near
 	bra.s	.whole
 .high	moveq	#-1,d6
 	bsr	.tall
-	lea	cut_b,a0
-	lea	cut_a,a1
 	bsr	cut_plane
 	beq	.nothing
 	moveq	#0,d6
 	bsr	.tall
-	lea	cut_a,a0
-	lea	cut_b,a1
 	bsr	cut_plane
 	beq	.nothing
 .whole
-	endc
-
-	lea	cut_b,a0			; its corners go out
+	move.l	a0,-(sp)			; its corners go out
 	lea	cut_at,a1
 	move.w	d7,d6
 	subq.w	#1,d6
@@ -1297,11 +1552,12 @@ cut_square
 	lea	CORNER_BYTES(a0),a0
 	dbra	d6,.out
 
-	lea	cut_b,a0			; and a fan of triangles
+	move.l	(sp)+,a0			; and a fan of triangles
 	lea	cut_at,a1
 	move.l	tri_ptr,a2
 	move.l	table_ptr,a3
 	move.l	(a1)+,d3			; all from the first one
+	or.l	hole_bit,d3
 	move.w	Q_U(a0),d4
 	move.w	Q_V(a0),d5
 	lea	CORNER_BYTES(a0),a0
@@ -1323,11 +1579,7 @@ cut_square
 	lsl.l	#8,d0
 	move.b	d5,d0
 	move.l	d0,(a2)+
-	if	DIRECT
-	addq.l	#4,a3
-	else
 	move.l	quad_colours,(a3)+
-	endc
 	move.l	quad_texels,(a3)+
 	lea	CORNER_BYTES(a0),a0
 	dbra	d7,.fan
@@ -1337,47 +1589,63 @@ cut_square
 	movem.l	(sp)+,d0-d7/a0-a4
 	rts
 
-; How far the d7 corners at a1 are inside the plane at the right (d6 < 0) or left
-.sides	movem.l	d7/a1,-(sp)
+; How far the d7 corners at a0 are inside the plane at the right (d6 < 0) or left
+.sides	movem.l	d7/a0,-(sp)
 	subq.w	#1,d7
-.side	move.w	Q_AHEAD(a1),d0
+.side	move.w	Q_AHEAD(a0),d0
 	muls.w	#SIDE8,d0
 	asr.l	#3,d0
-	move.w	Q_RIGHT(a1),d1
+	move.w	Q_RIGHT(a0),d1
 	ext.l	d1
 	tst.w	d6
 	bpl.s	.plus
 	neg.l	d1
 .plus	add.l	d1,d0
 	asr.l	#1,d0				; halves, for they are to fit a word
-	move.w	d0,Q_IN(a1)
-	lea	CORNER_BYTES(a1),a1
+	move.w	d0,Q_IN(a0)
+	lea	CORNER_BYTES(a0),a0
 	dbra	d7,.side
-	movem.l	(sp)+,d7/a1
+	movem.l	(sp)+,d7/a0
 	rts
 
-	if	WHOLE-NEAR
 ; The same for the plane above (d6 < 0) or below: STEEP times the depth
-.tall	movem.l	d7/a1,-(sp)
+.tall	movem.l	d7/a0,-(sp)
 	subq.w	#1,d7
-.one	move.w	Q_AHEAD(a1),d0
+.one	move.w	Q_AHEAD(a0),d0
 	mulu.w	#STEEP,d0
-	move.w	Q_H(a1),d1
+	move.w	Q_H(a0),d1
+	ext.l	d1
 	tst.w	d6
 	bpl.s	.up
-	neg.w	d1
-.up	add.w	d1,d0
-	move.w	d0,Q_IN(a1)
-	lea	CORNER_BYTES(a1),a1
+	neg.l	d1
+.up	add.l	d1,d0
+	asr.l	#2,d0				; quarters, to fit a word
+	move.w	d0,Q_IN(a0)
+	lea	CORNER_BYTES(a0),a0
 	dbra	d7,.one
-	movem.l	(sp)+,d7/a1
+	movem.l	(sp)+,d7/a0
 	rts
-	endc
 
-; The d7 corners at a0 without those outside the plane, to a1: d7 = how many.
-; Keeps a0-a1.  Z = nothing is left
+; The d7 corners at a0 without those outside the plane: d7 = how many, a0 where
+; they are, a1 the other place.  Z = nothing is left
 cut_plane
-	movem.l	a0-a1,-(sp)
+	move.l	a0,a2
+	move.w	d7,d0
+	subq.w	#1,d0
+	moveq	#0,d1
+	moveq	#-1,d2
+.look	move.w	Q_IN(a2),d3
+	or.w	d3,d1
+	and.w	d3,d2
+	lea	CORNER_BYTES(a2),a2
+	dbra	d0,.look
+	tst.w	d1
+	bpl	.left				; all are inside
+	tst.w	d2
+	bpl.s	.some
+	moveq	#0,d7
+	rts
+.some	movem.l	a0-a1,-(sp)
 	move.w	d7,d0				; the first one once more at the end
 	lsl.w	#4,d0
 	lea	(a0,d0.w),a2
@@ -1419,6 +1687,7 @@ cut_plane
 .done	lea	CORNER_BYTES(a0),a0
 	dbra	d7,.next
 	movem.l	(sp)+,a0-a1
+	exg	a0,a1
 	move.w	d6,d7
 	cmpi.w	#3,d7
 	bhs.s	.left
@@ -1441,19 +1710,24 @@ clear_page
 	sub.w	d1,d2
 	ble.s	.none
 	move.l	draw_base,a0
-	lea	HOLE_FIRST*LINE_BYTES(a0),a0
+	move.w	(hole_rows,d0.w*4),d3
+	mulu.w	#LINE_BYTES,d3
+	add.l	d3,a0
 	lea	(a0,d1.w*2),a0
 	move.w	#LINE_BYTES,d3
 	sub.w	d2,d3
 	sub.w	d2,d3
 	subq.w	#1,d2
-	move.w	#HOLE_ROWS-1,d4
+	move.w	(hole_rows+2,d0.w*4),d4
+	subq.w	#1,d4
 .row	move.w	d2,d1
 .pixel	clr.w	(a0)+
 	dbra	d1,.pixel
 	add.w	d3,a0
 	dbra	d4,.row
 .none	rts
+
+	include	"walk_things.s"
 
 front_points
 music_open
@@ -1507,9 +1781,11 @@ music_close
 
 	ifd	WALK_LOG
 LOG_MOST	equ	2000
-log_view					; x, y, height of the eye, heading, corners, triangles
+LOG		equ	18+2+32
+log_view					; x, y, height of the eye, heading, corners, triangles,
+							; horizon, the creatures' picture, the doors
 	move.l	log_at,a0
-	cmpa.l	#walk_log+LOG_MOST*16,a0
+	cmpa.l	#walk_log+LOG_MOST*LOG,a0
 	bhs.s	.full
 	move.l	pos_x,(a0)+
 	move.l	pos_y,(a0)+
@@ -1523,6 +1799,12 @@ log_view					; x, y, height of the eye, heading, corners, triangles
 	sub.l	#tri_memory,d0
 	divu.w	#20,d0
 	move.w	d0,(a0)+
+	move.w	horizon,(a0)+
+	move.w	anim,(a0)+
+	lea	door_state,a1
+	moveq	#32/4-1,d0
+.doors	move.l	(a1)+,(a0)+
+	dbra	d0,.doors
 	move.l	a0,log_at
 	ifd	WALK_LIST
 	cmpi.w	#WALK_LIST,step
@@ -1555,7 +1837,9 @@ quad_texels	ds.l	1
 quad_colours	ds.l	1
 tile_light	ds.l	1
 uv_low		ds.l	1
-hole_of		ds.w	2*2
+hole_of		ds.w	2*2			; columns, first and after the last
+hole_rows	ds.w	2*2			; rows, first and how many
+old_mouse	ds.l	1
 try_x		ds.l	1
 try_y		ds.l	1
 view_matrix	ds.l	12
@@ -1564,9 +1848,9 @@ columns		ds.l	(2*AROUND+2)*4
 rows_of		ds.l	(2*AROUND+2)*4
 cut_corners	ds.b	4*10
 	cnop	0,4
-cut_a		ds.b	10*CORNER_BYTES
-cut_b		ds.b	10*CORNER_BYTES
-cut_at		ds.l	10
+cut_a		ds.b	16*CORNER_BYTES			; MOST_CORNERS in things.py, one more for
+cut_b		ds.b	16*CORNER_BYTES			; each plane, and the first one again
+cut_at		ds.l	16
 key_script	ds.l	1
 log_at		ds.l	1
 heights		ds.w	17
@@ -1577,6 +1861,13 @@ speed_ahead	ds.w	1
 speed_aside	ds.w	1
 speed_turn	ds.w	1
 heading		ds.w	1
+mouse_x		ds.w	1			; moves not yet used
+mouse_y		ds.w	1
+look		ds.w	1			; the horizon, rows << 8, and
+horizon		ds.w	1			; whole ones of this picture
+row_up		ds.w	1			; depth of what is in the first row, by
+row_down	ds.w	1			; its height * 256; in the last one
+whole_now	ds.w	1			; nearer than this: to be cut
 floor_now	ds.w	1
 eye_z		ds.w	1
 eye_tile	ds.w	1
@@ -1595,7 +1886,7 @@ tri_memory	ds.l	TRIANGLES*5
 lit_texels	ds.b	16*LIGHT_BYTES
 	endc
 	ifd	WALK_LOG
-walk_log	ds.b	LOG_MOST*16
+walk_log	ds.b	LOG_MOST*LOG
 	ifd	WALK_LIST
 walk_list	ds.l	VERTICES*2+TRIANGLES*5
 	endc

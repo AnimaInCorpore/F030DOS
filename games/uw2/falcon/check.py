@@ -1,6 +1,8 @@
 """Compare a test's pictures with rays through the level, and its way with the walls.  build.py calls it:
   check.py DIR LEVEL path|keys
-The rays share only level.py's reading of the tiles with the program: not how it finds, cuts or orders surfaces.
+The rays share only level.py's and objects.py's reading of the game's files with the program, and which tiles a thing
+reaches: not how it finds, cuts or orders surfaces.  A thing is seen in front of its own tile's surfaces, else the
+nearest counts.
 A pixel is right if its colour is that of a texel at most one away from where a ray hits that passes within a pixel
 of it: the program puts corners on whole rows, and far away a row covers several texels.
 Target artefact: no DOS counterpart."""
@@ -11,6 +13,8 @@ from multiprocessing import Pool
 from pathlib import Path
 import numpy as np
 from level import AROUND, BACK, CEILING, CORNERS, ENDS, EYE, FAR, HFOV, OPEN, STEP, UNIT, WORK, Level
+from objects import CREATURE_PIXEL, ITEM_PIXEL, flatten
+from things import PLATE, Scene
 
 D, NUMBER, KIND = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]          # keys: and the steps a picture
 STEPS = int(sys.argv[4]) if len(sys.argv) > 4 else 4
@@ -18,6 +22,8 @@ EQU = {k: int(v) for k, v in re.findall(r"(?m)^(WIDTH|HEIGHT|ASPECT)\s+equ\s+(\d
 W, H = EQU["WIDTH"], EQU["HEIGHT"]
 FX = W / 2 / math.tan(math.radians(HFOV / 2)); FY = FX / EQU["ASPECT"] * 1000
 LEVEL = Level(NUMBER)
+SCENE = Scene(NUMBER, LEVEL) if "empty" not in sys.argv else None
+NEAR = 260 / UNIT                               # a picture nearer than that is not drawn
 
 
 def surfaces():
@@ -45,30 +51,129 @@ def surfaces():
 
 ALL = surfaces()
 TILE = np.array([s[:2] for s in ALL]); POINTS = np.array([s[3] for s in ALL], float)
-LOG = [struct.unpack(">iiHHHH", b) for b in struct.iter_unpack("16s", (D / "run/WALK.LOG").read_bytes()) for b in b]
+RECORDS = [b[0] for b in struct.iter_unpack("52s", (D / "run/WALK.LOG").read_bytes())]
+LOG = [struct.unpack(">iiHHHHh", b[:18]) for b in RECORDS]
+ANIM, DOORS = [struct.unpack(">H", b[18:20])[0] for b in RECORDS], [b[20:] for b in RECORDS]
 
 
 def colours():
-    data = (WORK / "extracted/D2/DATA/T64.TR").read_bytes()
-    tex = np.stack([np.frombuffer(data, np.uint8, 4096, struct.unpack_from("<I", data, 4 + 4 * t)[0]).reshape(64, 64) for t in LEVEL.textures])
-    files = WORK / "extracted/D3/DATA"
-    pal = np.frombuffer((files / "PALS.DAT").read_bytes()[:768], np.uint8).reshape(256, 3) * 255. / 63
-    dark = np.frombuffer((files / "LIGHT.DAT").read_bytes(), np.uint8)[:4096].reshape(16, 256)
-    c = np.rint(pal[dark] * np.array([31, 63, 31]) / 255).astype(int)
-    return tex, c[..., 0] << 11 | c[..., 1] << 5 | c[..., 2]
+    c = np.rint(LEVEL.pal[LEVEL.dark] * np.array([31, 63, 31]) / 255).astype(int)
+    return [LEVEL.picture(k) for k in range(64)], c[..., 0] << 11 | c[..., 1] << 5 | c[..., 2]
 
 
 TEX, WORDS = colours()
+
+
+def solids():
+    """Per thing that is no picture, per position of a door: triangles (corners, U and V in texels), textures' numbers
+    in TEX, and their order"""
+    out = {}
+    for t in SCENE.things.list if SCENE else []:
+        if "trees" not in t: continue
+        out[id(t)] = []
+        for tree in t["trees"]:
+            p, uv, tex, order = [], [], [], []
+            for n, (_, points, u, normal, name) in enumerate(flatten(tree)):
+                for k in range(1, len(points) - 1):
+                    p.append(points[[0, k, k + 1]]); uv.append(u[[0, k, k + 1]] + ((0, .5) if name[0] == "ramp" else 0)); tex.append(number_of(name)); order.append(n)
+            out[id(t)].append((np.array(p), np.array(uv, float), np.array(tex), np.array(order)))
+    return out
+
+
+NUMBERS = {}
+
+
+def number_of(name):
+    if name[0] == "tile": return name[1]
+    if name not in NUMBERS:
+        NUMBERS[name] = len(TEX); TEX.append(LEVEL.dark[:, name[1]][:, None] if name[0] == "ramp" else SCENE.things.texture(name))
+    return NUMBERS[name]
+
+
+def picture_of(t, n, heading):
+    """A creature's or an item's: number in TEX, texels to the left of its place and above it, size of one"""
+    if t["kind"] == "item":
+        name = t["pictures"][0]
+        if name not in NUMBERS: NUMBERS[name] = len(TEX); TEX.append(SCENE.things.files.picture(*name))
+        h, w = TEX[NUMBERS[name]].shape
+        return NUMBERS[name], w / 2, h, ITEM_PIXEL
+    view = t["views"][SCENE.things.files.angles[(t["turn"] * 4 - (heading >> 11)) % 32]]
+    k = view[(t["first"] + ANIM[n]) % len(view)]; name = t["slot"], k; f = SCENE.things.creatures[t["slot"]][k]
+    if name not in NUMBERS: NUMBERS[name] = len(TEX); TEX.append(f[4])
+    return NUMBERS[name], f[2], f[3], CREATURE_PIXEL
+
+
+SOLIDS = solids()
+REACH = {}
+for tile, held in (SCENE.tiles.items() if SCENE else []):
+    for t, _ in held: REACH.setdefault(id(t), set()).add(tile)
+
+
+def see_things(n, e, look, right, ray, rows_of, tiles_own, depth_own, spots, only):
+    """Things in front of the surfaces: tex, u, v, light, for the rays that hit one; and which things"""
+    heading = LOG[n][3]
+    m = len(ray); best = np.full(m, 1e9); rank = np.full(m, -10 ** 9)
+    tex, u, v, light, seen, whose = np.full(m, -1), np.zeros(m), np.zeros(m), np.zeros((m, 2), int), set(), np.zeros(m, np.int64)
+    sx, sz = ray @ right, ray[:, 2]
+    here = e[:2].astype(int)
+
+    def put(at, t, uu, vv, number, order, lights):
+        """lights: per ray, or None: by the tile that the point is in.  order: who is seen of faces in one place, of two
+        things the later one"""
+        p = ray[at] * t[:, None] + e; tile = np.floor(p[:, :2] + 0).astype(int)
+        inside = np.array([tuple(q) in reach for q in tile]) if len(at) else np.zeros(0, bool)
+        tile[~inside] = home
+        off = tile - here
+        ok = (np.abs(off).max(1) < AROUND - 1) & ((off ** 2).sum(1) <= (FAR + .5) ** 2)
+        ok &= (tile == tiles_own[at]).all(1) | (t < depth_own[at])
+        ok &= (t < best[at] - 2e-3) | (t < best[at] + 2e-3) & (order + ("trees" in thing) > rank[at]) | (whose[at] == id(thing.get("on")))
+        a = TEX[number]; iu, iv = np.clip(np.floor(uu), 0, a.shape[1] - 1).astype(int), np.clip(np.floor(vv), 0, a.shape[0] - 1).astype(int)
+        ok &= a[iv, iu] != 0 if number >= 64 else True
+        if not ok.any(): return
+        at, tile = at[ok], tile[ok]
+        best[at], rank[at], tex[at], u[at], v[at], whose[at] = t[ok], order, number, uu[ok], vv[ok], id(thing)
+        d = (tile + .5 - e[:2]) @ look[:2] if lights is None else np.full(len(at), lights)
+        light[at] = level_of(np.stack([d - .003, d + .003], -1)); seen.add(id(thing))
+
+    for thing in sorted(only if only is not None else SCENE.things.list, key=lambda t: "trees" not in t):
+        c = (thing["box"][0] + thing["box"][1]) / 2 - e; far = np.linalg.norm(thing["box"][1] - thing["box"][0]) / 2 + 1e-3
+        if np.linalg.norm(c[:2]) > FAR + 2 or c @ look < -far or abs(c @ right) > .64 * (c @ look) + far * 1.4: continue
+        home, reach = thing["home"], REACH[id(thing)]
+        if "trees" not in thing:
+            a = thing["at"] - e; d, aside = a @ look, a @ right
+            if d < NEAR: continue
+            number, left, up, size = picture_of(thing, n, heading)
+            uu, vv = (sx * d - aside) / size[0] + left, up - (sz * d - a[2]) / size[1]
+            h, w = TEX[number].shape
+            at = np.flatnonzero((uu >= 0) & (uu < w) & (vv >= 0) & (vv < h))
+            put(at, np.full(len(at), d), uu[at], vv[at], number, -10 ** 8, d); continue
+        P, UV, T, O = SOLIDS[id(thing)][DOORS[n][thing["number"]] if thing["kind"] == "door" else 0]
+        q = P - e; m_ = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); o = (m_ * q[:, 0]).sum(1)
+        for k in np.flatnonzero(o < -1e-10):
+            d = q[k] @ look
+            if d.max() < .02: continue
+            if d.min() > .02:
+                x = q[k] @ right / d; z = q[k][:, 2] / d
+                at = np.flatnonzero((sx >= x.min() - .001) & (sx <= x.max() + .001) & (sz >= z.min() - .001) & (sz <= z.max() + .001))
+            else: at = np.arange(m)
+            r = ray[at]; along = r @ m_[k]; t = np.where(along < -1e-12, o[k] / np.where(along < -1e-12, along, 1), -1)
+            h = r * t[:, None]; size = m_[k] @ m_[k]
+            w = np.stack([np.cross(q[k, 2] - q[k, 1], h - q[k, 1]) @ m_[k], np.cross(q[k, 0] - q[k, 2], h - q[k, 2]) @ m_[k]], -1) / size
+            w = np.concatenate([w, 1 - w.sum(1, keepdims=True)], 1)
+            ok = (t > 0) & (w > -1e-6).all(1); at, t, w = at[ok], t[ok], w[ok]
+            if len(at): f = w @ UV[k]; put(at, t, f[:, 0], f[:, 1], int(T[k]), O[k] - 500 * (thing.get("number") == PLATE and thing["kind"] == "model") - 1000 * int(np.abs(np.array(home) - here).sum()), None)
+    return tex, u, v, light, seen
 
 
 def level_of(depth):
     return np.clip(((np.floor(depth * UNIT / 256) + .5) * 256 / UNIT - 1) * 15 / (FAR - 1), 0, 15).astype(int)
 
 
-def rays(n, spots=None, among=None):
+def rays(n, spots=None, among=None, only=None):
     """Of the whole picture, or of spots (columns, rows) among some surfaces.
     Texture, U, V and two candidates for the light per pixel; texture -1: beyond the reach, -2: nothing at all"""
-    x, y, eye, heading, *_ = LOG[n]
+    x, y, eye, heading, _, _, horizon = LOG[n]
+    middle_row = H / 2 + horizon
     e = np.array([x / 256 / UNIT, y / 256 / UNIT, eye / UNIT])
     a = (heading >> 4) / 4096 * 2 * math.pi
     look, right = np.array([math.sin(a), math.cos(a), 0]), np.array([math.cos(a), -math.sin(a), 0])
@@ -83,7 +188,7 @@ def rays(n, spots=None, among=None):
     front = offset < -1e-9                          # corners go round against the clock as seen from inside
     near, normal, offset = near[front], normal[front], offset[front]
     cols, rows = spots if spots else np.meshgrid(np.arange(W), np.arange(H))
-    sx, sy = (cols + .5 - W / 2) / FX, (rows + .5 - H / 2) / FY
+    sx, sy = (cols + .5 - W / 2) / FX, (rows + .5 - middle_row) / FY
     ray = look + sx[..., None] * right - sy[..., None] * np.array([0, 0, 1])
     ray = ray.reshape(-1, 3)
     every = np.arange(len(ray))
@@ -93,7 +198,7 @@ def rays(n, spots=None, among=None):
         at = every
         if d.min() > .02:                           # only the rows and columns it can be in
             c0, c1 = (aside[k] / d).min() * FX + W / 2 - 1, (aside[k] / d).max() * FX + W / 2 + 1
-            r0, r1 = (-q[:, 2] / d).min() * FY + H / 2 - 1, (-q[:, 2] / d).max() * FY + H / 2 + 1
+            r0, r1 = (-q[:, 2] / d).min() * FY + middle_row - 1, (-q[:, 2] / d).max() * FY + middle_row + 1
             if c1 < 0 or c0 > W or r1 < 0 or r0 > H: continue
             if spots: at = np.flatnonzero((rows.ravel() >= r0) & (rows.ravel() <= r1) & (cols.ravel() >= c0) & (cols.ravel() <= c1))
             else: at = (np.arange(max(0, int(r0)), min(H, int(r1) + 1))[:, None] * W + np.arange(max(0, int(c0)), min(W, int(c1) + 1))).reshape(-1)
@@ -119,8 +224,13 @@ def rays(n, spots=None, among=None):
         c = np.array(corners); middle = (c[0] + c[2])[:2] / 2 - e[:2]
         d = middle @ look[:2]
         light[px] = level_of(np.array([d - .003, d + .003]))
+    u, v, seen = u * 64, v * 64, None
+    if SCENE:
+        tiles = np.concatenate([TILE, [[-9, -9]]])[own]
+        a, b, c, d, seen = see_things(n, e, look, right, ray, None, tiles, best, spots, only)
+        px = a >= 0; tex[px], u[px], v[px], light[px] = a[px], b[px], c[px], d[px]
     shape = lambda a: a.reshape(*cols.shape, *a.shape[1:])
-    return shape(tex), shape(u * 64), shape(v * 64), shape(light), np.unique(own[own >= 0])
+    return shape(tex), shape(u), shape(v), shape(light), np.unique(own[own >= 0]), seen
 
 
 def picture(n):
@@ -129,26 +239,34 @@ def picture(n):
         return np.frombuffer(f.read(W * H * 2), ">u2").reshape(H, W).astype(int)
 
 
+def texels(tex, u, v, du=0, dv=0):
+    out = np.zeros(tex.shape, int)
+    for k in np.unique(tex[tex >= 0]):
+        px = tex == k; a = TEX[k]
+        out[px] = a[np.clip(np.floor(v[px]) + dv, 0, a.shape[0] - 1).astype(int), np.clip(np.floor(u[px]) + du, 0, a.shape[1] - 1).astype(int)]
+    return out
+
+
 def right(got, tex, u, v, light):
     ok = (tex < 0) & (got == 0)
     for du in (-1, 0, 1):
         for dv in (-1, 0, 1):
-            texel = TEX[np.maximum(tex, 0), np.clip(np.floor(v) + dv, 0, 63).astype(int), np.clip(np.floor(u) + du, 0, 63).astype(int)]
+            texel = texels(tex, u, v, du, dv)
             for c in range(2): ok = ok | (tex >= 0) & (WORDS[light[..., c], texel] == got)
     return ok
 
 
 def job(n):
-    got = picture(n); tex, u, v, light, seen = rays(n)
+    got = picture(n); tex, u, v, light, seen, things = rays(n)
     ok = right(got, tex, u, v, light)
     y, x = np.nonzero(~ok)
     if len(y):
         off = np.arange(-3, 4) / 3
         cols, rows = (a.reshape(len(y), -1) for a in np.broadcast_arrays(x[:, None, None] + off, y[:, None, None] + off[:, None]))
-        ok[y, x] = right(got[y, x, None], *rays(n, (cols, rows), seen)[:4]).any(1)
+        ok[y, x] = right(got[y, x, None], *rays(n, (cols, rows), seen, SCENE and [t for t in SCENE.things.list if id(t) in things])[:4]).any(1)
     there = tex >= 0
-    want = np.where(there, WORDS[light[..., 0], TEX[np.maximum(tex, 0), np.clip(v, 0, 63).astype(int), np.clip(u, 0, 63).astype(int)]], 0)
-    return n, int((~ok).sum()), int((~there).sum()), int((~there & (got != 0)).sum()), got, want, ~ok
+    want = np.where(there, WORDS[light[..., 0], texels(tex, u, v)], 0)
+    return n, int((~ok).sum()), int((~there).sum()), int((~there & (got != 0)).sum()), got, want, ~ok, int((~ok & (tex >= 64)).sum()), int((tex >= 64).sum())
 
 
 def rgb(w):
@@ -157,7 +275,9 @@ def rgb(w):
 
 def way():
     """Did the walker ever stand where its four corners have no room, or climb more than a step?"""
-    faults, tiles, last = [], set(), None
+    faults, tiles, last, through, opened, met = [], set(), None, 0, 0, set()
+    solid = list(SCENE.solids()) if SCENE and KIND == "keys" else []
+    gates = [t for t in SCENE.things.list if t["kind"] == "door"] if SCENE else []
     for n, (x, y, *_ ) in enumerate(LOG):
         x, y = x / 256 / UNIT, y / 256 / UNIT
         tiles.add((int(x), int(y)))
@@ -168,7 +288,19 @@ def way():
                 if k == 0 or k == 2 and fy > fx + .01 or k == 3 and fx + fy > 1.01 or k == 4 and fx + fy < .99 or k == 5 and fy < fx - .01:
                     faults.append((n, "in a wall"))
         if KIND == "keys" and last and math.hypot(x - last[0], y - last[1]) > .05 * STEPS: faults.append((n, "a jump"))
+        for t, mid, size, low, top in solid if last else []:       # further into something solid than before
+            side = lambda x, y: np.abs(np.array([x, y]) - mid) - size
+            if (side(x, y) < .01).all() and low < LOG[n][2] / UNIT and top > LOG[n][2] / UNIT - .5: met.add(id(t))
+            if (side(x, y) < -.01).all() and not (side(*last) < -.01).all() and low < LOG[n][2] / UNIT and top > LOG[n][2] / UNIT - .5: faults.append((n, "in a %s %x" % (t["kind"], t["id"])))
+        for t in gates if last and KIND == "keys" else []:     # through the plane of a door, between its posts
+            a = t["turn"] * math.pi / 4; ahead, aside = (lambda p: (p[0] - t["at"][0]) * math.sin(a) + (p[1] - t["at"][1]) * math.cos(a)), (lambda p: abs((p[0] - t["at"][0]) * math.cos(a) - (p[1] - t["at"][1]) * math.sin(a)))
+            was, now = (DOORS[k][t["number"]] for k in (n - 1, n))
+            opened += was < 4 <= now
+            if ahead(last) * ahead((x, y)) < 0 and max(aside(last), aside((x, y))) < .5:
+                through += 1
+                if was < 4 and now < 4: faults.append((n, "through a closed door"))
         last = x, y
+    if KIND == "keys" and SCENE: print("doors: %d opened, %d times through one; %d solid things touched" % (opened, through, len(met)))
     return faults, tiles
 
 
@@ -176,10 +308,12 @@ if __name__ == "__main__":
     n = min(len(LOG), (D / "run/FRAMES.BIN").stat().st_size // (W * H * 2))
     with Pool(8) as pool: done = pool.map(job, range(n), 2)
     bad = np.array([r[1] for r in done]); size = W * H
-    counts = np.array(LOG)[:n, 4:]
+    counts = np.array(LOG)[:n, 4:6]; horizon = np.array(LOG)[:n, 6]
     print("%d pictures: %.2f %% of the pixels wrong, most %.1f %% (picture %d); too far to be drawn %.1f %%, %d of them not black" % (
         n, 100 * bad.mean() / size, 100 * bad.max() / size, bad.argmax(), 100 * np.mean([r[2] for r in done]) / size, sum(r[3] for r in done)))
     print("corners %.0f (most %d), triangles %.0f (most %d) a picture" % (counts[:, 0].mean(), counts[:, 0].max(), counts[:, 1].mean(), counts[:, 1].max()))
+    if horizon.any(): print("horizon %d to %d rows from the middle" % (horizon.min(), horizon.max()))
+    if SCENE: print("things: %.1f %% of the pixels, %.2f %% of those wrong" % (100 * np.mean([r[8] for r in done]) / size, 100 * sum(r[7] for r in done) / max(1, sum(r[8] for r in done))))
     faults, tiles = way()
     print("way: %d tiles, %d faults %s" % (len(tiles), len(faults), faults[:5]))
     from PIL import Image

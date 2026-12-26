@@ -171,6 +171,39 @@ The same ways at 256x240, the size of F030TREX's PS1 T-Rex demo, square pixels, 
 3.1 times the pixels take 2.7 times as long in the castle. With Hatari's 68030 at 32
 MHz, which no stock Falcon has, the castle takes 66.2 ms: 15.1 a second.
 
+With the items, creatures, furniture and doors (2026-12-26), 160 pictures each, 14 MB
+unless noted, same Hatari; "empty" is the same program without them:
+
+| Level slot, size | ms a picture | Empty | Slowest | Wrong pixels |
+|---|---:|---:|---:|---:|
+| 0, castle, 176x112 | 53.8 | 45.2 | 79 ms | 0.14 % |
+| 0, castle, 176x112, 4 MB | 72.7 | – | 90 ms | 0.14 % |
+| 16, prison tower, 176x112 | 68.2 | 45.5 | 159 ms | 0.18 % |
+| 24, ice caves, 176x112 | 54.4 | 53.9 | 78 ms | 0.14 % |
+| 0, castle, 256x240 | 132.5 | 120.8 | 160 ms | 0.04 % |
+| 0, castle, 256x240, 4 MB (100 pictures) | 201.7 | 190.0 | 225 ms | 0.05 % |
+| 16, prison tower, 256x240 | 149.1 | 121.2 | 272 ms | 0.06 % |
+| 24, ice caves, 256x240 (100 pictures) | 132.9 | 132.1 | 161 ms | 0.08 % |
+
+Pictures that each look at a thing from close by take longer: 160 to 172 ms in the castle
+at 256x240 (slowest 319), 150 to 158 in the tower (344, a barracks full of beds, 900 triangles).
+
+- **A tree for each tile.** Things are cut at the open sides of their tile, so the tiles'
+  order still holds. Inside, a tree of planes made on the PC gives the nearest face first;
+  pictures that face the eye hang in its leaves and are sorted there. The castle has 5,600
+  faces, five times over for the positions of its doors, in 277 KB.
+- **See-through pictures** go through the DSP like walls, but they only read its mask of
+  covered pixels and never set it. The 68030 notes where their spans are, goes on, and
+  draws them last and farthest first. So the opaque part needs no change.
+- **Large texels as runs.** Close by, a picture's texel covers up to 25 pixels in a row.
+  From 2.5 on the 68030 writes runs instead of fetching every pixel. With that, clipping
+  without copies and leaving out faces thinner than .6 pixels, the slowest view of a
+  barracks went from 390 to 285 ms.
+- **Nearer than the near plane.** The DSP takes nothing nearer than 501 units. A thing twice
+  as far away and twice as large looks the same, so near things go there doubled: that
+  halves the distance. A door that opens towards somebody right before it still comes
+  closer, and for about a quarter of a second its edge is missing (up to 28 % of a picture).
+
 - **Order:** a ray leaves a tile only through a side that faces away from the eye, so it
   is one tile further each time, counted along rows and columns. A queue from the
   eye's own tile gives all tiles front to back without sorting. In a tile with a
@@ -180,6 +213,12 @@ MHz, which no stock Falcon has, the castle takes 66.2 ms: 15.1 a second.
 - **Near walls** are cut at 520 units and at two side planes on the 68030. At 256x240 a
   corner nearer than 989 units can lie outside the rows the DSP takes (-1024 to 1023), so
   such polygons are also cut above and below. The side planes follow the picture's width.
+- **Looking up and down** moves the horizon by whole rows, at most 0.45 of the picture's
+  height. Upright edges stay upright, so the search by columns still holds, and the DSP
+  only gets two more matrix entries. The rows in which heights show, the black part far
+  away and the depth below which polygons are cut above and below follow the horizon. No
+  cost: the castle takes 119.1 ms at 256x240 with the horizon going up and down. It is a
+  shift, not a turn: walls do not lean towards each other as they would for a real eye.
 - **Steep near walls** overflowed the DSP's steps per column. Only the ratios of 1/z,
   U/z and V/z count, so the DSP halves all three until its limit flag stays clear.
 
@@ -189,6 +228,14 @@ pixel counts as right if it shows a texel at most one away from where a ray with
 pixel hits. The worst picture has 1.8 % wrong. The walker was never inside a wall. At 256x240
 the five ways, the 4 MB one and key walks in levels 0, 24 and 58: at most 0.9 % wrong.
 Separately, key presses sent to Hatari's window walked, turned and ended the program.
+With the horizon moving over its whole range: ways in levels 0 (both sizes, and 4 MB) and
+3, and walks with simulated keys and mouse in levels 0, 2 and 24: at most 1.2 % wrong.
+Mouse moves sent to Hatari's window came through TOS and turned and looked the right way.
+With things: ways in levels 0, 3, 16, 24, 25, 32, 55, 56 and views of things in seven of
+them: at most 1.9 % of a picture wrong, but for doors that swing right before the eye. The rays use the same trees of faces from
+`objects.py`, but not the cutting and sorting. Walks into closed doors, through opened ones
+and against furniture: never through a closed door or into something solid. Space bar and
+mouse button sent to Hatari's window opened and closed a portcullis.
 
 ## Method
 

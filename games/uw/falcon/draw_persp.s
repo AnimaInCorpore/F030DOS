@@ -35,6 +35,7 @@ TEXEL	macro
 C_ROW	equ	160				; as in mkdsp.py
 C_END	equ	C_ROW+14
 C_TRI	equ	C_END+2
+C_HOLE	equ	C_TRI+40			; LATER: a triangle with see-through texels
 STREAM_AHEAD equ (2*(5+2*(WIDTH/PLEN)+6+16)+15)&$fff0 ; and 16 units in the DMA's own buffer
 TWO	macro					; U's fraction:V to \1, U to \2.b.  The DSP sends
 	move.l	(a1)+,\1			; U as fraction:whole; the whole below the
@@ -61,6 +62,9 @@ draw
 	moveq	#0,d4
 	moveq	#0,d6
 	moveq	#0,d7
+	ifd	LATER
+	move.l	#later_list,later_at
+	endc
 	move.l	#$7fffffff,a0			; all of it is there if the DSP was
 	move.b	prepared,d3			; through before this began.  Then its
 	or.b	bands_read,d3			; next words are the next picture's
@@ -142,12 +146,190 @@ draw
 	move.l	draw_base,a3
 	lea	(a3,d3.l*8),a3
 	bra	.span
-.end	move.l	(sp)+,a5
+.end
+	ifd	LATER
+	bsr	draw_holes
+	endc
+	move.l	(sp)+,a5
 	bra	cache_on
+
+	ifd	LATER
+	; Texels of 8 bits even if DIRECT; nothing but where it is, for later
+	ds.b	2*C_HOLE-(*-.base)
+.h_hole	move.l	later_at,a2
+	move.l	a1,(a2)+
+	move.l	a2,later_at
+	addq.l	#4,a1
+.pass	cmpa.l	a0,a1
+	bls.s	.pass_go
+	bsr	stream_limit
+.pass_go
+	move.w	(a1)+,d0
+	bmi.s	.pass_command
+	moveq	#0,d6
+	move.b	(a1),d6				; pieces after the first one
+	lea	(10,a1,d6.l*4),a1
+	bra.s	.pass
+.pass_command
+	cmpi.w	#(C_ROW+1)<<8,d0
+	bhs	.command
+	addq.l	#2,a1
+	bra.s	.pass
+	endc
 
 	CODE_AT	.h_row,C_ROW
 	CODE_AT	.h_end,C_END
 	CODE_AT	.h_tri,C_TRI
+	ifd	LATER
+	CODE_AT	.h_hole,C_HOLE
+
+; The triangles with see-through texels, the last one first: what is farther away
+; came later.  a1 = behind the picture's end, a0 as above.  Texel 0 is see-through.
+; a0 = row length here, d5 = passes to come of a piece.
+draw_holes
+	cmpa.l	#$7fffffff,a0			; first let the DSP go on
+	beq.s	.next
+	bsr	stream_limit
+	bra.s	draw_holes
+.next	move.l	later_at,a1
+	cmpa.l	#later_list,a1
+	beq	.none
+	move.l	-(a1),a2
+	move.l	a1,later_at
+	move.l	a2,a1
+	moveq	#0,d3
+	moveq	#0,d4
+	move.w	(a1)+,d3
+	move.l	draw_table,a2
+	movem.l	(a2,d3.l),d0-d1			; colours, texels; and in their top bytes
+	move.l	d0,d2				; the pixels that a texel takes, 8.8
+	clr.w	d2
+	swap	d2				; if it stays the same: else 0
+	andi.l	#$ffffff,d0
+	move.l	d0,a4
+	rol.l	#8,d1
+	move.b	d1,d2
+	clr.b	d1
+	lsr.l	#8,d1
+	move.l	d1,a5
+	move.w	#LINE_BYTES,a0
+	cmpi.w	#$280,d2
+	bhs	.large
+.row	move.w	(a1)+,d3
+	andi.l	#$ffff,d3
+	move.l	draw_base,a3
+	lea	(a3,d3.l*8),a3
+	bra	.span
+	cnop	0,16
+.more	TWO	d2,d7
+	moveq	#2-1,d5
+.half
+	rept	PLEN/2
+	move.w	d0,d3
+	move.b	d1,d3
+	move.b	(a5,d3.l),d4
+	beq.s	*+6
+	move.w	(a4,d4.l*2),(a2)
+	addq.l	#2,a2
+	add.l	d2,d0
+	addx.b	d7,d1
+	endr
+	dbf	d5,.half
+	dbf	d6,.more
+	add.l	a0,a3
+.span	move.w	(a1)+,d0
+	bmi.s	.other
+	lea	(a3,d0.w*2),a2
+	move.w	(a1)+,d6
+	moveq	#0,d3
+	move.b	d6,d3
+	lsr.w	#8,d6
+	TWO	d0,d1
+	TWO	d2,d7
+	movem.w	(.starts,pc,d3.w),d3/d5		; texels that the first piece leaves out
+	jmp	(.half,pc,d3.w)
+.other	cmpi.w	#(C_ROW+1)<<8,d0
+	blo	.row
+	bra	.next
+.none	rts
+
+	; A texel takes a few pixels, all in rows at the same depth: runs.
+	; a6 texel, d1 where it ends, d2 its pixels, both 16.16, d5 pixels done of d6
+.large	lsl.l	#8,d2
+.large_row
+	moveq	#0,d3
+	move.w	(a1)+,d3
+	move.l	draw_base,a3
+	lea	(a3,d3.l*8),a3
+.large_span
+	move.w	(a1)+,d0
+	bmi	.large_other
+	lea	(a3,d0.w*2),a2
+	add.l	a0,a3
+	move.w	(a1)+,d6
+	moveq	#0,d3
+	move.b	d6,d3
+	lsr.w	#8,d6
+	move.w	d6,d5
+	lsl.w	#4,d6
+	add.w	(.starts+4,pc,d3.w),d6		; so many pixels
+	moveq	#0,d0
+	move.w	(a1)+,d0			; U, fraction:whole
+	move.w	(a1)+,d3			; V
+	move.b	d0,d3
+	lea	(a5,d3.l),a6
+	lsr.w	#8,d0
+	move.w	#256,d1
+	sub.w	d0,d1
+	move.l	d2,d0
+	lsr.l	#8,d0
+	mulu.w	d0,d1
+	lea	(4,a1,d5.w*4),a1
+	moveq	#0,d5
+.texel	move.l	d1,d3
+	swap	d3
+	add.l	d2,d1
+	cmp.w	d6,d3
+	bls.s	.run
+	move.w	d6,d3
+.run	move.w	d3,d0
+	sub.w	d5,d0
+	move.w	d3,d5
+	moveq	#0,d4
+	move.b	(a6)+,d4
+	beq.s	.hole
+	move.w	(a4,d4.l*2),d4
+	neg.w	d0
+	jmp	(.run_end,pc,d0.w*2)
+	rept	28				; a texel at the nearest: 25.2
+	move.w	d4,(a2)+
+	endr
+.run_end
+	cmp.w	d6,d5
+	bne.s	.texel
+	bra	.large_span
+.hole	lea	(a2,d0.w*2),a2
+	cmp.w	d6,d5
+	bne.s	.texel
+	bra	.large_span
+.large_other
+	cmpi.w	#(C_ROW+1)<<8,d0
+	blo	.large_row
+	bra	.next
+	cnop	0,4
+.starts
+.n	set	0
+	rept	PLEN
+	dc.w	(.n&(PLEN/2-1))*20,1-.n/(PLEN/2),PLEN-.n
+	ds.b	STEP_BYTES-6
+.n	set	.n+1
+	endr
+	bss
+	cnop	0,4
+later_at	ds.l	1
+later_list ds.l	TRIANGLES
+	text
+	endc
 
 
 ; Wait until STREAM_AHEAD bytes from A1 on are in memory.  Sets A0 to the

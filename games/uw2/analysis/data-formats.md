@@ -104,7 +104,8 @@ levels; their internal layout is **not** decoded here.
 
 Slot `n + 80` belongs to level slot `n`: the 50 used slots of 0..79 and of 80..159
 have the same pattern. A record is 64 × u16LE, each a record of `T64.TR`, then 6
-bytes (0 to 5 in order in 41 of the 50 levels; not decoded). A cell's wall
+bytes: the pictures in `DOORS.GR` of the level's six kinds of door (0 to 5 in order in
+41 of the 50 levels). A cell's wall
 field (0..63) and its floor field (0..15) both index this one list; UW1 has two.
 
 Evidence: the entries stay below 256, the number of real tiles in `T64.TR`.
@@ -237,7 +238,7 @@ and **exactly 512 fixed-size entries**, which is precisely the range of a
 zeros but for a trailing `0x10`. A field width read out of the code and an
 asset file's size agreeing to the byte is the kind of check worth having.
 
-(The `u16` header is `0x0E01`; per-entry field meanings are not decoded.)
+(The `u16` header is `0x0E01`; some of the fields: "Objects in the 3D view" below.)
 
 #### Still not decoded
 
@@ -276,6 +277,57 @@ tiles carry, which is precisely why a setter that writes *real* heights stops
 at 14. The discrepancy confirms the layout rather than undermining it, and it
 also explains the `0xF0` sentinel documented earlier — a cell of `0x00F0` is
 tile type 0 with height 15, i.e. **solid rock**.
+
+### Objects in the 3D view — PARTIALLY RESOLVED (2026-12-26)
+
+Read from the drawing code of `UW2.EXE` (addresses are file offsets) and checked by
+converting eight levels with `falcon/objects.py`: rooms, furniture, doors, signs and
+creatures come out where they make sense. **`Unproven`:** none of it was compared with a
+picture of the running game.
+
+**The record.** Word `+0`: id 0–8, flags 9–12, bit 13 a door's direction, bit 14 not
+drawn. Word `+2`: height 0–6 in 1/32 of a tile, heading 7–9 in steps of 45 degrees, y
+10–12, x 13–15; a thing stands at (position + .5) / 8 of its tile. Low bits of `+4`:
+quality, of `+6`: owner.
+
+**`COMOBJ.DAT`,** 11 bytes an id:
+
+| Byte | |
+|---|---|
+| 0 | height in 1/32 of a tile. Not 0 for creatures, doors, furniture, pillars; 0 for loose items, paintings, flat pictures. `IDENTIFIED`: the values fit the models' heights |
+| 1, bits 0–2 | radius, 1/8 of a tile. `IDENTIFIED` the same way |
+| 9, bits 0–1 | how it is drawn: 0 a picture, 1 a creature, 2 a model, 3 a texture on a flat model |
+
+What the original does with height and radius when somebody walks into a thing is `TBD`.
+
+**Pictures** face the eye. A texel of an item is 4/256 of a tile wide and 5/256 high, a
+creature's 3/256 both ways (handlers at `0x111D3` and `0x1124F`, projection at `0xD367`).
+Items come from `OBJECTS.GR` by id; from id 0x1C0 on, the owner chooses one of `ANIMO.GR`.
+
+**Creatures.** `AS.AN` gives each id a slot and an auxiliary palette, `CR.AN` 32 slots of 8
+animations, 8 angles and 8 frames (the last byte of 8 is how many), `PG.MP` which page
+file `CRss.pp` (octal) holds a frame. A page: 4 palettes of 32, offsets from `0x80` by the
+slot's global frame number, then width, height, anchor, type (6: 5 bits, 8: 4 bits), length,
+data. The level record's byte `0x15` holds the animation, word `0x0B` the frame. The angle is
+the creature's heading less the camera's in 1/32 turns, through a table in the program.
+
+**Models** are programs of 16-bit words: 32 offsets at `0x550E0`, counted from `0x5517A`.
+They set corners, sort by planes and paint faces with a colour and a darkness per corner, a
+texture, or nothing. The model of an id from 0x150 on stands at `0x6951A`, and five bytes a
+model at `0x6947A` say where its colours come from: how many it has, a texture of `TMOBJ.GR`
+or of the wall, whether it turns with the heading. Darkness goes from 0 to 15 through
+`LIGHT.DAT`; 14 is the most a corner's own gives.
+
+**Doors** (ids 0x140–0x14F): bits 0–2 are the kind. 0–5 show a picture of `DOORS.GR`, 6 is
+a portcullis that rises, 7 a secret door with the wall's texture. The low flags hold the
+state, 4 is open; a leaf turns 22.5 degrees a state, and bit 13 says to which side.
+
+**Bridges** (0x164) can be walked on: their top is a floor. Wall plates (0x16E, 0x16F) stand
+upright on a tile's edge with a wall's texture; signs and levers hang in exactly their plane.
+Some plates overlap in one plane; which of them the original shows is `TBD`.
+
+`TBD`: ghosts, hanging ice and the shadows under creatures use a few purple entries of the
+palette that look wrong as they are. They are probably blended with what is behind them.
 
 ## `LEV.ARK` — level archive — container shape holds, grid layout does NOT — PARTIALLY RESOLVED (2026-08-21, container superseded above)
 

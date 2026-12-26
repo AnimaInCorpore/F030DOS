@@ -95,3 +95,43 @@ cull_end
 	clr	a
 	move	a,x:(r4)
 	jmp	<build
+;;; texels
+	move	#>$8,y0			; U and V come in quarters of a texel,
+	jclr	#F_HOLE,x:<flags,planes_quarters
+	move	#>$10,y0		; in halves with see-through ones
+planes_quarters
+	move	#>$200000,y1
+;;; bias
+	move	x:<kbias,y1		; half a unit more, but not at the edge of a
+	jclr	#F_HOLE,x:<flags,shade_bias	; picture that can be near
+	move	#0,y1
+shade_bias
+;;; code
+	move	#>C_TRI<<16,b
+	jclr	#F_HOLE,x:<flags,newtri_code
+	move	#>(C_TRI+40)<<16,b	; C_HOLE in draw_persp.s
+newtri_code
+;;; through
+; The row of a triangle that hides nothing: what is free of it goes to Y:lv, and
+; the mask stays as it is.  X1 = its pixels in the first word, N1 = those to come.
+wl_through
+	move	y:(r0)+,x0
+	tfr	x1,a	x:<runk,b
+	and	x0,a
+	move	a1,y0
+	or	y0,b	a1,y:(r6)+
+	eor	x1,a	b1,x:<runk
+	or	y1,a	n1,b
+	move	a1,y1
+	tst	b	x:<kn24,x0
+	jeq	<wl_joined
+	tfr	b,a
+	cmp	x0,a
+	tgt	x0,a
+	sub	a,b	x:<ktabe,x0
+	add	x0,a	b1,n1
+	move	a1,r4
+	nop
+	move	y:(r4),x1
+	jmp	<wl_through
+

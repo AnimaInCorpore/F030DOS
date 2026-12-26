@@ -1576,7 +1576,19 @@ disagree by construction. *(CMN, 2026-10-07.)*
 - **A grid needs no sorting.** Seen from one tile, rays only leave through sides that
   face away, so a queue over the open sides visits tiles front to back. With the
   columns each opening leaves, this took a 16 MHz 68030 6 to 16 ms a picture, up to 42 in
-  wide halls. Hatari only. Evidence: UW `analysis/falcon-3d.md`, UW2 `falcon/walk.s`.
+  wide halls. Looking up and down as a shift of the horizon keeps upright edges upright,
+  so this search still holds, at no cost. Hatari only. Evidence: UW
+  `analysis/falcon-3d.md`, UW2 `falcon/walk.s`.
+- **Things in a grid: cut them at the tile's sides.** Then the front-to-back order of the
+  tiles holds for them too, and inside a tile a small tree of planes made on the PC gives
+  the order. See-through pictures only read the mask of covered pixels; the 68030
+  keeps their spans and draws them last, farthest first. A castle with 420 objects cost
+  12 ms on top of 121 at 256x240. Hatari only. Evidence: UW `analysis/falcon-3d.md`, UW2
+  `falcon/things.py`.
+- **Look at what the tests look at.** Walks with random keys passed every check in UW2 and
+  had stayed in one closed room; a test way hardly met a creature. Tests that start before a
+  door, push against furniture or look at one object each found six faults. Print how many
+  doors, things and tiles a test touched beside its result.
 - **A DSP program that uses all of X memory takes TOS's loader with it.** TOS
   4.02 keeps the code behind `Dsp_LoadProg` and `Dsp_ExecProg` at
   P:$7EA9-$7F40, which is X:$3EA9-$3F40. `Dsp_ExecBoot` neither needs it nor
