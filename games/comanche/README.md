@@ -34,8 +34,10 @@ source-selection record is `analysis/functions/falcon-attract.md`: the DOS
 route was traced first with QEMU TCG `exec,nochain`. Later slices added menus,
 live command keys, weapons/damage, mission-end and pilot/briefing logic, and
 the digital effect layer. Their existence does not certify a complete playable
-mission or close the implementation-wide DOS-fidelity gates. The DSP terrain
-renderer remains dormant; the DSP plays the music only in an `OPL2=1` build.
+mission or close the implementation-wide DOS-fidelity gates. The stock 68030
+build draws the high-detail terrain with the DSP, byte for byte the CPU
+renderer's picture, which stays the reference and the fallback. In an `OPL2=1`
+build the DSP plays the music instead.
 Nothing has run on a real Falcon yet: `HWTEST=1` builds an image that writes a
 measurement report, and [docs/HARDWARE-TEST.md](docs/HARDWARE-TEST.md) is the
 procedure for the 68060 image's first hardware run.
@@ -108,7 +110,7 @@ default build has no synthesiser, so only the digital effects sound; an
 (linked from `../F030OPL2`, GPL-3.0, not part of this repository), with the
 effects mixed into its stream. Physical Falcon audio remains unproven. This later-phase
 work does not broaden the first silent playable acceptance scope; networking
-remains deferred and DSP terrain acceleration remains dormant.
+remains deferred.
 
 The shared checkpoint comparator now rejects missing fields on both sides.
 Its retained JavaScript/DOS DEMO1 comparison passes 284 records; cached native
@@ -129,23 +131,26 @@ The port is deliberately split into three layers:
 
 | Area | Responsibility |
 |---|---|
-| `src/` | CPU attract and live/menu/combat/debrief extensions, plus digital effects; DSP remains dormant |
+| `src/` | CPU attract and live/menu/combat/debrief extensions, plus digital effects; the DSP terrain (`terrdsp.s`, `dsp/terrain.asm`) |
 | `tools/` | Falcon build/run harness, DSP build wrapper, framebuffer capture, and generic DOS RE helpers |
 | `reference/f030f29/` | Copied F29 Retaliator source and documentation used as comparison material; it is not part of the Comanche build |
 
-The planned frame path is:
+A frame of the stock 68030 build:
 
-1. The 68030 reads input, advances game state, and prepares camera parameters.
-2. The 68030 submits one compact frame command to the DSP through the Falcon
-   host interface.
-3. The DSP ray-marches the heightmap, applies the VoxelSpace occlusion buffer,
-   and produces terrain pixels or column spans.
-4. The 68030 presents the completed back buffer through VIDEL and draws the
-   HUD, objects, and other non-terrain elements.
+1. The 68030 reads input, advances game state, and sends the camera's 250
+   terrain rings to the DSP through the host port.
+2. The DSP walks the rings and rules out the samples that cannot show. For the
+   others it asks the 68030 for the map cell, projects it, and returns the
+   visible spans.
+3. The 68030 paints the spans straight into the back buffer, each row already
+   shifted by the roll, then the sky where the terrain leaves it in sight. It
+   asks the DSP for the horizons its objects can stand behind, draws
+   the objects, the cockpit and the HUD, and presents the back buffer through
+   VIDEL.
 
-The DSP design assumes optional expanded X/Y memory for local heightmap and
-colour-map data. The CPU renderer remains the correctness reference and the
-runtime fallback when the DSP is unavailable.
+The CPU renderer draws the terrain at medium and low detail and whenever the
+DSP or 2 MB of memory is missing. The design, the figures and the checks are in
+[docs/DSP-EXECUTION-PLAN.md](docs/DSP-EXECUTION-PLAN.md).
 
 ## Build and run
 
@@ -162,10 +167,6 @@ runtime. It renders the authored opening sequence and recorded terrain flight,
 but does not provide speculative live flight controls or a synthetic
 terrain/object fallback.
 
-The Falcon CPU-only source tree is active, so the Falcon build/run commands
-below assemble and run the traced attract slice. DSP commands remain separate
-and are not part of this supported link.
-
 Run these commands from Git Bash or another POSIX-like shell because the build
 scripts are Bash scripts:
 
@@ -180,18 +181,10 @@ DOSBox, and the DSP56001 assembler tools. Hatari also needs the MSYS2 UCRT
 runtime on `PATH`; the supplied run/capture scripts set the development-machine
 path used by the copied Hatari build.
 
-The DSP build currently contains a host-interface echo/acknowledge stub. It
-does not render terrain yet, but it assembles into `release/comanche.lod` with:
-
-```bash
-bash tools/build-dsp.sh
-```
-
-Select another DSP source when experimenting:
-
-```bash
-DSP_SOURCE=src/dsp/experiment.asm bash tools/build-dsp.sh
-```
+The program build calls `tools/build-dsp.sh`, which assembles the DSP programs
+under DOSBox into `build/dsp/*.bin`. `TERRAIN_DSP=0` builds without it,
+and `DSP=off bash tools/run.sh` runs the game without a DSP. The picture is the
+same in all three.
 
 Tool paths can be overridden with `VASM`, `VLINK`, `HATARI`, `TOS`, `DOSBOX`,
 and `ASM56K`. See [docs/FALCON-TOOLCHAIN.md](docs/FALCON-TOOLCHAIN.md) for the

@@ -120,6 +120,7 @@ shake_present
         move.w  d4,d0
         or.w    d5,d0
         beq     .out
+        clr.w   page_rows_left                  ; the rows below the view move too
         move.l  a0,a2                           ; the frame
         moveq   #0,d6                           ; destination row
 .row

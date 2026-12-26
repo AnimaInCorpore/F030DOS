@@ -118,6 +118,12 @@ main
         ; multiplier and are not painted into the game surface.
         move.l  d0,last_frame
 
+        ; What the two screen buffers show below the view (render_page_rows).
+        ; Only an iteration that ends in the flip below says so again: after
+        ; anything else that paints, those rows are brought in anew.
+        move.w  page_rows_kept,page_rows_held
+        clr.w   page_rows_kept
+
         ; Screen states of the attract cycle paint the visible buffer
         ; directly and skip the flight frame entirely; its demo states
         ; return zero and fall through to the normal frame, with the
@@ -161,10 +167,8 @@ main
         ; and the reasons the two DOS steps that cannot be reproduced literally
         ; are placed where they are - lives in frame.s next to its DOS origin,
         ; rather than being spelled out here where the VBL pacing would bury it.
-        ; The DOS surface is persistent but single-buffered. Before a replay
-        ; frame starts, restore the terrain-only history into the physical work
-        ; buffer. The published buffer is post-cockpit/HUD and is not a valid
-        ; terrain source.
+        ; It paints every pixel of the view anew. The DOS surface persists below
+        ; the view, on two screen buffers here: see render_page_rows.
         bsr     frame_driver
         tst.w   exit_requested
         bne     .done
@@ -215,6 +219,9 @@ main
         ; end the run at the first bounce.
         move.l  work_screen,a0
         bsr     shake_present
+        ; The next frame draws into the buffer now displayed.
+        move.b  page_rows_held+1,page_rows_kept
+        move.b  page_rows_left+1,page_rows_kept+1
         move.l  work_screen,d0
         move.l  display_screen,work_screen
         move.l  d0,display_screen
@@ -391,6 +398,9 @@ publish_screen
         rts
 
         bss
+        even
+page_rows_kept
+        ds.w    1                               ; page_rows_held of the next frame
         even
 last_frame
         ds.l    1

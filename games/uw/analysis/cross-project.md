@@ -1520,16 +1520,73 @@ disagree by construction. *(CMN, 2026-10-07.)*
   seven SCIV variants fail in both, and both Comanche checkouts lack their
   main DSP source. The passing SNES kernels' generated loader bytes also match.
   Repeat with `python3 ../ASM56000/tests/asm56000/check_f030.py` from a port.
-- **Price a DSP route by its transport before designing its kernel.** A
-  Falcon DSP kernel is only as fast as the bytes it can receive and return.
+- **Price a DSP route by its transport, after removing what need not travel.**
+  A Falcon DSP kernel is only as fast as the bytes it can receive and return.
   Count both per frame at the measured rate: host port 0.5-2.3 µs per word,
   and SSI DMA about 786 KB/s each way with the CPU asleep or about 375 KB/s in
   handshake mode with it busy (ScummVM `ssi-dma-c2p`, Hatari). CMN's terrain
-  needs 96 KB in and 54-108 KB out per frame, which caps an SSI route at
-  7-15 fps before any computation. The DSP pays where input and output are
-  small against the work, not where the work is gathering from a map it
-  cannot hold. Evidence: CMN `docs/DSP-EXECUTION-PLAN.md`, "2026-09-28: the
-  terrain stays on the CPU".
+  needs 96 KB in and 54-108 KB out per frame if every sample crosses, which
+  caps an SSI route at 7-15 fps before any computation. First ask which bytes
+  the DSP can rule out from a summary it can hold. CMN concluded from the full
+  count that a map the DSP cannot hold rules the DSP out, and was wrong: a
+  16K-word map of each 8x8 block's highest cell removes three of four samples,
+  and the rest cross the host port as address and cell while the DSP works a
+  ring behind. The terrain is 2.3 times faster in Hatari and byte-identical;
+  hardware is untested. Evidence: CMN `docs/DSP-EXECUTION-PLAN.md`,
+  "2026-12-25: the terrain on the DSP" and the September section it corrects.
+- **A DSP program that uses all of X memory takes TOS's loader with it.** TOS
+  4.02 keeps the code behind `Dsp_LoadProg` and `Dsp_ExecProg` at
+  P:$7EA9-$7F40, which is X:$3EA9-$3F40. `Dsp_ExecBoot` neither needs it nor
+  restores it. Overwrite it, and the next program that calls either function
+  waits forever. Save it before the first upload and put it back at exit (TREX
+  through its own kernel, CMN with the small boot program
+  `src/dsp/tosmem.asm`). Do that with interrupts on: `Dsp_ExecBoot` waits for
+  the 200 Hz timer and hangs at IPL 7. To test for it, start another DSP
+  program after yours. Evidence: TREX `OPTIMIZATION.md`, "TOS's DSP loader";
+  CMN `docs/DSP-EXECUTION-PLAN.md`, "2026-12-26".
+- **Paint the background last if the foreground knows its edge.** CMN filled
+  sky and ground under the whole view before the terrain, 66 ms of a 357 ms
+  frame. The terrain leaves one finished horizon per column, and painting from
+  there up gives the same bytes in 18 ms. The same frame moved 24,000 words of
+  per-ring horizons to the 68030, of which its objects read a few rows; the DSP
+  now keeps a change log and sends the rows asked for. Evidence: CMN
+  `docs/DSP-EXECUTION-PLAN.md`, "2026-12-26: the sky and the horizons".
+- **Draw into the place a later copy would move it to.** CMN copied its whole
+  view once more to roll it, 55 ms of a 278 ms frame. Now the span list carries
+  final addresses, and level frames copy nothing. Three things made it pay: the
+  rows in which a column stays in sight are the DSP's clip range, so hidden
+  spans are never sent; the DSP looks the row up while it works, since the same
+  lookup on the 68030 lost half of the gain; and rare spans that cross a step
+  are marked for a slow path. Rows that no frame changes are copied into each
+  screen buffer once. Evidence: CMN `docs/DSP-EXECUTION-PLAN.md`,
+  "2026-12-26: drawing with the row shear".
+- **Do not restore what the next frame covers anyway.** CMN copied 72 rows of
+  console art back under its cockpit in every frame, 16 ms, though each
+  instrument is opaque and stands still. It now keeps one state per screen
+  buffer (unknown, art with instruments, art alone) and copies nothing in a
+  normal cockpit frame. Writers that can leave their usual place report it, and
+  the whole area comes back then. To test such rules, also build variants that
+  each lack one of them and demand that the picture comparison fails: twice it
+  did not, because the test flight never got there. Evidence: CMN
+  `docs/DSP-EXECUTION-PLAN.md`, "2026-12-26: the cockpit's rows below the view".
+- **Compare two builds by their finished pictures, not by one routine.** Tie
+  timer-driven random numbers and blink clocks to the frame count in both test
+  builds, replay the same input, and store a checksum per row before each flip.
+  CMN's first run differed only in an explosion, whose animation follows the
+  timer interrupt; with that tied down, 1,620 pictures compared equal. Force
+  what recordings lack: views, menus, shakes, page changes. Evidence: the same
+  section.
+- **Check that a random test case tests something.** CMN's random cameras drew
+  byte-identical pictures 128 times out of 128, and 57 of a like-made set were
+  inside a mountain, where the first ring fills every column. Print a checksum
+  or a coverage count for each case: a value that repeats is the warning.
+- **Keep a Hatari command file below 16 CPU breakpoints** (F030Arcade
+  a305097b). The list has room for 16 and moves when it grows. When a
+  breakpoint's own `:file` adds the one too many, the list moves while it is
+  being walked, and Hatari dies of an access violation without a message.
+  Hatari also drops one of two symbols that share an address, and refuses a
+  breakpoint on it. Put a `nop` between two such labels, and look for `ERROR`
+  in the log.
 - **Reading rendered digits at thumbnail scale.** F29's debug font is 4×5
   pixels; screenshots produced real misreadings — "913" for "013", "12352" for
   "12952" — that looked exactly like plausible bugs. Crop and upscale before

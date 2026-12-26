@@ -14,6 +14,8 @@
 ;                   VBLs each frame took (1..8, more)
 ;   the music       OPL2 builds: whether the DSP stream ran, its periods
 ;                   against the elapsed time, refill protocol errors
+;   the terrain     TERRAIN_DSP builds: whether the DSP drew it to the end, or
+;                   why the 68030 did
 ;
 ; Entry points: hwtest_begin (end of init, supervisor), hwtest_loop (head of
 ; the main loop), hwtest_frame (after each flight frame is published),
@@ -28,9 +30,15 @@
     ifne HWTEST
 
         global  hwtest_begin, hwtest_loop, hwtest_frame, hwtest_end, hwtest_write
-        xref    frame_count, demo_active, _main, snd_opl_mode
+        xref    frame_count, demo_active, _main
     ifne OPL2
-        xref    opl_host_periods, opl_host_errors
+        xref    opl_host_periods, opl_host_errors, snd_opl_mode
+    endc
+    ifnd TERRAIN_DSP
+TERRAIN_DSP = 0
+    endc
+    ifne TERRAIN_DSP
+        xref    terrain_dsp_state, terrain_dsp_why
     endc
 
 HW_KINDS        = 2                     ; 0 attract flight, 1 live flight
@@ -152,8 +160,8 @@ hwtest_end
     ifne OPL2
         move.l  opl_host_periods,hw_p1
         move.l  opl_host_errors,hw_errors
-    endc
         move.w  snd_opl_mode,hw_opl
+    endc
         rts
 
 ; ------------------------------------------------------------------ write
@@ -441,6 +449,20 @@ hwtest_write
         bsr     put_str
     endc
 
+    ifne TERRAIN_DSP
+        ; terrain: 0 the DSP was never asked, then terrain_dsp_why's reasons
+        lea     t_terrain,a0
+        bsr     put_str
+        lea     t_byhost,a0
+        move.w  terrain_dsp_why,d0
+        tst.w   terrain_dsp_state
+        ble.s   .by_host
+        lea     t_bydsp,a0
+        moveq   #0,d0
+.by_host
+        bsr     put_nth
+    endc
+
         ; HWTEST.TXT
         Fcreate hw_name,#0
         tst.l   d0
@@ -605,6 +627,15 @@ t_of            dc.b    " s of sound in ",0
 t_secs2         dc.b    " s, protocol errors ",0
 t_errors        dc.b    13,10,0
 t_nobuild       dc.b    "not an OPL2 build",13,10,0
+            ifne TERRAIN_DSP
+t_terrain       dc.b    13,10,"[terrain]",13,10,0
+t_bydsp         dc.b    "high detail drawn by the DSP",13,10,0
+t_byhost        dc.b    "drawn by the 68030: no map was loaded",13,10,0
+                dc.b    "drawn by the 68030: no DSP, or another program holds it",13,10,0
+                dc.b    "drawn by the 68030: no 2 MB of ST-RAM free",13,10,0
+                dc.b    "drawn by the 68030: the DSP did not answer its boot",13,10,0
+                dc.b    "drawn by the 68030: the DSP stopped answering in a frame",13,10,0
+            endc
         even
 hw_cookie_ids   dc.b    "_CPU_MCH_VDO_FPUCT60_SND"
                 dc.l    0

@@ -564,9 +564,8 @@ view_rerun_frame
         move.b  d0,player_altitude
         move.l  (sp)+,flt_y                     ; 000196F1
         move.l  (sp)+,flt_x                     ; 000196F7
-        ; The DOS surface persists between frames because it is the only one,
-        ; and frame_driver draws into that persistent surface itself, so the
-        ; repeat marches over the previous pass's terrain without a restore.
+        ; The repeat paints every pixel of the view again, and brings in the
+        ; rows below it that the console load above has changed.
         jsr     frame_driver                    ; 000196FD -> 0000D3C0
         rts
 

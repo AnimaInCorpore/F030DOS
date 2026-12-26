@@ -52,9 +52,9 @@ GAMES = [
      "flights, sound banks and missions from the other files. COMANCHE.MNU selects the "
      "detail level as in DOS: the shipped file says MEDIUM; the development builds stage a copy set to HIGH.  "
      "COMANCHE.TXT is the guide: installation, setup and the keys.",
-     "the attract cycle, menus, briefing, live flight, combat and debrief on the CPU renderer; all 20 mission starts "
-     "equal the original's; this 68030 program plays the sound effects, not the music (that is COMAN060.TOS); not "
-     "certified against the DOS original, the DSP renderer is dormant, never run on a real Falcon"),
+     "the attract cycle, menus, briefing, live flight, combat and debrief; the DSP draws the high-detail terrain, "
+     "the 68030 without it; all 20 mission starts equal the original's; this 68030 program plays the sound effects, "
+     "not the music (that is COMAN060.TOS); not certified against the DOS original, never run on a real Falcon"),
     ("comanche060", "Comanche: Maximum Overkill (1992), 68060 image with music",
      [("release/68060/comanche.tos", "COMAN060.TOS"), "release/68060/OPLDATA.BIN"],
      ["assets/extracted/comanche_hdd", "re/unpacked"],

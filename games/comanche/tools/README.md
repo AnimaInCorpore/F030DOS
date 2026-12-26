@@ -171,7 +171,7 @@ TARGET_CPU=68060 bash tools/build-run.sh
 - The former `render-node-reference.js` and `read-telemetry.py` were removed as
   misleading parity tools: they contained synthetic camera/colour data and
   telemetry pixels, not DOS behaviour.
-- `build-dsp.sh` assembles a DSP56001 source through the local DOSBox copy.
+- `build-dsp.sh` assembles the DSP56001 programs through the local DOSBox copy.
 - The former `gen_menu_font.py` was removed: its 5x7 glyphs were invented.
   `prepare-original-test.py:emit_menu_font` extracts the game's own `KF4b`
   font instead.

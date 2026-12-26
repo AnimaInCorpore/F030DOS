@@ -74,6 +74,10 @@
         ; with the tables there, and render_horizon_for_depth is the
         ; routine that reads what they build.
         xref    render_rebuild_horizons
+        ifne TERRAIN_DSP
+        xref    terrain_dsp_tables
+        global  dtl_file
+        endc
         xref    terrain_lowres, sky_enabled
 
 ; The file is one dword of count and five 1000-byte tables.
@@ -287,6 +291,9 @@ dtl_rebuild
         bsr     dtl_copy_swap
 
         bsr     dtl_build_pages
+        ifne TERRAIN_DSP
+        jsr     terrain_dsp_tables              ; terrdsp.s, from the same pages
+        endc
         bsr     render_rebuild_horizons
         bra     .done
 .bad

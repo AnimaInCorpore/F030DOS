@@ -43,7 +43,8 @@ SKY_STRIP_STEP = 65536                         ; one 16.16 strip per column
         global  render_ring_occlusion, render_target
         global  render_scene, render_background, render_reset_surface
         xref    flt_crash_drop, console_draw_rows, sky_rgb
-        global  render_copy_surface, render_restore_history
+        xref    view_variant, mfd_page_left
+        global  render_copy_surface, render_restore_history, render_clear
         global  render_store_history, render_history_console, terrain_history
         global  sin_table
         global  object_octant_table, object_bearing_correction
@@ -57,14 +58,22 @@ SKY_STRIP_STEP = 65536                         ; one 16.16 strip per column
         global  ring_silhouette, render_page_anchor
         global  backdrop_dy, backdrop_base, render_row_shear, render_nolock_capture, mfd_nolock_buf
         global  margin_left, margin_right
+        global  render_view_shift, render_view_rows, render_page_rows
+        global  view_rows, view_cols, view_shift, view_moved, view_steady
+        global  view_sheared, page_rows_held, page_rows_left
+        global  page_rows_note, render_panel_rows
         global  mfd_march_target_view, mfd_view_occl
         global  mfd_target_silhouette
         global  mfd_view_sin, mfd_view_cos
         global  ring_mul_q31_raw, sine_q31
-        global  terrain_lowres, sky_enabled
+        global  terrain_lowres, sky_enabled, sky_paint
         global  ring_maprow, MAP_COLOUR_DELTA
         ifeq TARGET_CPU-68060
         xref    render_terrain_060
+        endc
+        ifne TERRAIN_DSP
+        xref    render_terrain_dsp, terrain_dsp_rows, terrain_dsp_want
+        global  render_terrain_ring             ; when the DSP stops in a frame
         endc
 
         include "inc/colbase.s"
@@ -168,13 +177,11 @@ render_restore_history
         bsr     render_copy_surface
         rts
 
-; Save the terrain-only surface after terrain composition, before objects and
-; cockpit/HUD drawing. This is the Falcon representation of DOS's persistent
-; single surface.
+; Save the seeded surface at the screen-to-flight boundary (render_reset_surface).
+; Afterwards only its rows below the view persist (render_history_console,
+; render_page_rows): every frame paints the view anew.
 ; In: a0 = source work surface.
-; DOS: flat 00016EC0-00017579's single persistent surface, captured at the
-; point 0000D40E transfers it to the visible page - after the object draw
-; pass and before the cockpit.
+; DOS: flat 00016EC0-00017579's single persistent surface.
 ; DOS symbol: inside sub_00016E41
 ; Record: analysis/functions/falcon-attract.md#terrain-renderer
 ; Port: saves the logical terrain surface out of the physical work buffer.
@@ -217,6 +224,8 @@ render_store_history
 ; Status: ported; verified against the DEMO1 record 245 fixed-camera pair.
 render_history_console
         clr.l   flt_crash_drop                  ; 0001687D's first instruction: [00019DC4] = 0
+        clr.w   page_rows_held                  ; no screen buffer shows it yet
+        clr.w   page_rows_left
         move.l  a0,-(sp)
         lea     terrain_history,a0
         move.w  d3,-(sp)
@@ -263,8 +272,8 @@ render_reset_surface
         move.l  d2,(a0)+
         dbra    d0,.seed
         bsr     render_clear
-        ; The two physical buffers are seeded at the transition, but all
-        ; replay frames share this one terrain history thereafter.
+        ; The two physical buffers are seeded at the transition, but the rows
+        ; below the view come from this one page thereafter.
         move.l  render_target,a0
         bsr     render_store_history
         ; 0000699E: the pass entry's console load is followed by 0001687D, which
@@ -298,6 +307,14 @@ render_scene
         ; for variants 6 and 7 MOVES the camera this frame marches from - and
         ; ends in the backdrop's slope, offset and 192-column horizon walk.
         bsr     view_basis_build
+        bsr     render_view_shift
+        ifne TERRAIN_DSP
+        jsr     render_terrain_dsp              ; terrdsp.s, the same picture
+        tst.w   d0
+        beq.s   .drawn
+        endc
+        moveq   #0,d0
+        bsr     render_view_rows
         bsr     render_clear
     ifne PARITY_TILE
         ; The parity build renders with the DSP kernel's own arithmetic and
@@ -309,6 +326,17 @@ render_scene
         else
         bsr     render_terrain_ring
         endc
+    endc
+.drawn
+    ifne TERRAIN_DSP
+    ifne MARCHER_ORACLE
+        lea     terrain_dsp_want,a0             ; the whole archive, for the diff
+        move.w  #TERRAIN_DSP_RINGS-1,d0
+.all
+        st      (a0)+
+        dbra    d0,.all
+        jsr     terrain_dsp_rows
+    endc
     endc
         rts
 
@@ -778,8 +806,10 @@ backdrop_build
 ; 0x2C/0xAC/0x2D/0xAD, which in the flat numbering the port uses is flat column
 ; 0x38 + x for panel pixel x. The port's screen column of flat column n is
 ; (n - 16) * 2, and its screen row is 213 minus the surface row, so panel pixel
-; (x, r) is the finished pixel at screen (80 + 2x, 51 + 2r). Taken before
-; render_row_shear because the surface the DOS copy reads is the unsheared one.
+; (x, r) is the finished pixel at screen (80 + 2x, 51 + 2r). The surface the DOS
+; copy reads is the unsheared one, so it is taken before render_row_shear, and
+; through view_rows, which undoes a shear the DSP path has already drawn with.
+; Only the cockpit shows it: frame_driver does not call this in other views.
 ; DOS: flat 000079F0-00007A94 (the copy), 00007868 (the gate).
 ; DOS symbol: sub_000079F0
 ; Record: analysis/functions/falcon-attract.md#frame-driver
@@ -789,18 +819,18 @@ backdrop_build
 ; Status: ported; checked against DEMO1 record 370.
 render_nolock_capture
         movem.l d0-d2/a0-a2,-(sp)
-        move.l  work_screen,a0
-        lea     51*SCREEN_STRIDE+80*2(a0),a0
+        lea     view_rows+51*VIEW_ROW+VIEW_AT,a0
         lea     mfd_nolock_buf,a1
         moveq   #44-1,d1
 .row
-        move.l  a0,a2
+        move.l  (a0),a2
+        lea     TERRAIN_VIEW_FIRST*4+80*2(a2),a2
         moveq   #80-1,d0
 .pixel
         move.w  (a2),(a1)+
         addq.l  #4,a2
         dbra    d0,.pixel
-        lea     2*SCREEN_STRIDE(a0),a0
+        lea     2*VIEW_ROW(a0),a0
         dbra    d1,.row
         movem.l (sp)+,d0-d2/a0-a2
         rts
@@ -843,38 +873,123 @@ render_nolock_capture
 ;   00007AA0 (the copy).
 ; DOS symbol: inside sub_00007D25 / sub_00006FEF / sub_00007AA0
 ; Record: analysis/functions/falcon-attract.md#terrain-renderer
-; Port: copies the persistent surface into work_screen, each terrain row shifted
-;   by its record's flat column.
+; Port: moves each row of the view by its record's flat column, in the screen
+;   buffer; on a 68060 while it copies the row there. When the DSP path has
+;   drawn the rows in their places (view_sheared), nothing is left to do.
 ; Preserved: the record formula, the row-to-record mapping, 12 as the neutral
 ;   column, and that terrain, sky and objects shift together while the cockpit
 ;   drawn afterwards does not.
 ; Kind: adapted - chunky true-colour surface.
 ; Status: ported; checked against DEMO1 record 20.
 render_row_shear
-        movem.l d0-d7/a0-a6,-(sp)
-        lea     terrain_history,a0              ; the surface the frame drew
-        move.l  work_screen,a3                  ; the physical buffer
-        lea     margin_left,a1
+        tst.w   view_sheared
+        bne     .none
+    ifne VIEW_IN_PLACE
+        tst.w   view_moved
+        beq     .none
+    endc
+        movem.l d1-d2/d7/a0-a6,-(sp)
+        move.l  render_target,a0                ; the surface the frame drew
+        move.l  work_screen,a3                  ; the physical buffer, or the same
+        lea     margin_left+16*4,a1             ; the left margin's end
         lea     margin_right,a2
-        lea     backdrop_dy,a4
-        move.w  backdrop_base,d6
-        moveq   #0,d7                           ; screen row y
+        lea     view_shift,a4
+        move.w  #TERRAIN_VIEW_ROWS-1,d7
 .row
-        cmpi.w  #TERRAIN_VIEW_ROWS,d7
-        bhs.s   .plain
-        move.w  #183,d0
-        sub.w   d7,d0                           ; c = 183 - y
-        add.w   d0,d0
-        move.w  0(a4,d0.w),d1                   ; dy[c]
+        ; dest[x] = src[x + 2*delta] over [margin 16 | window 160 | margin 16]
+        ; columns, a column a long. A window that starts delta columns in takes
+        ; the rest of the row from the right margin; one that starts before the
+        ; row takes its head from the left one. Either way the copy runs away
+        ; from the pixels it still has to read.
+        move.w  (a4)+,d1                        ; delta columns
+        beq.s   .level
+        bmi.s   .left
+        lea     (a0,d1.w*4),a5                  ; the window starts delta in
+        move.l  a3,a6
+        move.w  #SCREEN_WIDTH/2-1,d2
+        sub.w   d1,d2                           ; 160 - delta longs from the row
+.copy_row_r
+        move.l  (a5)+,(a6)+
+        dbra    d2,.copy_row_r
+        move.l  a2,a5                           ; and delta from the right margin
+        subq.w  #1,d1
+.copy_margin_r
+        move.l  (a5)+,(a6)+
+        dbra    d1,.copy_margin_r
+        bra.s   .next
+.left
+        lea     SCREEN_STRIDE(a0,d1.w*4),a5     ; e = -delta columns before the row
+        lea     SCREEN_STRIDE(a3),a6
+        move.w  #SCREEN_WIDTH/2-1,d2
+        add.w   d1,d2                           ; 160 - e longs from the row
+.copy_row_l
+        move.l  -(a5),-(a6)
+        dbra    d2,.copy_row_l
+        move.l  a1,a5                           ; and the last e of the left margin
+        not.w   d1                              ; e - 1
+.copy_margin_l
+        move.l  -(a5),-(a6)
+        dbra    d1,.copy_margin_l
+    ifne VIEW_IN_PLACE
+.level
+    else
+        bra.s   .next
+.level
+        move.l  a0,a5
+        move.l  a3,a6
+        move.w  #SCREEN_WIDTH/2-1,d2
+.copy_level
+        move.l  (a5)+,(a6)+
+        dbra    d2,.copy_level
+    endc
+.next
+        lea     SCREEN_STRIDE(a0),a0
+        lea     SCREEN_STRIDE(a3),a3
+        lea     SCREEN_STRIDE(a1),a1
+        lea     SCREEN_STRIDE(a2),a2
+        dbra    d7,.row
+        movem.l (sp)+,d1-d2/d7/a0-a6
+.none
+        rts
+
+; This frame's row shear: how far each row of the view moves, and in which rows
+; each source column is in sight after that. A column c lands at c - 16 - delta
+; of its row's 160, so only 0..31 and 160..191 can be out of sight, and k and
+; 160 + k share the rows between them.
+; Out: view_shift, view_moved, view_steady, view_cols. Keeps every register.
+; DOS: flat 00007DC3-0000968A (records), 00006FEF-000070DF (row -> record).
+; DOS symbol: inside sub_00007D25 / sub_00006FEF
+; Record: analysis/functions/falcon-attract.md#terrain-renderer
+; Port: evaluates the displacement records before the frame is drawn.
+; Preserved: the record formula and the row-to-record mapping, see
+;   render_row_shear.
+; Kind: adapted - chunky true-colour surface.
+; Status: ported; checked against DEMO1 record 20.
+render_view_shift
+        movem.l d0-d7/a0-a3,-(sp)
+        lea     view_counts,a1
+        moveq   #33-1,d0
+.clear
+        clr.w   (a1)+
+        dbra    d0,.clear
+        lea     view_counts+16*2,a1             ; the count of shift 0
+        lea     backdrop_dy+184*2,a0            ; row y reads record 183 - y
+        lea     view_shift,a2
+        move.w  backdrop_base,d6
+        moveq   #0,d5                           ; rows that move
+        moveq   #-1,d4                          ; steps up, less the first row's
+        moveq   #0,d2                           ; steps down
+        moveq   #-100,d3                        ; the row before
+        move.w  #TERRAIN_VIEW_ROWS-1,d7
+.row
+        move.w  -(a0),d1                        ; dy[c]
         sub.w   d6,d1
         addi.w  #$30,d1                         ; v = 0x30 + (dy - base)
         asr.b   #2,d1                           ; flat column F = floor(v / 4), v as a signed byte
         subi.b  #12,d1
-        beq.s   .plain                          ; the flat mapping
         ext.w   d1                              ; delta columns
-        ; The window slides over the whole 192-column surface. Sixteen columns
-        ; either side exist (margin_left/right); a larger delta would read past
-        ; them and is held at the edge.
+        ; Sixteen columns either side exist (margin_left/right); a larger delta
+        ; would read past them and is held at the edge.
         cmpi.w  #16,d1
         ble.s   .cap_hi
         moveq   #16,d1
@@ -883,65 +998,237 @@ render_row_shear
         bge.s   .cap_lo
         moveq   #-16,d1
 .cap_lo
-        ; dest[x] = src[x + 2*delta] over [margin 16 | window 160 | margin 16]
-        ; columns, a column a long. A window that starts delta columns in takes
-        ; the rest of the row from the right margin; one that starts before the
-        ; row takes its head from the left one.
-        move.l  a0,a5                           ; source row
-        move.l  a3,a6                           ; destination row
-        tst.w   d1
-        bmi.s   .left
-        move.w  d1,d2
-        asl.w   #2,d2
-        adda.w  d2,a5                           ; the window starts delta in
-        move.w  #SCREEN_WIDTH/2-1,d2
-        sub.w   d1,d2                           ; 160 - delta longs from the row
-.copy_row_r
-        move.l  (a5)+,(a6)+
-        dbra    d2,.copy_row_r
-        move.l  a2,a5                           ; and delta from the right margin
-        move.w  d1,d2
-        subq.w  #1,d2
-.copy_margin_r
-        move.l  (a5)+,(a6)+
-        dbra    d2,.copy_margin_r
-        bra.s   .next
-.left
-        neg.w   d1                              ; e = columns before the row
-        move.l  a1,a5
-        move.w  #16,d2
-        sub.w   d1,d2
-        asl.w   #2,d2
-        adda.w  d2,a5                           ; the last e longs of the margin
-        move.w  d1,d2
-        subq.w  #1,d2
-.copy_margin_l
-        move.l  (a5)+,(a6)+
-        dbra    d2,.copy_margin_l
-        move.l  a0,a5
-        move.w  #SCREEN_WIDTH/2-1,d2
-        sub.w   d1,d2                           ; 160 - e longs from the row
-.copy_row_l
-        move.l  (a5)+,(a6)+
-        dbra    d2,.copy_row_l
-        bra.s   .next
-.plain
-        move.l  a0,a5
-        move.l  a3,a6
-        move.w  #SCREEN_WIDTH/2-1,d2
-.copy_plain
-        move.l  (a5)+,(a6)+
-        dbra    d2,.copy_plain
-.next
-        lea     SCREEN_STRIDE(a0),a0
-        lea     SCREEN_STRIDE(a3),a3
-        lea     SCREEN_STRIDE(a1),a1
-        lea     SCREEN_STRIDE(a2),a2
-        addq.w  #1,d7
-        cmpi.w  #SCREEN_HEIGHT,d7
-        bne     .row
-        movem.l (sp)+,d0-d7/a0-a6
+        move.w  d1,(a2)+
+        beq.s   .level
+        addq.w  #1,d5
+.level
+        addq.w  #1,(a1,d1.w*2)
+        cmp.w   d3,d1
+        beq.s   .same
+        bgt.s   .up
+        addq.w  #1,d2
+        bra.s   .step
+.up
+        addq.w  #1,d4
+.step
+        move.w  d1,d3
+.same
+        dbra    d7,.row
+        move.w  d5,view_moved
+
+        ; The rows with delta <= v are the first ones when delta grows down the
+        ; screen, the last ones when it falls. The roll is a slope, so it never
+        ; does both; if it did, every column would count as in sight and the
+        ; rows would be moved after drawing.
+        moveq   #1,d6
+        tst.w   d2
+        beq.s   .steady
+        tst.w   d4
+        beq.s   .steady
+        moveq   #0,d6
+.steady
+        move.w  d6,view_steady
+        lea     view_counts,a1                  ; from delta = -16
+        lea     view_cols,a2
+        lea     view_cols+160*4,a3
+        moveq   #0,d0                           ; rows with delta <= v
+        move.w  #TERRAIN_VIEW_ROWS,d3
+        moveq   #32-1,d7                        ; v = k - 16
+.column
+        add.w   (a1)+,d0
+        tst.w   d6
+        beq.s   .all
+        tst.w   d2
+        bne.s   .falls
+        clr.w   (a2)+                           ; column k: delta <= v
+        move.w  d0,(a2)+
+        move.w  d0,(a3)+                        ; column 160 + k: delta > v
+        move.w  d3,(a3)+
+        bra.s   .placed
+.falls
+        move.w  d3,d1
+        sub.w   d0,d1
+        move.w  d1,(a2)+
+        move.w  d3,(a2)+
+        clr.w   (a3)+
+        move.w  d1,(a3)+
+        bra.s   .placed
+.all
+        clr.w   (a2)+
+        move.w  d3,(a2)+
+        clr.w   (a3)+
+        move.w  d3,(a3)+
+.placed
+        dbra    d7,.column
+        movem.l (sp)+,d0-d7/a0-a3
         rts
+
+; Where the rows of the view are drawn. In: d0.w = 0 for rows straight below
+; each other, which render_row_shear moves later; 1 for rows in their final
+; places, which holds what view_cols says is in sight and nothing else.
+; In either case source column c of row y is at VIEW_AT + 4c. The margin columns
+; of plain rows are not: see COLBASE.
+; Out: view_rows, view_sheared. Keeps every register.
+; Kind: N/A - platform replacement (an address table of the Falcon surface).
+render_view_rows
+        movem.l d0-d5/d7/a0-a2,-(sp)
+        move.w  d0,view_sheared
+        lea     view_shift+TERRAIN_VIEW_ROWS*2,a0
+        lea     view_rows+TERRAIN_VIEW_ROWS*VIEW_ROW,a1
+        move.l  render_target,a2
+        adda.l  #TERRAIN_VIEW_ROWS*SCREEN_STRIDE-TERRAIN_VIEW_FIRST*4,a2
+        moveq   #0,d3                           ; rows since the last step
+        moveq   #100,d2                         ; the row below's shift
+        move.w  #TERRAIN_VIEW_ROWS-1,d7
+.row
+        lea     -SCREEN_STRIDE(a2),a2
+        moveq   #0,d1
+        tst.w   d0
+        beq.s   .plain
+        move.w  -(a0),d1
+.plain
+        cmp.w   d2,d1
+        beq.s   .same
+        move.w  d1,d2
+        moveq   #0,d3
+.same
+        addq.w  #1,d3
+        move.w  d3,-(a1)                        ; VIEW_RUN
+        moveq   #48,d4
+        cmp.w   d4,d3
+        bge.s   .limit
+        move.w  d3,d4
+.limit
+        move.w  d4,-(a1)                        ; VIEW_LIMIT
+        lsl.w   #2,d1
+        neg.w   d1
+        lea     (a2,d1.w),a2
+        move.l  a2,-(a1)                        ; VIEW_AT
+        neg.w   d1
+        lea     (a2,d1.w),a2
+        dbra    d7,.row
+        movem.l (sp)+,d0-d5/d7/a0-a2
+        rts
+
+; The rows below the view, from the persistent page into the screen buffer. They
+; change with a console load only, so a buffer that got them once keeps them
+; until something is drawn over them. The main loop carries what each of the two
+; buffers shows from frame to frame.
+;
+; The cockpit draws there every frame, but all of it is opaque and in the same
+; place each time: both displays, the weapon panel and the scope, the labels, the
+; gauges, the three counts (HUDS 0x0A-0x13 have no transparent pixel). The next
+; cockpit frame covers it by itself, so nothing is brought in. Three things do
+; not follow that rule, and the whole page is brought in for them:
+;   - another display page: a label that was lit may not be drawn again;
+;   - a sprite, the sight line or the horizon line reaching below the view, or a
+;     mark standing over a display's edge: page_rows_note and the line writers
+;     clear page_rows_left;
+;   - the menu bar and the shake (frame.s, shake.s).
+; The target view may leave its display open: mfd_draw_panel brings in the page
+; under that one (render_panel_rows).
+; In: page_rows_held: what the work buffer shows, then what the displayed one
+;   does. Out: page_rows_left. Keeps every register.
+; DOS: flat 00006FEF-000070DF: the runs of the copy leave these rows alone.
+; DOS symbol: inside sub_00006FEF
+; Record: analysis/functions/falcon-attract.md#terrain-renderer
+; Port: brings the page's rows into a buffer that does not show them.
+; Preserved: what stands below the view.
+; Kind: adapted - double-buffer ownership.
+; Status: ported.
+render_page_rows
+        movem.l d0/a0-a1,-(sp)
+        cmpi.b  #1,view_variant
+        bne.s   .labels_same
+        move.l  mfd_page_left,d0                ; both pages and the ones before
+        cmp.l   page_rows_labels,d0
+        beq.s   .labels_same
+        move.l  d0,page_rows_labels
+        clr.w   page_rows_held                  ; either buffer may show the old ones
+.labels_same
+        moveq   #0,d0
+        move.b  page_rows_held,d0
+        beq.s   .all
+        cmpi.b  #PAGE_ROWS_CLEAN,d0
+        beq.s   .shown
+        cmpi.b  #1,view_variant
+        beq.s   .shown                          ; they are drawn over themselves
+.all
+        lea     terrain_history+TERRAIN_VIEW_ROWS*SCREEN_STRIDE,a0
+        move.l  work_screen,a1
+        adda.l  #TERRAIN_VIEW_ROWS*SCREEN_STRIDE,a1
+        move.w  #(SCREEN_HEIGHT-TERRAIN_VIEW_ROWS)*SCREEN_WIDTH/2-1,d0
+.copy
+        move.l  (a0)+,(a1)+
+        dbra    d0,.copy
+        moveq   #PAGE_ROWS_CLEAN,d0
+.shown
+        move.w  d0,page_rows_left
+        movem.l (sp)+,d0/a0-a1
+        rts
+
+; The page under one of the two displays (mfd_draw_panel).
+; In: mfd_body_offset = the display's distance from the left one. Keeps every
+;   register.
+; DOS: N/A - platform replacement: two screen buffers and one page.
+render_panel_rows
+        movem.l d0-d1/a0-a1,-(sp)
+        move.w  mfd_body_offset,d0
+        add.w   d0,d0
+        lea     terrain_history+MFD_Y*SCREEN_STRIDE+MFD_SURFACE_X*2,a0
+        adda.w  d0,a0
+        move.l  work_screen,a1
+        adda.l  #MFD_Y*SCREEN_STRIDE+MFD_SURFACE_X*2,a1
+        adda.w  d0,a1
+        moveq   #MFD_H-1,d1
+.row
+        moveq   #MFD_W/2-1,d0
+.pair
+        move.l  (a0)+,(a1)+
+        dbra    d0,.pair
+        lea     SCREEN_STRIDE-MFD_W*2(a0),a0
+        lea     SCREEN_STRIDE-MFD_W*2(a1),a1
+        dbra    d1,.row
+        movem.l (sp)+,d0-d1/a0-a1
+        rts
+
+; Called for a masked sprite that reaches below the view. In one of the known
+; places it needs nothing; anywhere else the page has to come back under it.
+; In: d1 = left, d2 = top, d4 = width, d6 = the row after its last. Keeps every
+;   register.
+; DOS: N/A - platform replacement: two screen buffers and one page.
+page_rows_note
+        movem.l d0/d3/a0,-(sp)
+        move.w  d1,d3
+        add.w   d4,d3
+        lea     page_rows_places,a0
+        moveq   #PAGE_ROWS_PLACES-1,d0
+.place
+        cmp.w   (a0),d1
+        blt.s   .next
+        cmp.w   2(a0),d2
+        blt.s   .next
+        cmp.w   4(a0),d3
+        bgt.s   .next
+        cmp.w   6(a0),d6
+        ble.s   .known
+.next
+        addq.l  #8,a0
+        dbra    d0,.place
+        clr.w   page_rows_left
+.known
+        movem.l (sp)+,d0/d3/a0
+        rts
+
+; What every cockpit frame repaints whole: left, top, right and bottom, the last
+; two exclusive.
+page_rows_places
+        dc.w    20,208,39,215                   ; the weapon's count
+        dc.w    298,178,307,185                 ; chaff
+        dc.w    298,187,307,194                 ; flares
+        dc.w    MFD_SURFACE_X,MFD_Y,MFD_SURFACE_X+MFD_W,MFD_Y+MFD_H
+        dc.w    MFD_SURFACE_X+MFD_PANEL_STEP,MFD_Y,MFD_SURFACE_X+MFD_PANEL_STEP+MFD_W,MFD_Y+MFD_H
+PAGE_ROWS_PLACES = (*-page_rows_places)/8
 
 ; ---------------------------------------------------------------------------
 ; Terrain pass.
@@ -1294,8 +1581,10 @@ TERRAIN_PAINT   macro
 ;   comparable too; the certification above stays on cockpit frames because
 ;   that is where the archive was taken.
 ;
-;   A 68060 build runs march060.s instead: the same walk and the same bytes,
-;   scheduled for that processor. This one is what it is compared with.
+;   A 68060 build runs march060.s instead, and a stock 68030 build draws high
+;   detail with the DSP (terrdsp.s): the same walk and the same bytes, scheduled
+;   for those processors. This one is what they are compared with, and what
+;   draws when the DSP cannot.
         ifne TARGET_CPU-68060
 render_terrain_ring
         movem.l d2-d7/a0-a6,-(sp)
@@ -2512,6 +2801,15 @@ par_span
         include "build/dsp_parity.s"
     endc
 
+; The rows [first, end) in which a source column is in sight. Columns 32..159
+; always are; render_view_shift writes the others.
+        data
+        cnop    0,4
+view_cols
+        rept    TERRAIN_COLS
+        dc.w    0,TERRAIN_VIEW_ROWS
+        endr
+
         bss
         even
 ; Runtime terrain buffers. resources.s fills these from D1.DTA/C1.DTA before
@@ -2524,8 +2822,8 @@ original_colour_map
 ; TERRAIN_PAINT reads a cell's colour at this distance from its height.
 MAP_COLOUR_DELTA = original_colour_map-original_height_map
         even
-; Logical copy of the DOS terrain surface. It is updated before object/HUD
-; composition and restored into whichever Falcon physical buffer is next.
+; The DOS page as far as it persists: the rows below the view. A 68060 also
+; draws the view into the rows above them, see VIEW_IN_PLACE.
 terrain_history
         ds.b    FRAME_BYTES
         even
@@ -2566,9 +2864,26 @@ margin_left
         ds.b    TERRAIN_VIEW_ROWS*SCREEN_STRIDE
 margin_right
         ds.b    TERRAIN_VIEW_ROWS*SCREEN_STRIDE
-shear_row
-        ds.b    (16+SCREEN_WIDTH/2+16)*4
+        cnop    0,4
+view_rows
+        ds.b    TERRAIN_VIEW_ROWS*VIEW_ROW
+view_shift
+        ds.w    TERRAIN_VIEW_ROWS               ; columns each row moves to the left
+view_counts
+        ds.w    33                              ; rows for each shift, -16..16
+view_moved
+        ds.w    1                               ; rows that move at all
+view_steady
+        ds.w    1                               ; the shift only grows or only falls
+view_sheared
+        ds.w    1                               ; the rows are drawn where they belong
+page_rows_held
+        ds.b    2                               ; below the view: work buffer, displayed one
+page_rows_left
+        ds.w    1                               ; and what this frame leaves there
         even
+page_rows_labels
+        ds.l    1                               ; the display pages the labels show
 ; 0001B26C's own state. Its occlusion array is the original's 0x50 bytes of
 ; stack; the cursors match the flight marcher's, which live in memory for the
 ; same reason - the column loop needs the address registers.

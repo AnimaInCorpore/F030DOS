@@ -111,13 +111,16 @@ frame_driver
         ;    it, and a safe one: the pass mutates game state, not pixels, and
         ;    the terrain command's viewpoint was latched before it runs. The
         ;    CPU-only build keeps the original order exactly.
-        ;    The terrain and the objects are drawn into the persistent logical
-        ;    surface itself, the way DOS draws into its one surface and only
-        ;    copies it - sheared, 00007AA0 - to the visible page. Until the
-        ;    copy below, work_screen names that surface, so everything the
-        ;    two passes draw lands on it and nothing is copied twice.
+        ;    DOS draws the terrain and the objects into one persistent surface
+        ;    and copies that - sheared, 00007AA0 - to the visible page. Every
+        ;    pixel of the view is painted anew each frame, so here the screen
+        ;    buffer itself is the surface, and only rows the shear moves are
+        ;    copied, in place. A 68060 draws faster into its own memory: there
+        ;    work_screen names terrain_history until the copy below.
+    ifeq VIEW_IN_PLACE
         move.l  work_screen,frame_real_work
         move.l  #terrain_history,work_screen
+    endc
         move.l  work_screen,a0
     ifne USE_DSP
         bsr     terrain_begin
@@ -151,21 +154,22 @@ frame_driver
         ;     live position - see object_view_transform for why that matters.
         bsr     object_draw_pass
 
-        ; DOS keeps one surface between frames and 00007AA0 copies it to the
-        ; visible page; only the cockpit at 0000D418 onward is drawn on that
-        ; copy. The objects are not: 000234A4 ends in `jmp 0x24b17`, so the
-        ; draw pass runs inside the same call, ahead of 0000D40E's transfer,
-        ; and its pixels are part of what persists into the next frame. Store
-        ; the history here rather than before the draw pass, which excluded
-        ; them and was justified by a note that had the boundary in the wrong
-        ; place.
+        ; 00007AA0 copies the surface to the visible page; only the cockpit at
+        ; 0000D418 onward is drawn on that copy. The objects are not: 000234A4
+        ; ends in `jmp 0x24b17`, so the draw pass runs inside the same call,
+        ; ahead of 0000D40E's transfer, and is sheared with the terrain.
         ; The window the right MFD shows when nothing is locked is taken from
-        ; the unsheared surface (00007943), then 00007AA0's copy shears every
-        ; row by its own displacement record into the physical buffer the
-        ; cockpit is drawn on.
+        ; the unsheared surface (00007943); then every row moves by its own
+        ; displacement record, unless the DSP path has drawn it there.
+        cmpi.b  #1,view_variant                 ; the cockpit is what shows it
+        bne.s   .no_window
         bsr     render_nolock_capture
+.no_window
+    ifeq VIEW_IN_PLACE
         move.l  frame_real_work,work_screen
+    endc
         bsr     render_row_shear
+        bsr     render_page_rows
 
         ; 6. Restore the viewpoint - 0000D3FC-0000D408, reverse push order.
         move.l  (sp)+,player_y
@@ -217,6 +221,7 @@ frame_driver
         ;    single-page erase this port has no counterpart for.
         cmpi.b  #1,view_variant
         bne     .no_cockpit
+        move.w  #PAGE_ROWS_COCKPIT,page_rows_left       ; unless it draws elsewhere
         bsr     hud_draw
 .no_cockpit
 
@@ -224,14 +229,20 @@ frame_driver
         ; draws it after its own cockpit pass for the same reason.
         move.l  work_screen,a1
         bsr     menu_bar_draw
+        tst.w   menu_open
+        beq.s   .out
+        clr.w   page_rows_left                  ; it covers rows below the view
+.out
         rts
 
         bss
         even
 
+    ifeq VIEW_IN_PLACE
 ; The physical work buffer, while work_screen names the persistent surface.
 frame_real_work
         ds.l    1
+    endc
 
 ; [00019DF6] - the viewer altitude latched at frame start. Named turn_input
 ; until 00024C45 showed [00019DFC] to be the altitude rather than the heading.

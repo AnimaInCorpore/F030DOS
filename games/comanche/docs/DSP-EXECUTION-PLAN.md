@@ -8,12 +8,302 @@ document, and it does not change the priority rule in
 [PORTING-PLAN.md](PORTING-PLAN.md): this is phase 7 work, resumed here because
 the CPU path is far enough along to serve as oracle and the kernel exists.
 
-The Falcon attract milestone has now been recreated as a CPU-only 68030 path.
-This document remains a later optimization plan: the DSP route is not linked
-or supported until a separate DOS route trace proves the DSP-facing boundary
-and the CPU attract path has a captured Falcon validation result.
+The DSP terrain in use is the next three sections, the newest one first.
+Everything after them is the record of earlier plans and of the first DSP
+renderer, retired on 2026-08-25.
+
+## 2026-12-26: the cockpit's rows below the view
+
+The rows below the view stay in each screen buffer, but not in the cockpit, as
+the section below left it: the instruments are drawn there, so every cockpit
+frame first copied all 72 rows from the page, 16 ms. Now it copies none.
+
+**Why nothing has to come back.** The displays, the weapon panel, the scope,
+the labels, the gauges and the three counts are opaque and stand in the same
+place each frame. A buffer that last held a cockpit frame needs no page under
+them, since the next frame covers them again. `page_rows_held` says for each of
+the two buffers what it shows: unknown, the page with the instruments, or the
+page alone.
+
+**When all 72 rows still come back:** after another display page was chosen (a
+label that was lit may not be drawn again), after the menu bar or the shake, on
+the way out of the cockpit, and after a sprite, the sight line or the horizon
+line reached below the view. The sprite writer and the two line writers report
+the last case themselves (`page_rows_note`).
+
+**The target view** is the one display page that can leave its panel open, so
+`mfd_draw_panel` brings that panel in first where it matters. With the sky on it
+is covered: the sky takes the upper 29 of the 44 rows, and the lowest horizon the
+projection pages allow, worked out for all three detail levels, puts the
+terrain's top at row 24 or above. With the sky off, or on the left display, the
+panel's 1,760 longs come back, 2.6 ms.
+
+**Speed** (Hatari 2.6.1-devel, F030Arcade a305097b, 16 MHz 68030, TOS 4.02,
+50 Hz, `--cpu-exact true`; DEMO1; interrupts included), whole frames in ms:
+
+| cockpit record | 12, before | now | 24, before | now |
+|---|---:|---:|---:|---:|
+| the rows below the view | 16.0 | 0.0 | 15.9 | 0.0 |
+| sound mixing | 69 | 62 | 102 | 101 |
+| the frame | 413 | 389 | 485 | 469 |
+
+16 ms of each are the change's own; the sound's share varies from run to run.
+Outside views do not change. The attract flights stay at 3.50 frames a second:
+only 30 of the 150 frames timed there are in the cockpit.
+
+**A fault of the section below, fixed here.** A function key pressed in an
+outside view drew the display labels over the page, and they stayed. The gate
+of `mfd_draw_labels` read a byte of the port's own that is always 1; DOS
+(000072EB) reads the view, `[00019D86]`, and draws nothing there.
+
+**Still open:** the target view on the left display (F3). DOS draws the same
+picture on either side, since 000079F0 adds `[00019CA8]`. The port draws the
+target itself, and without a lock the main view's window, on the right display
+only.
+
+**Checked** by a checksum of each of the 240 rows before every flip, against a
+build that copies all 72 rows in every frame (and has the label gate above):
+2,870 pictures, no difference. 240 of them are of the 68030 drawing alone and
+440 of the 68060 build. In 1,440, display and weapon keys, broken displays, lines
+below the view, locks, the sky switch, menus and shakes were forced on top. Four
+builds that each lack one rule (the label pages, the reports from below the view,
+the panel on the left, the panel with the sky off) do differ, so the pictures
+reach those cases.
+
+## 2026-12-26: drawing with the row shear
+
+DOS draws a level picture and rolls it while copying it to the visible page:
+each row moves sideways by its own amount. The port did the same with a copy of
+the whole screen, 55 ms a frame, in level flight too. Now nothing is copied
+that already stands in its place.
+
+**The view is drawn into the screen buffer.** Every pixel of its 168 rows is
+painted anew each frame, so no second surface has to keep them. In level flight
+that is all.
+
+**The rows below the view** change with a console load only. The main loop
+keeps track of the screen buffers that still show them (`page_rows_held`), and
+`render_page_rows` copies them only into one that does not: none in outside
+views, and 16 ms a frame in the cockpit until the section above.
+
+**In a roll the DSP path draws each row in its final place.** The roll is a
+slope, so the rows' shifts only grow or only fall down the screen.
+`render_view_shift` works them out before the frame, and with them the rows in
+which each source column is in sight. Those are the kernel's clip range now, so
+it sends no span that the shear would push off the screen. The kernel gets the
+address of each row and takes a span's from there. A span that crosses a step
+of the shear, or has more than 48 rows, carries a mark, and the 68030 writes it
+row by row. Backdrop, sprites and the right display's window use the same table
+of rows (`view_rows`).
+
+**Otherwise rows move after drawing**, inside the screen buffer and only where
+their shift is not 0: when the 68030 draws the terrain, and when the shifts go
+both ways, which a slope never does.
+
+A 68060 still draws into its own fast memory and copies 168 rows from there.
+
+**Speed** (Hatari 2.6.1-devel, F030Arcade a305097b, 16 MHz 68030, TOS 4.02,
+50 Hz, `--cpu-exact true`; DEMO1; interrupts included), whole frames in ms. The
+first two are in the cockpit; 245 and 300 are level flight:
+
+| record | 12 | 24 | 64 | 150 | 245 | 300 |
+|---|---:|---:|---:|---:|---:|---:|
+| before | 448 | 524 | 278 | 326 | 315 | 324 |
+| now | 413 | 485 | 235 | 271 | 258 | 259 |
+
+| record 64 and 150 | 64, before | now | 150, before | now |
+|---|---:|---:|---:|---:|
+| terrain, both processors, with the rows | 128 | 142 | 149 | 150 |
+| sky and ground base | 18 | 26 | 15 | 21 |
+| the shear, with its tables | 55 | 2 | 55 | 2 |
+| the right display's window, cockpit only now | 6 | 0 | 6 | 0 |
+| sound mixing | 35 | 28 | 48 | 43 |
+| objects | 30 | 31 | 46 | 48 |
+| everything else | 7 | 6 | 8 | 7 |
+| the frame | 278 | 235 | 326 | 271 |
+
+The attract flights over 40 seconds go from 2.95 to 3.50 frames a second, and
+from 1.45 to 1.50 when the 68030 draws alone. Record 64 rolls hard, over 20
+steps: 1,467 of its 6,059 spans cross one, which costs 14 ms.
+
+The first version looked every span's row up on the 68030 and lost half of the
+gain (record 64: 244 ms, record 12: 434). The DSP does it during its own work.
+
+**Checked**
+
+- The version before this one and this one flew the same recordings, with the
+  timer's random numbers and blink clock tied to the frame in both, and a
+  checksum of each of the 240 rows was compared before every flip: 1,620
+  pictures, no difference. In 360 of them all views and consoles, the menu bar
+  and the screen shake were forced on top. 360 more with the 68030 drawing
+  alone and 360 of the 68060 build: no difference.
+- The linked modules on 224 random cameras over the four map families, level,
+  rolled either way and with shifts that go both ways: equal to the CPU
+  renderer followed by `render_row_shear`.
+- Against DOS, as below with `--min-distinct 1`: 48,000 of 48,000 horizons with
+  the DSP and without.
+- The DSP hung at five places, no answer to the boot, detail changes: each
+  frame equals the CPU's. After the game's own exit a second DSP program
+  answers.
+
+The `TERRAIN_DSP=0` and 68060 programs change with this section, since they
+share the code.
+
+## 2026-12-26: the sky and the horizons
+
+Two parts of the frame did work that nobody saw. `render_clear` painted sky and
+ground base over the whole view, and the terrain then covered most of it. And
+all 250 rows of the horizon archive crossed the host port, though the objects
+of a frame read only 15 to 24 on average in the three demo flights below.
+
+**The backdrop after the terrain.** A finished column covers page rows [0, H)
+without a gap, H its last horizon, because each span starts where the one
+before ended. So `td_backdrop` (`src/terrdsp.s`) paints each column from its
+own H up, plus the rows below page row 0 in a column that is lifted that far.
+When the DSP does not draw, `render_clear` runs first as before.
+
+**The archive as a log in the DSP.** A ring changes 32 to 52 columns on
+average, so the DSP logs the changes, `row << 16 | column`, and from 96 on the
+finished row, two columns a word. A frame needs 5,200 to 9,800 words of the
+10,016 that are free from the start (9,440 with the table of rows above). The log may grow on into the ring
+positions the DSP has already used. A ring that still does not fit sends its
+row at once, and so does every ring after it. After the frame the 68030 asks
+for rows, nearest first, and the DSP replays the log up to each.
+
+**Which rows.** An object's ring follows from its depth alone, and the depth is
+final before the first object is drawn. `object_want_rows` (`src/object.s`)
+marks them, `terrain_dsp_rows` fetches them. If the DSP stops there, the 68030
+draws the frame again from the camera saved with it, before any object is on
+the surface.
+
+**Speed** (Hatari 2.6.1-devel, F030Arcade a305097b, 16 MHz 68030, TOS 4.02,
+50 Hz, `--cpu-exact true`; DEMO1; interrupts included), whole frames in ms:
+
+| | record 64, before | now | record 150, before | now |
+|---|---:|---:|---:|---:|
+| terrain, both processors, with the rows | 147 | 128 | 166 | 149 |
+| sky and ground base | 66 | 18 | 66 | 15 |
+| `render_row_shear` | 55 | 55 | 55 | 55 |
+| sound mixing | 45 | 35 | 52 | 48 |
+| objects | 30 | 30 | 46 | 46 |
+| everything else | 13 | 13 | 15 | 14 |
+| the frame | 357 | 278 | 400 | 326 |
+
+The attract flights over 40 seconds go from 2.40 to 2.95 frames a second; the
+CPU renderer gives 1.45. The horizons save less than their 43 ms, because the
+68030 now waits for the DSP about 40 ms a frame instead of 18: the DSP sets
+the pace of the terrain. Moving more of the terrain's 68030 work away gains
+nothing before the kernel gets shorter. Work that does not need the DSP could
+fill the wait.
+
+**TOS's DSP loader.** The block map fills X memory to $3FFF, and TOS keeps the
+loader behind `Dsp_LoadProg` and `Dsp_ExecProg` at X:$3EA9-$3F40. The version
+of 2026-12-25 left it overwritten: the next program that called either of them
+after the game waited forever, which a test program confirmed. Now
+`src/dsp/tosmem.asm` reads the top 512 words out before the first kernel and
+writes them back at the end. `Dsp_ExecBoot` waits for TOS's 200 Hz timer, so
+`terrain_dsp_shutdown` runs after `deinit` has interrupts on again.
+
+**Checked**
+
+- In the game, a diagnostic build drew frames with both renderers, with the
+  surface, the margins and the archive overwritten in between: 393 frames of
+  three demo flights, no difference. Each of the 7,061 rows the objects read
+  in them equals the CPU's.
+- The linked modules on 128 random cameras over the four map families: equal,
+  with sky and without. Every row was asked for in some frames, none, or a
+  random choice in others.
+- Against DOS, as below with `--min-distinct 1`: 48,000 of 48,000 horizons.
+- The DSP hung in a frame, in the replay of its log and while sending a row;
+  no answer to the boot; detail changes: each frame equals the CPU's. Without a
+  DSP or without 2 MB the CPU renderer draws, at its 1.45 frames a second.
+- After the game's own exit, a second DSP program started with `Dsp_ExecProg`
+  answers. After the version of 2026-12-25 it never does.
+- `TERRAIN_DSP=0` and the 68060 image were unchanged, byte for byte.
+
+**A correction.** The random cameras of 2026-12-25 took any altitude, and close
+to half of such cameras are inside a mountain, where every horizon is 255 after
+the first ring and nothing is tested. The cameras of this section climb until
+they see something; two of the 128 still did not.
+
+## 2026-12-25: the terrain on the DSP
+
+The stock 68030 build now draws the HIGH-detail terrain with the DSP
+(`src/terrdsp.s`, `src/dsp/terrain.asm`; `TERRAIN_DSP=1`, the default of
+`TARGET_CPU=68030` without `OPL2`). It draws `render_terrain_ring`'s picture
+byte for byte, 2.3 times faster in Hatari. It has never run on a real Falcon.
+
+**What the September section missed.** It priced a route on which all 48,000
+samples of a frame cross to the DSP. Most of them cannot rise above their
+column's horizon, and the DSP can tell which without the map: 16,384 words of
+its memory hold the highest cell of each 8x8 block, and the block's highest
+cell bounds every sample in it. In replay record 64, 11,485 samples of 48,000
+are left. Only those cross the host port, as an address out and a cell back.
+
+**The split.**
+
+| | |
+|---|---|
+| DSP | walks each ring's 192 positions, rules samples out by block, projects and tests the rest, keeps the horizon, returns clipped spans |
+| 68030 | sets up each frame's rings, answers cell addresses from a packed map (height and colour in one word, 2 MB of ST-RAM), paints the spans, stores the horizons the object pass reads (since 2026-12-26 only the rows it needs) |
+
+The DSP runs one ring behind: while the 68030 answers ring b, it finishes ring
+b-1 and walks ring b+1. Both of its lists leave by interrupt. The kernel is
+451 of the 512 words `Dsp_ExecBoot` loads (494 since 2026-12-26).
+
+**The projection stays exact.** A `.DTL` page entry equals
+`clamp((k*M*512 + C) >> 24, 0, 255)` for a 24-bit M and any C in an interval
+all 256 entries of the ring allow. `terrain_dsp_tables` finds both when it
+loads the table; if a ring has no such pair, the CPU keeps drawing. All 250
+rings of `HIGH.DTL` have one.
+
+**Speed** (Hatari 2.6.1-devel, F030Arcade a305097b, 16 MHz 68030, TOS 4.02,
+50 Hz, `--cpu-exact true`; DEMO1; interrupts included):
+
+| | CPU | DSP | |
+|---|---:|---:|---:|
+| terrain, records 10, 32, 60, 64, 68, 72, 76, 80 | 415 ms | 177 ms | 2.34x |
+| terrain, records 110, 150, 190, 230, 270, 290 | 475 ms | 214 ms | 2.22x |
+| attract flight, frames a second over 40 seconds | 1.45 | 2.40 | 1.65x |
+
+A map load takes 2.5 seconds longer, on top of 13 to 14.
+
+**What else a frame cost on that day** (record 64 to 65, 354 ms):
+
+| | ms | |
+|---|---:|---:|
+| terrain, both processors | 147 | 41% |
+| `render_clear` | 67 | 19% |
+| `render_row_shear` | 55 | 15% |
+| sound mixing | 43 | 12% |
+| objects: sorting, scaling, sprites | 27 | 8% |
+| everything else; flight and object logic is about 2 ms of it | 15 | 4% |
+
+**Checked**
+
+- In the game, 14 replay records: surface, both margins and all 250 archived
+  horizons equal the CPU renderer's.
+- The linked modules on 128 random cameras over the four map families, each
+  run changing family once: equal.
+- Against DOS: `tools/certify-marcher.py work/qemu_out/marcher-11.json --dsp emu
+  --all-columns` rebuilds the captured camera; 48,000 of 48,000 horizons equal
+  the original's archive. Captures 5 and 7 are not cockpit frames, which that
+  tool needs. The prototype matched both in a stand-alone program.
+- Fallback: no DSP, no 2 MB, a DSP that does not answer its boot, one that
+  hangs in a frame, low and medium detail. Each frame equals the CPU's. The VBL
+  handler ends a hang after three seconds.
+- `TERRAIN_DSP=0` gives the previous program, byte for byte. So does the 68060
+  image.
+
+**Open.** A real Falcon, above all the host-port timing: cells are written
+without testing TXDE, and `src/terrdsp.s` says why that should hold. `HWTEST=1`
+builds the report for it. MEDIUM and LOW detail stay on the CPU.
 
 ## 2026-09-28: the terrain stays on the CPU
+
+**Superseded on 2026-12-25 for the host port.** The figures below hold for a
+route that sends every sample. The DSP can rule out three of four first; see
+the section above. The SSI figures stand.
 
 Everything below this section is the earlier kernel plan and may change
 completely. It kept its speed by replacing the 1024×1024 map with

@@ -369,8 +369,8 @@ console_build_row_spans
 ; Status: ported; full cockpit capture remains pending.
 console_draw
         ; The rows below the terrain's 168 are on the persistent page since the
-        ; console was blitted there (render_history_console, 0001687D), and the
-        ; copy that makes the frame brings them along. Only the part of the
+        ; console was blitted there (render_history_console, 0001687D), and
+        ; render_page_rows brings them into the screen buffer. Only the part of the
         ; console that overlaps the terrain - the canopy's edges, which the
         ; shear must not move - is drawn over it each frame.
         move.w  #TERRAIN_VIEW_ROWS,d3

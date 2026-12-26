@@ -269,17 +269,35 @@ if [ "$STAGED_TERRAIN" = 1 ] && [ "$SOURCE_ID" != 1 ]; then
     exit 1
 fi
 
-# CPU-only is a source invariant for the first Falcon attract milestone. Do not
-# silently turn a later DSP experiment into a different supported executable.
+# USE_DSP and PARITY_TILE belong to the first DSP renderer, retired 2026-08-25.
 if [ "${USE_DSP:-0}" != 0 ] || [ "${PARITY_TILE:-0}" != 0 ]; then
-    echo "error: the attract milestone is CPU-only; DSP options are dormant" >&2
+    echo "error: USE_DSP and PARITY_TILE are dormant (the DSP terrain is TERRAIN_DSP)" >&2
     exit 1
+fi
+
+# The high-detail terrain on the DSP (src/terrdsp.s, src/dsp/terrain.asm), with
+# the CPU renderer as the fallback: the default of the stock 68030 build. An
+# OPL2=1 build gives the DSP to the music, and the 68060 has its own marcher.
+# TERRAIN_DSP=0 builds the CPU renderer alone; the picture is the same.
+if [ "$TARGET_CPU" = 68030 ] && [ "${OPL2:-0}" = 0 ]; then
+    TERRAIN_DSP=${TERRAIN_DSP:-1}
+elif [ "${TERRAIN_DSP:-0}" != 0 ]; then
+    echo "error: TERRAIN_DSP needs TARGET_CPU=68030 and OPL2=0" >&2
+    exit 1
+else
+    TERRAIN_DSP=0
+fi
+if [ "$TERRAIN_DSP" != 0 ]; then
+    F030ARCADE_ROOT="$F030ARCADE_ROOT" bash tools/build-dsp.sh || {
+        echo "error: the DSP kernel did not build; TERRAIN_DSP=0 builds without it" >&2
+        exit 1
+    }
 fi
 # MARCHER_ORACLE pins the camera to a captured DOS cockpit frame so the
 # marcher's own silhouette can be diffed against the original's archive.
 # It is a diagnostic build and never a game one - it freezes the camera.
 MARCHER_ORACLE=${MARCHER_ORACLE:-0}
-VASMDEFS="-DTARGET_CPU=$TARGET_CPU -DUSE_DSP=0 -DPARITY_TILE=0 -DMARCHER_ORACLE=$MARCHER_ORACLE -DMUSIC_CHIP=${MUSIC_CHIP:-0} -DOPL2=${OPL2:-0} -DHWTEST=${HWTEST:-0}"
+VASMDEFS="-DTARGET_CPU=$TARGET_CPU -DUSE_DSP=0 -DPARITY_TILE=0 -DMARCHER_ORACLE=$MARCHER_ORACLE -DMUSIC_CHIP=${MUSIC_CHIP:-0} -DOPL2=${OPL2:-0} -DHWTEST=${HWTEST:-0} -DTERRAIN_DSP=$TERRAIN_DSP"
 
 # start.s comes first when present - vlink places the first object at the TEXT
 # base and the entry point has to sit there for the TOS startup header.
@@ -289,7 +307,8 @@ if [ -f src/start.s ]; then
 fi
 # HWTEST=1 adds src/hwtest.s's report (HWTEST.TXT at exit) for testing on
 # real hardware; it links last with krl and sound and is empty otherwise.
-# march060 (the 68060's terrain marcher; empty for a 68030) links with them.
+# march060 (the 68060's terrain marcher; empty for a 68030) and terrdsp (the
+# DSP's; empty without TERRAIN_DSP) link with them.
 # krl and sound link last. The older modules reach each other with 16-bit
 # `bsr`s, and the text between hud and sprite is within a few hundred bytes of
 # that range; new code placed alphabetically between them pushes a branch out.
@@ -301,10 +320,11 @@ for f in src/*.s; do
     [ "$name" = krl ] && continue
     [ "$name" = sound ] && continue
     [ "$name" = march060 ] && continue
+    [ "$name" = terrdsp ] && continue
     [ "$name" = hwtest ] && continue
     SOURCES="$SOURCES $name"
 done
-for name in krl sound march060 hwtest; do
+for name in krl sound march060 terrdsp hwtest; do
     [ -f "src/$name.s" ] && SOURCES="$SOURCES $name"
 done
 

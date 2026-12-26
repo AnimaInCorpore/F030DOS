@@ -10,6 +10,12 @@
         include "inc/cpu.s"
 
         xref    snd_shutdown, music_shutdown
+    ifnd TERRAIN_DSP
+TERRAIN_DSP = 0
+    endc
+    ifne TERRAIN_DSP
+        xref    terrain_dsp_shutdown
+    endc
     ifne HWTEST
         xref    hwtest_begin, hwtest_end, hwtest_write
     endc
@@ -266,6 +272,9 @@ deinit
         jsr     vbl_remove
         move    #$2300,sr
         Vsync
+    ifne TERRAIN_DSP
+        jsr     terrain_dsp_shutdown            ; TOS's timer has to run for it
+    endc
         move    #$2700,sr
 
         lea     old_palette,a0

@@ -12,6 +12,10 @@ Do not advance this DSP path when doing so displaces a missing behavioural
 contract or CPU parity gate. Resume it after profiling identifies terrain
 ray-marching as the relevant bottleneck in the correct CPU implementation.
 
+**2026-12-25.** The stock build now draws the high-detail terrain with the DSP.
+[docs/DSP-EXECUTION-PLAN.md](docs/DSP-EXECUTION-PLAN.md) describes it; the plan
+below differs from it and is kept as the record.
+
 **Current-boundary note, 2026-08-18.** The active renderer is the recovered DOS
 terrain walk over the installed D/C assets and HIGH/MEDIUM/LOW `.DTL` tables;
 the active flight path is the recovered mission/replay integration. The old

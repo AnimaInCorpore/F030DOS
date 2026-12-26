@@ -120,8 +120,10 @@ VIDEL publication are Falcon platform adaptations.
 ## Terrain renderer
 
 DOS authority: `0000D950-0000F317`, using the recovered HIGH.DTL tables and
-the shared Q31 data. `src/render.s` is the CPU-only 250-ring/192-column
-counterpart; no DSP implementation is active in this milestone.
+the shared Q31 data. `src/render.s` is the 68030's 250-ring/192-column
+counterpart and the reference. In the stock build `src/terrdsp.s` and
+`src/dsp/terrain.asm` draw the same frame with the DSP; see the difference
+ledger, 2026-12-25.
 
 ## Resources
 
@@ -212,9 +214,9 @@ route-proven by the QEMU reports above.
 | `00024B17-000253CD` transform/sort/model draw | `src/object.s`, `src/sprite.s` | adapted - RGB565 sprite draw | ported | `#object-pass`, nonzero draw entries and HIGH.DTL scale |
 | `N/A` TOS/Falcon startup, VIDEL, VBL, linear scanout | `src/start.s`, `src/vbl.s` | replaced - platform boundary | ported | Falcon build/start path; DOS behavior is not claimed |
 
-The active build is CPU-only. `USE_DSP=0` is a source invariant for this
-milestone, not a selectable behavior flag. DSP host/kernel sources are not
-part of the supported link, and the CPU renderer is the only terrain path.
+`USE_DSP=0` is a source invariant for this milestone, not a selectable
+behavior flag: the first DSP renderer is retired. `TERRAIN_DSP` selects the
+DSP mechanism of the difference ledger's 2026-12-25 entry, not a behavior.
 
 ## Corrections of 2026-08-26
 
@@ -1510,6 +1512,44 @@ from 1.
 
 ## Difference ledger
 
+### 2026-12-25 the DSP in the stock build
+
+`render_terrain_dsp` (`src/terrdsp.s`) with the kernel `src/dsp/terrain.asm`
+draws the frame at HIGH detail in a `TERRAIN_DSP=1` image, and
+`render_terrain_ring` draws it whenever that routine declines. DOS IDs:
+0000D950-0000F317. Differences of mechanism, none of them in the output:
+
+- Samples whose 8x8 map block cannot rise above the column's horizon are not
+  read. The bound leaves out the byte wrap of the biased height (0000D9F6),
+  which can only lower a row; the test of each sample that is read applies it.
+- Height and colour come from one packed word, built after the colour map's
+  palette remap. Code that starts writing to a map in flight must update it.
+- The projection page is one multiplication and a clamp, proven equal to every
+  entry of the page when the table is loaded.
+- The horizon array lives in the DSP. Since 2026-12-26 its archive stays there
+  too, and `terrain_dsp_rows` fetches into `ring_silhouette` the rows that
+  `object_want_rows` marks: those `render_ring_occlusion` can be asked for. The
+  other rows of `ring_silhouette` are stale then.
+- Since 2026-12-26 the backdrop (00016EC0-00017579, 0001757E) is painted after
+  the terrain, by `td_backdrop`, and only where the terrain leaves it in sight.
+- Since 2026-12-26 the row shear (00007AA0) of a rolled view is drawn in rather
+  than copied: `render_view_shift` evaluates the records of 00007DC3 before the
+  frame, and spans, backdrop and sprites take each row's address from
+  `view_rows`. Columns that the shear pushes out of the window are not drawn.
+  In every 68030 image the view is drawn into the screen buffer itself, and
+  `render_row_shear` moves only rows that were drawn level.
+- The rows below the view come from the persistent page only into a screen buffer
+  that does not show them (`render_page_rows`), in the cockpit too, whose
+  instruments cover themselves.
+
+The finished pictures equal the CPU renderer's on 224 random frames, and those
+of the version before on 1,620 frames of three demo flights, and the silhouettes equal the
+original's archive for `marcher-11`, 48,000 of 48,000. Figures and limits:
+`docs/DSP-EXECUTION-PLAN.md`, "2026-12-26: the cockpit's rows below the view",
+"2026-12-26: drawing with the row shear",
+"2026-12-26: the sky and the horizons" and
+"2026-12-25: the terrain on the DSP".
+
 ### 2026-12-25 a second mechanism for the 68060
 
 A `TARGET_CPU=68060` image runs `render_terrain_060` (`src/march060.s`) in
@@ -1577,8 +1617,7 @@ node tools/prove-browser-attract.js
 python tools/substitutions.py --check
 ```
 
-The build must produce `release/comanche.tos` with no DSP object or DSP host
-symbol. A Falcon capture is the next validation step; until that capture is
+The build must produce `release/comanche.tos`. A Falcon capture is the next validation step; until that capture is
 recorded, this document proves source selection and build coverage, not
 pixel-for-pixel Falcon/DOS equality.
 

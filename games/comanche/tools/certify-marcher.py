@@ -17,6 +17,10 @@ view overwrites the middle 80 of every ring), skipping uniform rings.
 
     python3 tools/certify-marcher.py work/qemu_out/marcher-cockpit.json
 
+--dsp emu certifies the DSP terrain (src/terrdsp.s) instead: the same build in
+a Falcon that has its DSP. It needs a capture taken at HIGH detail, the only
+one the DSP draws, and fails if the CPU renderer drew the frame after all.
+
 The build and the emulator run go to their own directory, never release/, so
 a capture cannot swap the program under another probe that is already running.
 """
@@ -25,6 +29,7 @@ import collections
 import json
 import os
 import pathlib
+import shutil
 import statistics
 import subprocess
 import sys
@@ -54,33 +59,40 @@ def build(outdir: pathlib.Path) -> None:
     print(f"built {outdir}/comanche_d.tos with MARCHER_ORACLE=1")
 
 
-def run_hatari(outdir: pathlib.Path, vbl: int, dumps: list) -> None:
+def run_hatari(outdir: pathlib.Path, vbl: int, dumps: list, dsp: str) -> None:
     """dumps: (filename, symbol, byte count)."""
     tos = os.environ.get("TOS", str(ROOT / "tools" / "toolchain" / "tos402.rom"))
     hatari = os.environ.get("HATARI") or "hatari"
-    probe = ["symbols comanche_d.tos"]
+    probe = []
     for name, symbol, size in dumps:
         probe.append(f"savebin {name} {symbol} ${size:x}")
     probe.append("quit")
     (outdir / "probe.ini").write_text("\n".join(probe) + "\n")
-    # Arm after TOS startup, then capture the completed main terrain at its
-    # object-pass boundary. A VBL alone can hit an opening screen or a march.
+    # Arm when the program starts, then capture the completed main terrain at
+    # its object-pass boundary. A VBL alone can hit an opening screen or a
+    # march, and a fixed one for arming can come before TOS starts the program.
+    # The symbols come from Hatari's exec-time autoload, so the symbol build
+    # runs under the 8.3 name TOS would shorten comanche_d.tos to anyway.
+    shutil.copy(outdir / "comanche_d.tos", outdir / "comanche.tos")
     (outdir / "dbg.ini").write_text(
-        "b VBL = 600 :once :file arm.ini\n")
+        "symbols autoload exec\n"
+        "b GemdosOpcode = $4b && OsCallParam = 0 :trace :once "
+        ":file program.ini\n")
+    (outdir / "program.ini").write_text(
+        "b pc = TEXT :trace :once :file arm.ini\n")
     (outdir / "arm.ini").write_text(
-        "symbols comanche_d.tos\n"
         "b pc = object_draw_pass && (attract_screen).w = 0 && "
-        "(object_target_view).w = 0 :once :file probe.ini\n")
+        "(object_target_view).w = 0 :trace :once :file probe.ini\n")
     for name, _, _ in dumps:
         (outdir / name).unlink(missing_ok=True)
     timeout = 120 + vbl // 40
     cmd = (f'cd "{outdir}" && timeout -k 10 {timeout} "{hatari}" '
            f'--memsize 14 --tos "{tos}" --patch-tos true '
-           '--frameskips 0 --monitor rgb --machine falcon --dsp off '
+           f'--frameskips 0 --monitor rgb --machine falcon --dsp {dsp} '
            '--fast-boot true --sound off --fast-forward true --cpu-exact true '
            '--compatible true --confirm-quit off --disable-video on '
-           f'--run-vbls {max(vbl + 200, 8000)} --parse dbg.ini --log-file hatari.log '
-           '--alert-level fatal comanche_d.tos </dev/null '
+           f'--run-vbls {max(vbl + 200, 12000)} --parse dbg.ini --log-file hatari.log '
+           '--alert-level fatal comanche.tos </dev/null '
            '>hatari-stdout.txt 2>&1')
     # The same two Windows traps tools/certify-replay-flight.py documents: the
     # command is POSIX - `&&`, `timeout -k`, `</dev/null` - and shell=True
@@ -151,12 +163,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("dump")
     ap.add_argument("--vbl", type=int, default=5200,
-                    help="VBL budget (at least 8000); capture stops at the "
+                    help="VBL budget (at least 12000); capture stops at the "
                          "first completed main-view terrain pass")
     ap.add_argument("--outdir", default="build/oracle-run")
     ap.add_argument("--min-distinct", type=int, default=4)
     ap.add_argument("--all-columns", action="store_true")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--dsp", choices=("off", "emu"), default="off",
+                    help="off: the 68030 marcher; emu: the DSP terrain")
     args = ap.parse_args()
 
     outdir = (ROOT / args.outdir).resolve()
@@ -179,7 +193,7 @@ def main() -> int:
 
     # One byte of page row per column, as the original archives it.
     sil_bytes = TERRAIN_COLS * rings
-    run_hatari(outdir, args.vbl, [
+    dumps = [
         ("sil.bin", "ring_silhouette", sil_bytes),
         ("hmap.bin", "original_height_map", 1 << 16),
         ("dy.bin", "backdrop_dy", TERRAIN_COLS * 2),
@@ -187,7 +201,18 @@ def main() -> int:
         ("atab.bin", "ring_a_table", rings * 4),
         ("btab.bin", "ring_b_table", rings * 4),
         ("steps.bin", "ring_steps", 2),
-    ])
+    ]
+    if args.dsp == "emu":
+        # terrain_dsp_state is 1 while the DSP draws; td_loaded says that it
+        # has been sent this map, which happens in its first frame.
+        dumps += [("route.bin", "terrain_dsp_state", 2),
+                  ("loaded.bin", "td_loaded", 2)]
+    run_hatari(outdir, args.vbl, dumps, args.dsp)
+    if args.dsp == "emu":
+        if any((outdir / n).read_bytes() != b"\0\1"
+               for n in ("route.bin", "loaded.bin")):
+            sys.exit("the DSP did not draw this frame; nothing certified")
+        print("drawn by the DSP")
 
     # The oracle build forces src/dtl.s to load the .DTL at runtime, so these
     # four are what the loader and 00015AD9's page builder produced. They must

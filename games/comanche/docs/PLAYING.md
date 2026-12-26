@@ -8,8 +8,9 @@ been run on a real Falcon yet.
 ## The two programs
 
 - `COMANCHE.TOS` - for a Falcon030 (68030) with 14 MB of RAM. It plays the
-  sound effects but no music. It is slow on a stock Falcon: about 2 frames a
-  second in the cockpit in Hatari.
+  sound effects but no music. At high detail the Falcon's DSP draws the
+  terrain. It is slow on a stock Falcon: about 2.4 frames a second in the
+  recorded flights in Hatari.
 - `COMAN060.TOS` with `OPLDATA.BIN` - for a Falcon with a CT60 or CT63
   (68060) accelerator and TT-RAM (FastRAM). It plays the music and the
   effects; the music is an OPL2 (AdLib) emulation running on the Falcon's DSP.
@@ -48,8 +49,9 @@ version with a message naming the file.
 ## Running
 
 Start the program from the desktop. Do not run anything else that uses the
-DSP at the same time (an MP3 player, a DSP accessory); the music then stays
-silent.
+DSP at the same time (an MP3 player, a DSP accessory). The music of
+`COMAN060.TOS` then stays silent, and `COMANCHE.TOS` draws the terrain without
+the DSP, more slowly.
 
 The game starts with its attract cycle: title screens and recorded flights.
 Press Space for the main menu. *Begin Mission* leads to the campaign, the

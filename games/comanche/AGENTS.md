@@ -18,7 +18,9 @@ Status reviewed 2026-10-10: later native slices also include menus/briefing,
 live command keys, weapons/player damage, mission-end/pilot logic and the digital
 effect layer, with separate function evidence in `docs/PORTING-PLAN.md` and
 `analysis/functions/`. These extensions do not establish a complete playable
-route. Music/FM, networking and DSP remain outside the current acceptance slice;
+route. The stock 68030 build draws the high-detail terrain with the DSP since
+2026-12-25 (`docs/DSP-EXECUTION-PLAN.md`); it must equal the CPU renderer.
+Music/FM and networking remain outside the current acceptance slice;
 the original silent playable scope remains the first game acceptance target.
 The hashed DOS execution remains the authority, not either implementation.
 Acceptance is NOT CERTIFIED: function-level mapping, complete frames/sequences
@@ -45,7 +47,8 @@ Confirmed by the project owner; every change is measured against them.
    original does (`docs/X86-M68K-MAP.md`, `docs/DSP-EXECUTION-PLAN.md`).
 
    **Behaviour is not build-selectable.** Confirmed by the project owner on
-   2026-08-18: `USE_DSP` and `PARITY_TILE` choose which machine renders the terrain -
+   2026-08-18 for `USE_DSP` and `PARITY_TILE`, now dormant, and true of
+   `TERRAIN_DSP`: they choose which machine renders the terrain -
    neither changes what the picture should be. A flag that selects between
    two candidate behaviours is a decision that has not been made, and it
    hides the one that is wrong: the marcher had a column-major alternative
@@ -203,7 +206,8 @@ or acceptance checks. They are later phases.
 
 ## Repository map
 
-- `src/` — recreated CPU-only Falcon attract sources; DSP remains dormant.
+- `src/` — recreated Falcon sources; `src/dsp/terrain.asm` and `src/terrdsp.s`
+  are the DSP terrain, `src/dsp/tosmem.asm` keeps TOS's DSP loader meanwhile.
 - `tools/` — Falcon build/run helpers and generic DOS reverse-engineering tools.
 - `docs/` — durable findings and workflows. Update the appropriate document
   whenever an important asset, format, size, or runtime-boundary fact is
@@ -285,9 +289,12 @@ See `docs/ASSET-INVENTORY.md` for measured sizes and paths and
 Run from Git Bash or another POSIX-like shell:
 
 ```bash
-bash tools/build-run.sh
-bash tools/build-dsp.sh
+bash tools/build-run.sh     # calls tools/build-dsp.sh for the DSP programs
 ```
+
+After a change to either terrain renderer, compare both with DOS:
+`python tools/certify-marcher.py work/qemu_out/marcher-11.json --all-columns`,
+with `--dsp emu` for the DSP and without it for the CPU.
 
 Use `bash tools/run.sh` for Hatari execution and
 `bash tools/grab-frame.sh <vbl> build/frame.png` for framebuffer capture.
@@ -297,7 +304,8 @@ ignored by git.
 Build the recreated CPU attract milestone from current sources. Generated
 output or deleted source text is not a substitute for the DOS contracts.
 
-`USE_DSP` and `PARITY_TILE` select rendering mechanisms; see rule one.
+`TERRAIN_DSP` (default 1 for a stock 68030 without `OPL2`) selects a rendering
+mechanism; see rule one. `USE_DSP` and `PARITY_TILE` are dormant.
 `TARGET_CPU=68030` (default) or `68060` selects equivalent CPU instructions and
 platform cache handling, never a precision or game-behaviour choice. Stock
 Falcon030 remains primary; see `analysis/functions/cpu-compatibility.md`.

@@ -33,6 +33,12 @@ OPL2 = 0
     ifne OPL2
         xref    opl_host_clock, opl_host_service
     endc
+    ifnd TERRAIN_DSP
+TERRAIN_DSP = 0
+    endc
+    ifne TERRAIN_DSP
+        xref    terrain_dsp_watch
+    endc
         text
 
 ; Install the handler, remembering the vector it displaces. Supervisor only.
@@ -104,6 +110,13 @@ vbl
         ; Platform: the sound DMA ring's refill (src/sound.s; it keeps every register
         ; and does nothing while the mixer is off).
         jsr     snd_vbl
+
+    ifne TERRAIN_DSP
+        ; Platform: a DSP that stops answering must not hang the game
+        ; (src/terrdsp.s). It reads the exception frame, which is on top of
+        ; the stack here.
+        jsr     terrain_dsp_watch
+    endc
 
         ; Tail-chain: push the saved vector and return to it with the exception
         ; frame still in place, so TOS's handler sees the stack it expects and

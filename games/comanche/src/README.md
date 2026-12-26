@@ -1,7 +1,9 @@
 # Falcon 68030 CPU attract port
 
-This source tree is the first recreated Falcon milestone. It is CPU-only:
-there is no DSP object or DSP link in the supported build. The active route is
+This source tree is the first recreated Falcon milestone. The 68030 runs the
+game; the stock build gives the high-detail terrain to the DSP (`terrdsp.s`,
+`dsp/terrain.asm`), with `render.s` as the reference and the fallback. The
+active route is
 the DOS attract cycle, and every active source file links to the durable route
 record in `analysis/functions/falcon-attract.md`.
 
@@ -19,9 +21,9 @@ The route record, not this source directory or the browser, is the authority:
   resources, state transitions, frame order, source mapping, and gaps.
 - `work/run_qemu_exec_trace.py`, `work/trace_attract_report.py`, and
   `work/inspect_qemu_state.py` reproduce the DOS route evidence.
-- `tools/build-run.sh` builds the CPU-only TOS image; `tools/run.sh` starts it
+- `tools/build-run.sh` builds the TOS image; `tools/run.sh` starts it
   in Hatari as a Falcon030.
 
-Untraced live controls, menu handoff, sound, mission completion, and DSP work
+Untraced live controls, menu handoff, sound, and mission completion
 remain dormant/Unproven. The copied F29 sources under
 `reference/f030f29/src/` remain comparison material only.

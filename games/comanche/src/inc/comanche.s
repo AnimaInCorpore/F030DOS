@@ -85,6 +85,13 @@ SCREEN_HALF_W   = SCREEN_WIDTH/2
 ; compose terrain down to row 213 and fill the rest, which is the band that
 ; showed up as "not being painted as terrain" in the outside view.
 TERRAIN_VIEW_ROWS = 168
+
+; What a screen buffer shows below the view (page_rows_held, page_rows_left).
+PAGE_ROWS_GONE    = 0                   ; unknown: the page is brought in anew
+PAGE_ROWS_COCKPIT = 1                   ; the page and the cockpit's instruments
+PAGE_ROWS_CLEAN   = 2                   ; the page alone
+; The rings the DSP kernel walks (terrdsp.s): HIGH.DTL's, whatever is loaded.
+TERRAIN_DSP_RINGS = 250
 SCREEN_HORIZON  = 77
 ; DOS sprite/object pages use the same bottom-up surface anchor as the terrain
 ; transfer: page row 0 appears at Falcon screen row 213. The DSP protocol owns
@@ -262,6 +269,20 @@ SCREEN_STRIDE   = SCREEN_WIDTH*2
 SCREEN_WORDS    = SCREEN_WIDTH*SCREEN_HEIGHT
 FRAME_BYTES     = SCREEN_WORDS*2
 
+; The terrain and the objects are drawn into the screen buffer itself. On a
+; 68060 they are drawn into terrain_history, in fast memory, and copied.
+        ifeq    TARGET_CPU-68060
+VIEW_IN_PLACE   = 0
+        else
+VIEW_IN_PLACE   = 1
+        endc
+
+; view_rows (src/render.s): a record for each of the 168 rows of the view.
+VIEW_AT         = 0                     ; long: where its source column 0 is
+VIEW_LIMIT      = 4                     ; word: VIEW_RUN, 48 at most
+VIEW_RUN        = 6                     ; word: rows from here on without a step
+VIEW_ROW        = 8
+
 ; TERRAIN_COLS and TERRAIN_XSTEP live in src/dsp/proto.inc, which both the
 ; 68030 and the DSP assembler read, so the ray count cannot drift between the
 ; reference renderer and the kernel it is the oracle for.
@@ -284,9 +305,14 @@ MAP_SHIFT       = 10
 ; DEPTH_*. The old DEPTH_FAR_SHIFT died with the two-tier schedule; the
 ; boundaries now scale by TILE_FAR_SHIFT and TILE_FAR2_SHIFT directly.
 
-; Drive the terrain through the DSP when it comes up, falling back to the CPU
-; renderer otherwise. 0 builds the CPU-only path, which is what every capture
-; in this project has been taken with and remains the oracle.
+; Draw the high-detail terrain with the DSP (src/terrdsp.s) when there is one,
+; with the CPU renderer as the fallback. The same picture either way.
+; tools/build-run.sh sets it: 1 for a 68030 without OPL2 music.
+        ifnd    TERRAIN_DSP
+TERRAIN_DSP     = 0
+        endc
+; The first DSP renderer, retired 2026-08-25 and not in the tree. Its call sites
+; remain under this flag, which tools/build-run.sh refuses to set.
         ifnd    USE_DSP
 USE_DSP         = 0
         endc

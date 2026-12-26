@@ -87,6 +87,9 @@ OBJECT_BANK_BYTES = 168000
 ; ring_steps carries it. Baking 180 in here would put the same off-the-end
 ; walk back the moment the setting moved off medium.
         xref    ring_steps
+        ifne TERRAIN_DSP
+        xref    terrain_dsp_rows, terrain_dsp_want
+        endc
 
 ; Field offsets (OBJ_SPEED .. OBJ_SIZE) live in inc/comanche.s, shared with debrief.s.
 
@@ -2403,6 +2406,13 @@ object_draw_pass
         ; F030TREX's triangle prepass passed validation while killing nothing.
         bsr     object_view_transform
         bsr     object_depth_sort
+    ifne TERRAIN_DSP
+        tst.w   object_target_view              ; it has its own silhouettes
+        bne.s   .rows_there
+        bsr     object_want_rows
+        jsr     terrain_dsp_rows
+.rows_there
+    endc
 
         ; 00024BCB walks all 130 order slots descending and skips the
         ; inactive ones inside the loop, which is what happens below.
@@ -2479,6 +2489,93 @@ object_draw_pass
         bne     .next
 .none
         rts
+
+    ifne TERRAIN_DSP
+; Mark the rows of the horizon archive that the walk can read, one per ring:
+; the DSP keeps the archive and sends the rows it is asked for (terrdsp.s).
+;
+; An object's ring follows from OBJ_DEPTH20 alone, which only
+; object_view_transform writes, so it is known before anything is drawn. Which
+; of the two searches an object goes through is its draw handler's choice:
+;   object_draw_frame      object_frame_project: two rings before the first at
+;                          or beyond the depth (0002519D-00025220)
+;   every other            object_aspect: the first at or beyond the depth less
+;                          three map units (00024CC0-00024D06)
+; Left out is what neither of them draws: an object behind the viewer, past
+; OBJ_DEPTH_LIMIT or the last ring, or outside the fan. Both bound the column
+; by 128 + lateral / (B >> 3) within [5, 0xF5), with this ring's B or a nearer
+; one's, which is smaller.
+; Out: terrain_dsp_want. Keeps every register.
+; Kind: N/A - platform replacement (the DOS archive is in the same memory).
+object_want_rows
+        movem.l d0-d7/a0-a3,-(sp)
+        lea     terrain_dsp_want,a2
+        move.w  #TERRAIN_DSP_RINGS-1,d0
+.clear
+        clr.b   (a2)+
+        dbra    d0,.clear
+        lea     terrain_dsp_want,a2
+        lea     object_table,a0
+        lea     ring_z_table,a1
+        lea     ring_b_table,a3
+        move.w  ring_steps,d3
+        move.w  #OBJ_COUNT-1,d7
+.object
+        tst.b   OBJ_ACTIVE(a0)
+        beq.s   .next
+        move.l  OBJ_DEPTH20(a0),d6
+        bmi.s   .next
+        cmpi.l  #OBJ_DEPTH_LIMIT,d6
+        bgt.s   .next
+        lsl.l   #3,d6
+        moveq   #0,d5                           ; the rings nearer than the key
+        move.w  #128,d4
+.half
+        move.w  d5,d0
+        add.w   d4,d0
+        cmp.w   d3,d0
+        bhi.s   .nearer
+        cmp.l   -4(a1,d0.w*4),d6
+        bls.s   .nearer
+        move.w  d0,d5
+.nearer
+        lsr.w   #1,d4
+        bne.s   .half
+        cmp.w   d3,d5
+        bcc.s   .next                           ; past the last ring
+        move.l  (a3,d5.w*4),d0
+        lsr.l   #3,d0
+        mulu.l  #124,d0
+        move.l  OBJ_LATERAL20(a0),d1
+        bpl.s   .right
+        neg.l   d1
+.right
+        cmp.l   d0,d1
+        bhi.s   .next                           ; outside the fan
+        cmpi.l  #object_draw_frame,OBJ_DRAW(a0)
+        bne.s   .biased
+        subq.w  #2,d5
+        bpl.s   .mark
+        bra.s   .next
+.biased
+        cmpi.l  #$1800000,d6
+        bcs.s   .mark
+        subi.l  #$1800000,d6
+.back
+        tst.w   d5
+        beq.s   .mark
+        cmp.l   -4(a1,d5.w*4),d6
+        bhi.s   .mark
+        subq.w  #1,d5
+        bra.s   .back
+.mark
+        st      (a2,d5.w)
+.next
+        lea     OBJ_SIZE(a0),a0
+        dbra    d7,.object
+        movem.l (sp)+,d0-d7/a0-a3
+        rts
+    endc
 
 ; DOS 00024B17-00024B7F. Rotate every active object's position into the
 ; viewer's frame, giving a forward distance and a sideways one.

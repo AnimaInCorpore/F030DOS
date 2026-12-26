@@ -3,10 +3,9 @@
 The active scripts use local copies of the tools needed to build and inspect a
 Falcon executable:
 
-The first Falcon source slice is now restored under `src/` as a CPU-only
-attract-mode build. The source-selection record is
-`../analysis/functions/falcon-attract.md`; DSP remains a later, dormant
-optimization route.
+The first Falcon source slice is now restored under `src/`. The
+source-selection record is `../analysis/functions/falcon-attract.md`. The stock
+build's DSP terrain is described in [DSP-EXECUTION-PLAN.md](DSP-EXECUTION-PLAN.md).
 
 | Component | Location | Purpose |
 |---|---|---|
@@ -17,9 +16,10 @@ optimization route.
 | DOSBox | `tools/toolchain/dosbox/` | Runs the legacy DSP assembler |
 | DSP56000 tools | `tools/toolchain/asm56k/` | DSP56001 assembler and loader |
 
-`tools/build-run.sh` assembles the CPU-only attract source set in `src/*.s` and
-puts the stripped executable in `release/comanche.tos`. `tools/run.sh` starts
-that file as a Falcon030 without requiring a DSP kernel. `tools/grab-frame.sh` performs a two-pass Hatari
+`tools/build-run.sh` assembles the source set in `src/*.s` and the DSP programs
+(`tools/build-dsp.sh`) and puts the stripped executable in
+`release/comanche.tos`. `tools/run.sh` starts that file as a Falcon030 with its
+DSP, or without one (`DSP=off`). `tools/grab-frame.sh` performs a two-pass Hatari
 debugger capture: it reads the Videl framebuffer address first, then dumps the
 frame and converts it to an image.
 

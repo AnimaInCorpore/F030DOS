@@ -224,7 +224,9 @@ The CPU attract route remains the acceptance baseline, with native menu/live
 command/weapon/damage/mission-end extensions and matching JavaScript function
 contracts added since its recreation. The digital effect mixer is implemented
 and checked separately; music/FM and real-hardware audio remain open
-([sound-falcon.md](../analysis/functions/sound-falcon.md)). DSP remains dormant.
+([sound-falcon.md](../analysis/functions/sound-falcon.md)). The DSP draws the
+stock build's high-detail terrain
+([DSP-EXECUTION-PLAN.md](DSP-EXECUTION-PLAN.md), 2026-12-25).
 
 Overall acceptance is **NOT CERTIFIED**. Complete implementation provenance,
 frames/sequences, live keyboard/cadence and real stock/accelerator validation
@@ -746,7 +748,9 @@ should carry its reason next to what the original does.
   `terrain_history`: it restores that surface into the next work buffer before
   terrain, then updates it before objects and cockpit/HUD composition. Copying
   the fully composited display buffer would carry those later pixels into the
-  next terrain frame and create the observed upper-field trash.
+  next terrain frame and create the observed upper-field trash. (Since
+  2026-12-26 every frame paints the whole view, and `terrain_history` keeps
+  only the rows below it: `render_page_rows`.)
 
   The screen-to-flight boundary is separate: both Falcon targets may still
   contain TPIC/COMA pixels when the replay begins. `render_reset_surface`
@@ -1320,7 +1324,9 @@ fault, not a content one.
    columns 0..15 and 176..191 into margin buffers (`COLBASE`) and `render_row_shear`
    takes each row from [margin | window | margin]. Measured 2026-10-07: records
    50, 80, 120 and 250 are pixel-exact, the rest 76610-76800 of 76800; the old
-   edge replication cost 800 pixels at record 80 and 900 at record 120.
+   edge replication cost 800 pixels at record 80 and 900 at record 120. Since
+   2026-12-26 the DSP path draws the rows in their shifted places, and
+   `render_row_shear` moves only what was drawn level.
 2. **The left MFD map uses the stale basis.** `0001587B-0001586D` read
    `[00019CB0]/[00019CB4]`, built by `00007D25` from the angle the frame started
    with, not the angle the tick has since advanced; the port rebuilt it from
@@ -1379,7 +1385,10 @@ more faults came out of them, each read off the listing:
   the compose surface, which then holds the main view - 80 x 44 samples at flat column
   `0x38 + x`, surface row `162 - 2r`. The port drew nothing there (record 370:
   72,543 -> 76,063). The window is kept before `render_row_shear` because the surface
-  is the unsheared one.
+  is the unsheared one; where the rows are drawn shifted, `view_rows` finds it.
+  Open: `000079F0` adds `[00019CA8]`, so DOS shows page 2 on the left display just
+  as on the right. The port draws the window, and with a lock the target's sprite,
+  on the right one only.
 - Records inside a screen shake cannot be compared: `[00019DBC]` is advanced by the
   timer ISR in wall-clock time, so the phase the DOS page was rendered with and the one
   read at capture differ (record 300: 63.6% for that reason alone).

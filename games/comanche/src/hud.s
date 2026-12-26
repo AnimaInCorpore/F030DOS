@@ -29,6 +29,7 @@
         xref    backdrop_dy
         xref    ring_mul_q31_raw, ring_maprow, MAP_COLOUR_DELTA
         xref    weapon_ammo, mission_chaff, mission_flare
+        xref    page_rows_left, render_panel_rows, sky_paint
         global  mfd_draw_labels
         global  mfd_page_left, mfd_page_right
         global  mfd_page_left_prev, mfd_page_right_prev, mfd_page_dirty
@@ -301,6 +302,27 @@ mfd_draw_panel
         bls     .no_zoom_in                     ; 0000D67D jbe
         subi.l  #$800000,mfd_zoom               ; 0000D67F
 .no_zoom_in
+
+        ; Falcon only: every page fills its display, so nothing of the last
+        ; frame shows (render_page_rows), but for the target view. There the
+        ; persistent page has to stand below it, on the left always: without a
+        ; lock its window goes to the right display (mfd_draw_target_view). On
+        ; the right only with the sky off. Otherwise the sky takes rows 0..28,
+        ; and the lowest horizon the projection pages allow (115 to 117 in the
+        ; three .DTL files, height 0 seen from altitude 255) puts the terrain's
+        ; top at row 24 or above it. Both come before either page is drawn.
+        clr.w   mfd_body_offset
+        cmpi.b  #2,mfd_page_left
+        bne.s   .left_filled
+        jsr     render_panel_rows
+.left_filled
+        cmpi.b  #2,mfd_page_right
+        bne.s   .right_filled
+        tst.w   sky_paint
+        bne.s   .right_filled
+        move.w  #MFD_PANEL_STEP,mfd_body_offset
+        jsr     render_panel_rows
+.right_filled
 
         clr.w   mfd_body_offset
         move.b  mfd_page_left,d0                ; 0000D693 [0x72E6]
@@ -1259,6 +1281,10 @@ hud_plot_sight_pixel
         bmi     .skip
         cmpi.w  #SCREEN_HEIGHT,d1
         bhs     .skip
+        cmpi.w  #TERRAIN_VIEW_ROWS,d1
+        blo.s   .in_view
+        clr.w   page_rows_left                  ; over the page: render_page_rows
+.in_view
         move.l  work_screen,a0
         move.w  d1,d2
         mulu    #SCREEN_STRIDE,d2
@@ -1590,6 +1616,10 @@ hud_draw_horizon_line
         bmi     .row_next
         cmpi.w  #SCREEN_HEIGHT,d3
         bhs     .row_next
+        cmpi.w  #TERRAIN_VIEW_ROWS,d3
+        blo.s   .in_view
+        clr.w   page_rows_left                  ; over the page: render_page_rows
+.in_view
         move.l  work_screen,a0
         move.w  d3,d4
         mulu    #SCREEN_STRIDE,d4
@@ -1649,10 +1679,9 @@ hud_draw_horizon_line
 ; have to rediscover it from the scoring harness.
 
 mfd_draw_labels
-        ; 000072EB gates the whole routine on the console phase byte. Without
-        ; it the labels would paint over the menu and briefing screens, which
-        ; share this surface.
-        cmpi.b  #1,hud_console_variant
+        ; 000072EB gates the whole routine on [00019D86], the view: outside the
+        ; cockpit the F keys change the pages and draw nothing.
+        cmpi.b  #1,view_variant
         bne     .done
         tst.w   instrument_status
         bne     .done

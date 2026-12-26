@@ -41,7 +41,19 @@ TARGET_CPU=68060 OPL2=1 HWTEST=1 OUTDIR=build/hwtest-060 bash tools/build-run.sh
 - `HWTEST=1`: `src/hwtest.s`, a report written to `HWTEST.TXT` when the
   program quits. It reads counters only; the game runs exactly as without it.
 
-The tester needs two files of the build, `comanche.tos` and `OPLDATA.BIN`,
+For a stock Falcon030 with 14 MB, whose DSP draws the terrain:
+
+```sh
+HWTEST=1 OUTDIR=build/hwtest-030 bash tools/build-run.sh
+```
+
+It has no `OPLDATA.BIN` and plays no music. Hatari (a305097b) gives 3.50
+frames a second in the attract's flights with the DSP and 1.50 without. The steps
+below are the same except for the accelerator, TT-RAM and `COMANCHE.CFG`'s
+music device. Look for wrong or missing terrain columns: cells reach the DSP
+without a handshake, which only hardware can prove (`src/terrdsp.s`).
+
+The 68060 tester needs two files of the build, `comanche.tos` and `OPLDATA.BIN`,
 plus their own copy of the DOS game. No game data is in the program: it reads
 the original's tables from `COMANCHE.EXE` when it starts.
 
@@ -173,6 +185,8 @@ REPORT_SAMPLE
 - `[music]`: whether the DSP stream ran, how much sound it delivered against
   the time that passed - the two should be within a fraction of a second -
   and protocol errors, which should be 0.
+- `[terrain]` (stock 68030 image): whether the DSP drew the high-detail terrain
+  to the end or, if not, why the 68030 did.
 
 ## What to send back
 

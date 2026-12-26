@@ -902,6 +902,24 @@
    "sha256": "baf7bb1fbbe8fcc0a28a7134170c0c4c606c8841b6bc8667c43c8fce2fce51c9"
   },
   {
+   "path": "games/comanche/src/dsp/terrain.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2353a3109d8fc87b3e0adb20093112442f13d118",
+   "bytes": 14706,
+   "sha256": "ec2d652c051b6c0bbab786a0c2769655be131052500e402dcb87aa623de45790"
+  },
+  {
+   "path": "games/comanche/src/dsp/tosmem.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d59193eafd5d25dfd87342a1be1515512dea83db",
+   "bytes": 1230,
+   "sha256": "337557451b9912ea76a4663dde26c7e1d98373c0d65141465d70f567e26359ab"
+  },
+  {
    "path": "games/comanche/src/dtl.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -1170,6 +1188,15 @@
    "git_object": "f09770f9f270f58f616300184a63bed3d0ed91eb",
    "bytes": 17639,
    "sha256": "e45dea12d59456bf459ab4314bf128f220fc1df27e610d261bfde1e819b48d3a"
+  },
+  {
+   "path": "games/comanche/src/terrdsp.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "09ffda18b45deec2ef1461a882209d44fd9dec61",
+   "bytes": 25197,
+   "sha256": "ac78195a172f313d776be8930ad43928d0e67ed7d4fea7224cb1f360f6e06e65"
   },
   {
    "path": "games/comanche/src/vbl.s",

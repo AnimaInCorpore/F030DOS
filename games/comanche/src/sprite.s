@@ -74,6 +74,7 @@
         include "dsp/proto.inc"
 
         xref    object_target_view
+        xref    page_rows_note
         xref    krl_decode
         xref    backdrop_dy
         xref    mission_kind, resource_palette_variant_at
@@ -1335,6 +1336,17 @@ sprite_blit
         tst.w   d4
         beq     .done
 
+        ; What shows through a masked sprite below the view must be the page.
+        move.w  d2,d6
+        add.w   d5,d6
+        cmpi.w  #TERRAIN_VIEW_ROWS,d6
+        bls.s   .page_known
+        move.w  a6,d3
+        btst    #0,d3                           ; BLIT_MASKED
+        beq.s   .page_known
+        jsr     page_rows_note
+.page_known
+
         ; Source: a column is `height` bytes, so skip whole columns for the
         ; left clip and rows within a column for the top clip. The column
         ; stride stays the stored height even after the vertical clip.
@@ -1416,8 +1428,9 @@ sprite_blit
 ; Port: transcribes the ramp walk onto the Falcon RGB565 surface.
 ; Preserved: both ramps, the byte-wide anchor arithmetic and its exits, the row
 ;   counter's wrap, the silhouette compare, the shear, the mirror's reversed walk.
-; Difference: columns outside n 48..207 and rows outside 46..213 are not
-;   written (they never reach the screen); DOS writes them into the surface.
+; Difference: pixels that the row shear leaves out of sight are not written, nor
+;   are rows outside 46..213; DOS writes them into the surface. When the DSP
+;   path draws the rows in their final places, so does this (view_rows).
 ; Kind: translated; target is chunky RGB565.
 ; Status: ported; checked against DEMO1 records 20 and 120 explosions.
 sprite_draw_ramped
@@ -1543,33 +1556,33 @@ sprite_draw_ramped
         bcs     .col_next                       ; off the surface's left edge
         cmpi.w  #223,d0
         bhi     .col_next
-        cmpi.w  #48,d0
-        bcs.s   .col_left
-        cmpi.w  #207,d0
-        bhi.s   .col_right
+        subi.w  #32,d0                          ; c, the backdrop column
+        lea     view_cols,a1
+        move.w  (a1,d0.w*4),d1                  ; the first row that shows it
+        move.w  2(a1,d0.w*4),d3
+        sub.w   d1,d3
+        beq     .col_next                       ; none does
+        move.w  d1,blit_first
+        move.w  d3,blit_shown
+        moveq   #0,d1
         move.w  d0,d1
-        subi.w  #48,d1
-        lsl.w   #2,d1                           ; (n - 48) * 2 pixels * 2 bytes
-        move.l  blit_dest,a3
-        adda.w  d1,a3
-        bra.s   .col_placed
-.col_left
+        lsl.w   #2,d1                           ; 2 pixels * 2 bytes a column
+        move.l  d1,a3                           ; from VIEW_AT of a row
+        tst.w   view_sheared
+        bne.s   .col_placed
         ; Columns the window does not show still exist: 00007AA0's row shear
         ; reads them (render_row_shear), so they go to the margin buffers.
-        move.w  d0,d1
-        subi.w  #32,d1
-        lsl.w   #2,d1
-        lea     margin_left,a3
-        adda.w  d1,a3
-        bra.s   .col_placed
-.col_right
-        move.w  d0,d1
-        subi.w  #208,d1
-        lsl.w   #2,d1
-        lea     margin_right,a3
-        adda.w  d1,a3
+        cmpi.w  #TERRAIN_VIEW_FIRST,d0
+        bcs.s   .col_left
+        cmpi.w  #TERRAIN_VIEW_LAST,d0
+        bls.s   .col_placed
+        adda.l  #margin_right-(TERRAIN_VIEW_LAST+1)*4,a3
+        bra.s   .col_margin
+.col_left
+        adda.l  #margin_left,a3
+.col_margin
+        suba.l  view_rows+VIEW_AT,a3
 .col_placed
-        subi.w  #32,d0                          ; c, the backdrop column
         tst.b   object_no_shear
         bne.s   .no_shear
         lea     backdrop_dy,a1
@@ -1634,25 +1647,27 @@ sprite_draw_ramped
         tst.w   object_target_view
         bne.s   .row_visible
         cmp.b   d5,d1                           ; 000254D9 cmp bl, bh
-        bcs.s   .row_skip                       ; jb: below the terrain's top
+        bcs     .row_skip                       ; jb: below the terrain's top
 .row_visible
         move.l  d4,a6
         suba.l  a2,a6
         move.b  (a6),d0
-        beq.s   .row_skip                       ; transparent
+        beq     .row_skip                       ; transparent
         tst.w   object_target_view
         bne.s   .store_target
         moveq   #0,d3
         move.b  d2,d3
-        subi.w  #46,d3
-        cmpi.w  #167,d3
-        bhi.s   .row_skip                       ; not one of the 168 rows shown
-        move.w  #167,d7
-        sub.w   d3,d7
-        mulu    #SCREEN_STRIDE,d7
+        move.w  #213,d7
+        sub.w   d3,d7                           ; the screen row
+        move.w  d7,d3
+        sub.w   blit_first,d3
+        cmp.w   blit_shown,d3
+        bcc.s   .row_skip                       ; the column is not in sight there
         andi.w  #$00ff,d0
         add.w   d0,d0
         move.w  0(a4,d0.w),d0
+        lea     view_rows,a6
+        move.l  VIEW_AT(a6,d7.w*VIEW_ROW),d7
         move.w  d0,0(a3,d7.l)
         move.w  d0,2(a3,d7.l)
         bra.s   .row_skip
@@ -2339,6 +2354,10 @@ blit_data_end
         ds.l    1
 blit_h
         ds.w    1
+blit_first
+        ds.w    1                               ; view_cols of the column: first row
+blit_shown
+        ds.w    1                               ; and how many
 blit_sil
         ds.w    1
 blit_colramp

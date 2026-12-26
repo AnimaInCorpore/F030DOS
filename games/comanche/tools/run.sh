@@ -1,5 +1,7 @@
 #!/bin/bash
-# Run the CPU-only attract milestone in Hatari as a Falcon030.
+# Run the game in Hatari as a Falcon030, with its DSP: the stock 68030 build
+# draws the high-detail terrain on it. DSP=off shows the CPU renderer instead,
+# which draws the same picture.
 #
 # --memsize 14 IS the target, not a development convenience. The Falcon030
 # shipped as 1, 4 or 14 MB and this port targets the 14 MB machine: BSS is
@@ -41,6 +43,8 @@ TOS=${TOS:-$DEFAULT_TOS}
 [ -x "$HATARI" ] || { echo "error: hatari not found at $HATARI" >&2; exit 1; }
 [ -f "$TOS" ]    || { echo "error: TOS rom not found at $TOS" >&2; exit 1; }
 
+DSP=${DSP:-emu}
+
 PRG=${1:-$DEFAULT_PRG}
 [ -f "$PRG" ] || { echo "error: $PRG not built - run tools/build-run.sh" >&2; exit 1; }
 
@@ -60,7 +64,7 @@ fi
 # This avoids relying on positional-argument auto-detection, which can leave
 # TOS at the desktop with some Windows Hatari builds.
 "$HATARI" --memsize 14 --tos "$(to_host_path "$TOS")" --patch-tos true \
-          --frameskips 0 --monitor rgb --machine falcon --dsp off \
+          --frameskips 0 --monitor rgb --machine falcon --dsp "$DSP" \
           --cpulevel "$CPU_LEVEL" --fpu none \
           --harddrive "$(to_host_path "$PRG_DIR")" \
           --auto "C:\\$PRG_NAME"
