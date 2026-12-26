@@ -22050,6 +22050,15 @@
    "sha256": "1335cf57d33c2205445c45bf70ab48a1281aa5cc1a0511c6b45c68891ed7febf"
   },
   {
+   "path": "games/uw/analysis/falcon-3d.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "059cb9f1b0d40e9109a4af25ec3ee142079d93a7",
+   "bytes": 8031,
+   "sha256": "a0ae1c56255f5c5e1ceae235506437fa03a21a08295d01fd2726ff425c1309cf"
+  },
+  {
    "path": "games/uw/analysis/functions.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -22129,6 +22138,69 @@
    "git_object": "475ee23001fad21613658f0c3d1c87e5da9a5deb",
    "bytes": 1149210,
    "sha256": "6d45ffe4c7cb40758b714deb92ba5dd5be450a0bedf18f0058e8f6e3599f677c"
+  },
+  {
+   "path": "games/uw/falcon/README.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "63f0fe2b6c3324a7c6db0b956e14de2ec75d9e7b",
+   "bytes": 1841,
+   "sha256": "511cb3265c95ca20149ae2714c91bad05e02bb646098c6edee9d22d708242c3b"
+  },
+  {
+   "path": "games/uw/falcon/build.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "013d1c0e19085ffd3edb87294c071b889abf5f66",
+   "bytes": 7381,
+   "sha256": "44e3431e2484a0b181425de538c27582bd388366391ae5057e50e1b9635a2d5a"
+  },
+  {
+   "path": "games/uw/falcon/check.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a44fbfbb8f84235b4cf0c2029465f2eb0adfb876",
+   "bytes": 2366,
+   "sha256": "ae6df499a9f4e84f3d6060d5bceb133b55fe3839b37d90c5ccfd855f533beb31"
+  },
+  {
+   "path": "games/uw/falcon/draw_persp.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "99eab8c41f85c70157cbea5fbaaa6266c5309ce9",
+   "bytes": 5137,
+   "sha256": "4bbbe5e1416867301990e206e4c922a023daa8d17adf433ec9c7d7cca2ff50ad"
+  },
+  {
+   "path": "games/uw/falcon/mkdsp.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1a2ea10ed839ec8075e8405ee08598be9628e9e4",
+   "bytes": 4066,
+   "sha256": "ce62d64668c5e774566db2b0cab06b3b42bfcde9b7d59a2626d76ad8ca1722f2"
+  },
+  {
+   "path": "games/uw/falcon/persp_dsp.inc",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ab31cdb88ca22e160149df3c73929007df4ab7eb",
+   "bytes": 7634,
+   "sha256": "06d2dfc41164413907dd20ecb795e9d03bc809e51b884b3e3654fa2d1d14f9e3"
+  },
+  {
+   "path": "games/uw/falcon/uwfilm.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6dba00a167fc347555a037b45c9377a87118b764",
+   "bytes": 14763,
+   "sha256": "f3bf7c11de7d1dc16c52e329aa9bdb70db225df5ad95d2b73a8e567102493e9a"
   },
   {
    "path": "games/uw/game/UW/Disk1/CUTS15.LZH",
@@ -26494,6 +26566,60 @@
    "git_object": "8eae00106ac8a169d05582165866217586d84c52",
    "bytes": 2033,
    "sha256": "8d0d51845f552ff06fe5f2e55e553bb6062910ba75672edc125c500d772c7981"
+  },
+  {
+   "path": "games/uw2/falcon/README.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e958a60c351e36045dd905d9f1d12e7742ca9b7f",
+   "bytes": 2070,
+   "sha256": "d68ae14ac5d92594cf145277aa40eb704efafdc29cbcd5147e8ec78ceedf0d04"
+  },
+  {
+   "path": "games/uw2/falcon/build.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "788212af0e299184a4b7053e0b64749727c15139",
+   "bytes": 5563,
+   "sha256": "baf21a5247dd044ccc719dc49ee0fedd7d341f328c47f5c84a99053f298bff69"
+  },
+  {
+   "path": "games/uw2/falcon/check.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5f9aa395085e40c234e5523fb88bbc0d7eb1c67b",
+   "bytes": 10691,
+   "sha256": "aada56b59be2f35ac090cd48b6a574509a46de835578b8bed81e6f9a53886442"
+  },
+  {
+   "path": "games/uw2/falcon/level.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "29b60fe7b98d2bfc059914897ebd5394c5bc91ca",
+   "bytes": 10196,
+   "sha256": "928b12e9f3b0c60d0cd9ca708664c5d36e01ec53c50623367e8053a49ebd1170"
+  },
+  {
+   "path": "games/uw2/falcon/walk.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6177ecea2b3f923488530d4753a3928f67f120f6",
+   "bytes": 32677,
+   "sha256": "c59d8eca06d8e9c560708ab27b6bdfeb7616fdd2ce90669361b311d06f1a9374"
+  },
+  {
+   "path": "games/uw2/falcon/walk_dsp.inc",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "face8df13cab11675fb88b22fecdb50a57239f8e",
+   "bytes": 2228,
+   "sha256": "4a8c18223815ed1e1cd4a08071f551256e188e2ce7826ca5846dcacf5e6cef8a"
   },
   {
    "path": "games/uw2/game/Disk1/CRIT0000.LZH",

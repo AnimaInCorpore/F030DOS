@@ -22,6 +22,9 @@ browser/native slice are the next work.
 [analysis/reassembly.md](analysis/reassembly.md) records rebuild evidence;
 [analysis/data-formats.md](analysis/data-formats.md) records assets; and
 [analysis/qemu-boot.md](analysis/qemu-boot.md) records original DOS execution.
+[analysis/falcon-3d.md](analysis/falcon-3d.md) measures the speed of the 3D view on
+a Falcon in Hatari. [falcon/](falcon/README.md) is the experiment behind it: walks
+through the levels, textures in perspective. It is not playable.
 This review reads existing evidence and does not rerun those captures.
 
 Follow the shared [method](../../method/METHOD.md) for DOS → recovered

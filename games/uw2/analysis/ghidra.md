@@ -3132,3 +3132,27 @@ Looking for places where a binary *names itself* — registration tables, symbol
 arrays, script-facing bindings — has now produced 50 intrinsic names and ~30
 field identifications in two passes, against roughly ten names per agent-hour
 by reading code. Worth trying before reading, not after.
+
+## 37. The texture loops — the original corrects perspective (2026-12-26)
+
+Found by scanning `UW2.EXE` for short backward loops that read a byte through
+`gs:` and write one to `es:[di]`. File offsets; all lie in segment `0x065C`.
+
+| Loop | Direction | Divisions | Pixels a turn |
+|---|---|---|---|
+| `0xDC39..0xDCAB` | along a row | U and V by depth (`idiv esi`, 32 bits) every turn | 2, same texel, own light each |
+| `0xE013..0xE04C` | along a row | U and V by depth (`idiv ebx`) every turn | 1, unlit |
+| `0xDE34..0xDE95` | along a row | none | 2 |
+| `0xE183..0xE1A5` | along a row | none | 1, unlit |
+| `0xE6E3..0xE732` | down a column | none | 2, light stepped |
+| `0xE78C..0xE7C9` | down a column | none | 2, one light each |
+| `0xE817..0xE846` | down a column | none | 2, unlit |
+
+- The dividing loop steps U/z, V/z and 1/z (`[0xcca0]`, `[0xcca4]`, `[0xcca8]`,
+  doubled at `0xDC2A` for the two pixels) and is exact to a pixel pair.
+- Reading, not proven: rows without divisions are floors and ceilings, whose
+  depth is constant along a row; columns are upright walls, constant down a
+  column; the dividing loops take slopes and anything else.
+- The lit loops look a texel up with its light at `cs:0x6D3E`. The two neighbours
+  start half a light step apart (`0xDC03`, `0xDC0E`): dithering.
+- Static reading only. No picture of the DOS game was compared.

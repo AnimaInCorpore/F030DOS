@@ -240,6 +240,38 @@ TBD: id-field semantics, exact per-id counts, record grammar, u24 cluster role.
 
 ## `LEV.ARK` — level archive (290,864 B = 0x47030) — container skeleton RESOLVED
 
+**Correction (2026-12-26): a plain offset table and 64×64 tile maps.** This
+replaces the record stream and the 63×63 grids described below, which are kept
+as history.
+
+```
+0x0000: u16LE 135 (slot count)
+0x0002: 135 x u32LE file offset, 0 = empty slot     (542 is the first offset)
+slots  0..8 : one level each, 0x7C08 bytes
+slots  9..17: 0x180 bytes each, not decoded
+slots 18..26: texture list of the level, 0x7A bytes each
+```
+
+A level starts with 64×64 u32LE tiles, row by row (16,384 bytes); the other
+15,368 bytes are not decoded.
+
+| bits | field |
+|---|---|
+| 0–3 | shape: 0 solid, 1 open, 2–5 diagonal, 6–9 slope |
+| 4–7 | floor height |
+| 10–13 | floor texture, index into the level's list |
+| 16–21 | wall texture, index into the level's list |
+
+A texture list is 48 u16LE records of `W64.TR`, then 10 of `F32.TR`; its last 6
+bytes are not decoded. The other tile bits were not examined.
+
+Evidence: in all nine levels the wall index stays below 48 and the floor index
+below 10, although the fields could hold 63 and 15; every listed texture lies
+within the 210 and 52 records of its file. Levels 1, 3, 5 and 8 convert to
+connected rooms with fitting textures (`falcon-3d.md`). The field meanings are
+not traced in the loader of `UW.EXE`, so for the port they are still
+`Unproven`.
+
 ```
 0x0000: u16LE 135 (record count)
 0x0002: u16LE 542 (0x21E; meaning TBD)
@@ -412,6 +444,10 @@ BLNKMAP, CHARGEN, CONV, MAIN, OPSCR, PRES1, PRES2, WIN1, WIN2 — raw
 8-bit 320×200 frames (64,000 = 320·200). PRES1 (~86.7% zero) and PRES2
 (~85.1% zero) are mostly zero; BLNKMAP dominated by values 58–60. These
 are pre-rendered UI/background screens (or DDA-shaded map screens).
+
+`MAIN.BYT` leaves the 3D window empty (value 0): columns 52–223 and rows
+19–130, 172×112 pixels. The frame reaches into it by up to two columns on each
+side in rows 116–123, and at the bottom middle in rows 128–130.
 
 ## `.DAT` quick headers (DATA/)
 

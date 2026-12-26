@@ -100,6 +100,18 @@ flag 0 on populated slots, so bit 0 is *not* an in-use marker.
 one each of 756, 2,754 and 1,620. The 50 large records are presumably the
 levels; their internal layout is **not** decoded here.
 
+### The 134-byte records are the levels' texture lists (2026-12-26)
+
+Slot `n + 80` belongs to level slot `n`: the 50 used slots of 0..79 and of 80..159
+have the same pattern. A record is 64 × u16LE, each a record of `T64.TR`, then 6
+bytes (0 to 5 in order in 41 of the 50 levels; not decoded). A cell's wall
+field (0..63) and its floor field (0..15) both index this one list; UW1 has two.
+
+Evidence: the entries stay below 256, the number of real tiles in `T64.TR`.
+Levels in slots 0, 16 and 24 convert to rooms whose walls and floors fit (Lord
+British's castle, the prison tower, the ice caves). `Unproven`: entry 15 as the
+ceiling; it fits these three. No loader in `UW2.EXE` was traced for this.
+
 ### The 32,264-byte records ARE the level buffer, and it opens with a 64×64 grid
 
 The call-graph pass (`ghidra.md` §13) surfaced `FUN@0x33BFA` — **37 callers**,

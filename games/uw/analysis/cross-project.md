@@ -1534,6 +1534,31 @@ disagree by construction. *(CMN, 2026-10-07.)*
   ring behind. The terrain is 2.3 times faster in Hatari and byte-identical;
   hardware is untested. Evidence: CMN `docs/DSP-EXECUTION-PLAN.md`,
   "2026-12-25: the terrain on the DSP" and the September section it corrects.
+- **Let the DSP find the spans and the 68030 copy the texels.** With F030TREX's
+  renderer the 68030 copies a 16-bit texel in about 1.5 µs, while one finished
+  pixel over SSI takes 2 µs, so moving the texel fetch to the DSP gains nothing.
+  Perspective correction fits the same split: divisions in the DSP every 16
+  pixels cost 6 to 11 ms for 19,600 pixels, 2 to 7 ms more than cutting the
+  walls into smaller tiles, and the bend is gone. A stand-in load measured
+  before building it had promised 4 to 5 ms. Hatari only; hardware is untested.
+  Look for the divisions in the original's texel loops first: UW2 divides every
+  two pixels, UW only once a texel column.
+- **The DMA's address is ahead of memory.** The Falcon's sound DMA counts up to
+  16 units it has not written yet; whoever reads behind it needs that distance
+  too. And decide before a picture's first unit whether a "complete" signal is
+  this picture's or the next one's: guessing later failed only now and then,
+  and in a slightly different build every time.
+  Evidence: UW `analysis/falcon-3d.md`.
+- **Check a renderer against rays, not against its own model.** A small ray caster on
+  the PC that shares only the map reader with the target found three faults in a tile
+  renderer that looked right on its test way: overflow on steep near walls, a floor
+  drawn over a diagonal wall, and triangles leaving the right edge into the next row.
+  Compare every picture on maps that hold every tile kind, and only then
+  look at pictures. A mostly black map scores 0.00 % and proves nothing.
+- **A grid needs no sorting.** Seen from one tile, rays only leave through sides that
+  face away, so a queue over the open sides visits tiles front to back. With the
+  columns each opening leaves, this took a 16 MHz 68030 6 to 16 ms a picture, up to 42 in
+  wide halls. Hatari only. Evidence: UW `analysis/falcon-3d.md`, UW2 `falcon/walk.s`.
 - **A DSP program that uses all of X memory takes TOS's loader with it.** TOS
   4.02 keeps the code behind `Dsp_LoadProg` and `Dsp_ExecProg` at
   P:$7EA9-$7F40, which is X:$3EA9-$3F40. `Dsp_ExecBoot` neither needs it nor
