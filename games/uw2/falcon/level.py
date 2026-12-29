@@ -9,9 +9,10 @@ WORK = HERE.parent / "work"
 sys.path.insert(0, str(WORK))
 from ark import Ark  # noqa: E402
 sys.path.insert(0, str(HERE))
-from things import Scene, light_sheet  # noqa: E402
+from things import HOLE, Scene, light_sheet  # noqa: E402
 
 UNIT, STEPS = 2048, 512                     # a tile, a step of height
+MIXES = 0xF9                                # texels from here on change the colour behind them; as in draw_persp.s
 EYE = round(.68 * UNIT)                     # placeholders: eye, lens, reach, light, ceiling's texture
 HFOV, FAR, CEILING = 64, 12, 15
 AROUND = 14
@@ -189,6 +190,14 @@ def keys(steps, seed, look=False, door=False, at=False):
     return out + [(65535, 0, 0)]
 
 
+def mixes(level):
+    """XFER.DAT: what texel MIXES + n makes of each colour behind it, as the program does at 0x49ED.  The two entries
+    after its five tables would read code there; one texel of a creature has such a number.  Here they are colours"""
+    tables = np.frombuffer((WORK / "extracted/D3/DATA/XFER.DAT").read_bytes(), np.uint8).reshape(5, 256)
+    assert (level.dark[0] == np.arange(256)).all()
+    return np.concatenate([tables, np.repeat(np.array([[254], [255]], np.uint8), 256, 1)])
+
+
 def write(out, number, width, height, aspect, direct, pictures, around, doors, steps, seed, look, mouse, door, at, Blob, coverage, rgb565, limits):
     """scene.bin, scene.i and model.inc for the player.  around: the pictures look at things.  door: the number of
     the one that the keys start at; at: the same for something solid.  Returns the path."""
@@ -224,9 +233,10 @@ def write(out, number, width, height, aspect, direct, pictures, around, doors, s
     o.add("PD_TEXELS", "B", page.tobytes())
     o.add("PD_SPRITES", "B", scene.sprite_page.tobytes())
     o.add("PD_CLUTS", "H", rgb565(level.pal[level.dark]).reshape(-1).tolist())
+    o.add("PD_MIXES", "H", rgb565(level.pal[mixes(level)]).reshape(-1).tolist())
     o.add("PD_TREES", "H", scene.words)
     o.add("PD_POINTS", "H", [v & 0xFFFF for p in scene.points or [(0, 0, 0)] for v in (*p, 0)])
-    pictures_of = [(scene.hole(n), *more) for n, *more in scene.pictures]
+    pictures_of = [(scene.hole(n) | HOLE * bool((scene.sprites.want[n] >= MIXES).any()), *more) for n, *more in scene.pictures]
     o.add("PD_PICTURES", "H", [w & 0xFFFF for at, *more in pictures_of or [(0,) * 8] for w in (at >> 16, at, *more)])
     o.add("PD_DOORS", "H", [v & 0xFFFF for v in scene.doors(doors) or [0] * 8])
     o.add("PD_SOLIDS", "H", [w & 0xFFFF for w in scene.solid_words()])

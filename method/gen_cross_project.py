@@ -1561,6 +1561,36 @@ disagree by construction. *(CMN, 2026-10-07.)*
   before building it had promised 4 to 5 ms. Hatari only; hardware is untested.
   Look for the divisions in the original's texel loops first: UW2 divides every
   two pixels, UW only once a texel column.
+- **Or let the DSP make the whole pixel, if the texture is there already.** A finished 16-bit pixel read from the host
+  port into the picture costs 16.6 cycles, about 1 µs; the 68030's own texel copy above costs 1.5. UW2's program for
+  textured faces holds eight textures of 64x64 beside a synthesiser: three to a word of memory, a byte each, and two more in
+  bytes that other tables leave free. Three words go in for each corner of a face and only pixels come out.
+  Hatari only. Evidence: UW2 `translate/rt/falcon/faces.asm`, `rt/faces.s`.
+- **Playing pixels into memory by sound DMA saves nothing.** They have to be copied out again, and that costs what reading the port costs,
+  while DMA slows the bus. Cycles for a 16-bit pixel with DMA off, playing, and playing and recording: host port 16.6, 16.9,
+  17.7; `move.l` from memory to memory 14.6, 18.7, 21.0; `movem.l` 10.6, 13.3, 14.7; filling 5.7, 6.3, 7.1. It would pay only for a
+  picture the DMA can put where the screen is, line after line, and then other drawing has to wait for it. Hatari, UW2, 2026-12-28.
+- **An unbroken stream needs a way to see its own gaps, and somebody who counts them.** Reading the host port without a test for each word is what makes it
+  fast, but a late word is read twice. UW2 begins each run with a word that neighbouring pixels hardly look like, and closes packets with a change of HF2. A header
+  that is not one is dropped with the rest of its packet; the next packet is right again. That worked so well that nobody noticed when a more exact Hatari
+  showed the fault: from one day to the next 8 to 10 % of all faces lost pixels, for want of a count beside every test's result. The older one, fitted to averages, had
+  lost none; so a stream that is not tested is only as proven as the emulator's single clocks. Then: measure how late the DSP answers (6 to 10 of its clocks, up to 40 where long instructions and
+  another interrupt come together), shorten those chains, let the 68030 take a little longer for a word, 0 of 41,000 were left. For a machine that is slower than the emulator,
+  draw the picture again after a gap, and after several change to a loop that tests each word. Try that way out with loops that are too fast on purpose.
+  Let the DSP's transmit interrupt always have two words more behind a packet, so that it never has to be stopped.
+- **On a 56001, n times 1/n can be 1, and 1 is -1.** The end of a row, at 128/128 of the way, came out as the other end's opposite: a wrong patch in one row of
+  many. Take the last point itself, not the way to it. Evidence: UW2 `translate/texels.py`, which looks at each pixel.
+- **What is drawn late goes into a list with the number of the face it comes over.** Instead of waiting for the DSP before each pointer, ornament or see-through
+  thing, the 68030 goes on, and whoever takes that face's last pixels draws it. Wait for "at least this number", never for "equal": a packet can end two faces.
+- **An address is no name for a texture in a scratch buffer.** Pictures unpacked to one place, each just before its use, need to be told apart by their texels.
+- **Count a 56001's interrupt latency in instructions, not clocks**: long ones, and `do` and `rep` most of all, delay it. No `rep`
+  where an interrupt feeds a stream. `do` and `rep` with a count of 0 run 65,536 times. Two programs in one DSP share 15 places of hardware
+  stack; count the deepest path of both and the interrupts.
+- **Depth without a division for each pixel: choose the length of the pieces by the error.** The place in a texture between two exact points is off by at
+  most a term that follows from 1/z at both ends. Pieces of a fixed length are too long near the eye and too short far away. Judge the result by an
+  exact calculation: the original has errors of its own, and being nearer to it is not being right.
+- **A cut-off reciprocal needs a little added.** 1/z cut to 23 bits turned a line number of exactly 127 into 126.9999, and the picture's upper
+  line was never drawn. Add one or two in the last place before using it for a border.
 - **The DMA's address is ahead of memory.** The Falcon's sound DMA counts up to
   16 units it has not written yet; whoever reads behind it needs that distance
   too. And decide before a picture's first unit whether a "complete" signal is
@@ -1585,6 +1615,61 @@ disagree by construction. *(CMN, 2026-10-07.)*
   keeps their spans and draws them last, farthest first. A castle with 420 objects cost
   12 ms on top of 121 at 256x240. Hatari only. Evidence: UW `analysis/falcon-3d.md`, UW2
   `falcon/things.py`.
+- **Palette effects survive in true colour.** Some games mark texels that recolour what is
+  behind them through a 256-entry table (UW2's `XFER.DAT`). A lit RGB565 screen still shows only
+  the palette's 256 colours, so 64 KB from screen word to palette number bring the game's own
+  tables back exactly; 10 of UW2's 256 colours share a word with another. Keep a second
+  loop for pictures that have such texels: the others cost nothing. Look for the marks as
+  entries that every light level leaves alone. Hatari only. Evidence: UW2 `analysis/ghidra.md`
+  §38, UW `falcon/draw_persp.s`.
+- **Too near for the near plane? Scale it.** Twice as far away and twice as large looks the same.
+  Repeat the doubling for a polygon while one of its corners is too near and all of them fit the
+  words. One doubling left up to 68 % of a picture wrong beside a swinging door, repeating it
+  0.9 %. Hatari only. Evidence: UW2 `falcon/walk.s`, `cut_polygon`.
+- **Record a real-mode game from the inside.** Replace the three-byte prologue `push bp / mov
+  bp,sp` of the functions of a route by `int 80h+id / nop` in a copy, and let a small resident
+  program answer: it logs tick, arguments, palette and video memory, carries the prologue out and
+  goes on. With the timer masked while it writes, ticks between records stay the game's. The same
+  program can answer `INT 33h` from a script. UW2's opening, 58 functions and 90 s in one
+  run, needed no debugger. Runs in DOSBox Staging without a window. Evidence: UW2
+  `work/dostap/uwtap.s`, `work/dos_tap.py`.
+- **DOSBox Staging 0.83 is an oracle for DOS/4GW games.** Its HTTP interface reads and writes
+  guest memory while the game runs, and its own MSCDEX passes CD checks that stop the same game in
+  QEMU. Plant stops only after the loader has relocated the program: the extender copies the
+  pages late and overwrites earlier ones. A stop that is a plain `jmp $` lets the game's clock
+  run on. Jump instead to a short wait routine in the unused tail of the code object that puts
+  the clock back when it goes on. TIE's logo, 105 pictures with palettes, took 25 s. Evidence: TIE
+  `work/dos_oracle.py`, `work/dos_capture.py`, `analysis/qemu-boot.md`.
+- **A record layout that fills every record can still be one word off.** TIE's film scripts were
+  read as time, length, operation; all 149 films tiled without a rest. The reader in the
+  program takes length, operation, arguments, and the time is an operation of its own. A census
+  shows that a layout is possible, only the code that consumes it shows that it is right.
+  Evidence: TIE `analysis/LFD.md` §6b.
+- **Keep pictures as planar groups while their x stays.** Converting 8-bit pictures to the
+  Falcon's planes for every frame took 92.6 ms in TIE's logo. Converted once into groups of 16
+  pixels with a mask, and again only when picture, x or side clipping changes, a frame takes 42.4 ms
+  on average and 62.1 at most, of 80. Hatari only (F030Arcade's patched build of 2026-12-28).
+  Evidence: TIE `src/target/falcon/film/draw.s`.
+- **One log format for the original and the port.** The Falcon test build writes the same records,
+  and one checker runs the reference against either. Let the reference take its clock from the
+  recording, and let it decide only deadlines that both reached within a few ticks. Read the
+  port's picture back from the display's base address and colour registers, not from its buffers.
+  Record state at the instruction that reads it: buttons noted a few instructions earlier made a
+  passing test fail the next time. Build the timing test without pictures: a recorder that stops the clock hides
+  the port's own cost. Evidence: UW2 `work/opening_check.mjs`, `src/target/falcon/opening/tap.s`.
+- **Count what the palette does before choosing the mode.** UW2's plan was true colour, as no
+  steady palette cycling was known; its title changes the palette up to 29 times a second with 5 new
+  pictures. In 256 colours that is a write to registers of the same six bits as the VGA's.
+- **Work that the original does not have must not make its waits longer.** A split screen has to be
+  copied together on the Falcon. Waiting for two retraces after that copy cost a third one: a scroll
+  took 11.5 ticks a step, 7.5 in DOS. Counting the retraces that pass during the copy as waited
+  for, copying aligned lines with `movem.l` instead of the blitter, and leaving the still
+  lines alone brought it to 8.2. Hatari only. Evidence: UW2 `src/target/falcon/opening/video.s`.
+- **TOS clears the screen when it changes the mode**, at the size of the new one. `VsetMode` with
+  the old, smaller screen writes past the end of memory; `VsetScreen` with an own buffer does not.
+  The buffer has to hold the whole mode: for 320x240 in 256 colours TOS clears 76,800 bytes, also
+  if the program shows only 200 lines. Evidence: UW2 `src/target/falcon/opening/hw.s`, TIE
+  `src/target/falcon/film/hw.s`.
 - **Look at what the tests look at.** Walks with random keys passed every check in UW2 and
   had stayed in one closed room; a test way hardly met a creature. Tests that start before a
   door, push against furniture or look at one object each found six faults. Print how many
@@ -2838,6 +2923,170 @@ load-bearing policies, so their names are known here:
   hashes as regressions. Visual inspection is useful only beside numeric or
   byte-level evidence.
 
+### A whole program by translation
+
+UW2 runs on the Falcon as a translation of its 286 code, about 147,500 instructions, checked beside the
+original. It replaces neither the semantic reference nor the records; it gives a playable game and a
+place where any function can be watched on the target. Hatari only. Evidence: UW2
+`analysis/translation.md`, `translate/`. *(UW2, 2026-12-27.)*
+
+- **Turn the memory round instead of swapping bytes.** PC address L at host address G - L: words and
+  longs then lie in the 68030's order, and pointers, structures, files and overlapping copies
+  stay right without a list of types.
+- **Test in lockstep against the running original, not against fixtures.** A small PC emulator runs
+  the unchanged program, a 68030 emulator the translation, in one process; at every function entry and
+  interrupt both must be at the same place and have written the same bytes. A wrong flag shows
+  up within a few thousand instructions, at its cause.
+- **A harness must not repair what it tests.** This one refreshed segment values after each interrupt and
+  so hid for days that the translation had not stored one; a picture on the target showed it. Check
+  the declared inputs of what is replaced, copy back only what it changed, and fill what it may destroy with
+  rubbish. Then plant an error and see it caught.
+- **Hand-written loops as short cuts.** Call the routine at the head of the translated loop; it does as much as it can,
+  leaves registers and memory as the original has them at that place, and the translated loop does
+  the rest. Rare cases need no second implementation, and the same comparison covers it.
+- **Reach rare code by injected calls and pokes on both sides**: teleport to every level, talk to
+  everyone, cast every spell, use every kind of thing, play every cutscene. Aim clicks through the
+  game's own pointer and hold them for a frame. Set the globals that every caller in the program sets:
+  UW2's "use" without the thing's tile broke a list, and both sides hung on leaving the level. Two
+  sides that agree prove nothing about the call itself; do it once by mouse and compare.
+- **Call by hand what play never reaches.** After some play, keep both machines' whole state, then call each function with unreached code from that
+  same state, with arguments noted from its real callers, one or two of them changed, constants it compares with, and some variables it looks at changed; compare
+  every write, put the state back. UW2 went from 82 to 89 % of its instructions in an hour, and two addresses by hand that did not go round at 64 KB
+  came out. Most differences are the arguments' fault. They show by the original reading a byte that already differs between both machines; have the harness count those reads
+  instead of explaining each case. *(UW2, 2026-12-29.)*
+- **Before testing an unreached path, look whether the shipped data can lead there.** UW2 puts events off by a number of hours in their record, which is 0 in all 219. A copy
+  of the file with other numbers ran the path in a minute.
+- **Run the whole game in one session, too.** After hundreds of short runs that agreed, the third session through all levels found one more unset local after 321 million events.
+- **Then play the story, step by step in the game's own order.** All conversations, events and levels one by one do not show that one leads to the next. Read from the game's data which
+  flag, thing or clock each step needs and leaves, assert those after each step, and let the game's own talks, traps and spells set them; what replaces a player's time and skill (carrying the
+  player there, health, one-blow fights) is set by hand and named as such. Write it in chapters, each tried alone after setting the flags before it; the proof is one uninterrupted run. UW2: 14 chapters, 200 million events, no
+  difference, and 1,000 instructions that nothing else had reached.
+- **Lead the target with the same script.** A hook in the program's main loop and in its mouse poll writes the whole guest memory and the stack to a file on the emulated disk, waits for orders (pokes, keys,
+  calls) and goes on until a number of passes or ticks is over. As the game stands still in between, a script written for the lockstep test runs on the target without races, and return addresses on the stack say
+  which question is open. *(UW2 `translate/live.py`, 2026-12-29.)*
+- **A test's own picture must know what the hardware does.** A garbled strip under UW2's ending was the harness's: its screenshots left out the VGA's split screen, where the subtitles are.
+- **Look at every refresh once, not at what a fast run shows.** An emulator told to hurry draws only every sixth refresh, and every picture taken from it was whole; with none skipped, UW2 on the Falcon showed half-drawn views for one
+  refresh. A page is not free before the beam has left it: a page still asked for, but not yet taken up, may be shown at the next refresh. Four pages instead of three cost no speed. Test: a picture per refresh, and no view may stay for one refresh only.
+- **A short cut must say when it declines.** UW2's fast fade had been written, tested and never used, as one variable it asked for is set all through play; nine seconds per change of level went by in the translated loop. Every write agreed, since
+  the way round it is right, too. Count how often each short cut is taken in a real session, and explain a zero.
+- **Give both sides the same hands, and the script the target's pace.** A test driver that pressed random keys on one side only made a comparison of pictures differ by 7,600 pixels. A script that turned to a thing within 7 degrees never got there
+  at 5 passes a second, where one pass turns further; aim at where things are now, accept what one pass can reach, and correct the click. *(UW2, 2026-12-29.)*
+- **Test input through the real device's path, while everything else is busy.** All of UW2's scripts put their keys and moves behind the keyboard's interrupt handler, and none could show that a mouse moved while the music played left keys held down for good.
+  The sound's next 16 ms went to the DSP with all interrupts shut out, now and then for longer than the 1.3 ms that a byte of the keyboard processor waits. One of a mouse packet's three was lost and its way read as a key.
+  Send while the keyboard may interrupt, with a flag that keeps the timer's other work out. In the handler look at the overrun bit, wait for a pause and release every key. Test with a flood of moves posted to the emulator's window, and compare the scan codes that arrive with those sent. Count the bytes the chip reports as lost, and the program counter then, in every situation of the game: that found a second such place, a single register write of the music, that walking alone had not shown. *(UW2 `translate/rt/falcon/host.s`, `translate/storm.py`, 2026-12-29.)*
+- **Let a script play with a player's means as well.** Carried from place to place it proves the story's code; on foot, with clicks at what the screen shows, it meets doors, fights, sleep, death and the way back from the main menu. The fault above came out there, and only there.
+- **A lockstep test does not see waiting time, so look at every odd picture until it is explained.** One black picture among 55 of a UW2 session on the Falcon turned out to be 3.4 s of copying byte by byte after each conversation, 0.3 s in DOS, in a program that agreed with DOS in every write. A first profile, taken a moment too early, had shown only waiting.
+- **Locals the program never sets have a usual value.** Mark them unset in the harness, count what the original finds
+  there, and give both sides that. UW2 decides by five of them; each is a line in the ledger.
+- **Recognise where the original fails.** A division by nothing, its own fatal error, or a stack
+  grown into its data end a comparison as agreed, with the reason.
+- **What the replaced part did besides its result counts.** UW2's divide handler also counts, and a sprite is
+  left out when it has. Faults of that kind survive every comparison of results.
+- **Time the seldom long things, too.** Saving a level took 27 s, as its LZSS search was translated code; frame
+  profiles never showed it. 270 lines by hand made it 5 s.
+- **Loops that take code addresses, return addresses or the stack pointer as data** are few (25 here). Rewrite them
+  in x86 first and check the bytes there. An overlay manager that walks the stack needs none of it if overlays stay in
+  memory.
+- **Run every record of data-driven code, and once more with the sound card on.** All 102 conversations with random answers
+  and all 219 timed events took minutes. Interrupts at any instruction then found one more unset local, and three
+  faults of the harness: an interrupt that arrives on the instruction where a run starts or stops must not count as that instruction.
+- **Exchange saved games to test the hand-written layer**, which lockstep cannot reach. Restore the target's
+  save in the original, in lockstep, and the original's on the target. UW2's went both ways at the first try.
+- **Know the ceiling before choosing this route.** A translated 3D engine has a flat profile. With UW2's polygon loops by hand in the 68030
+  it made 2 to 4 views a second at 16 MHz and full detail, 208x128. Then its textured faces went to the DSP and everything else into the same 16-bit page:
+  1.8 became 4.2, and with the drawing that waits put into a list, 3 to 12 by what is seen. What is left is spread over hundreds of functions that decide what is seen; none has more than a few
+  percent. The same levels drawn by a renderer made for the DSP, without the game, reach 18 at a smaller size.
+- **Replace a renderer face by face behind the engine's own interface**, not the engine. The DSP gets the corners as the original's
+  function has them, and the 68030 draws in the same page whatever does not fit. So each face can be drawn by either, compared, and
+  taken back while the rest stays as it was proven.
+- **Draw one view twice on the target, by the proven way and by the new one, and compare.** The lockstep test does not reach code that only the
+  target runs. Count colours over 5x5 pixels: a texel more or less at an edge does not matter, another texture does.
+  In UW2 it found a wrong texture that came in 4 of 10 runs.
+- **Play the same keys on the original and on the target, and lay every finished screen beside the other.** Pointer over a still view, menus over the view,
+  what is held in the hand, saving, details: this found faults that random play with a look at some pictures had not.
+- **Never explain away a difference that is always the same, nor one that goes away.** 190 pixels in each of UW2's views were a black line that had been taken for the
+  frame. 182 others were harmless, but after a restored game they were gone: from there on the slow old way drew the view, at less than half the speed and
+  with nothing wrong to see. Log with every test picture which way drew it.
+- **A mean over pixels hides thin faults.** UW2's 5x5 count passed black bars a pixel wide, a wrong row in a wall and another painting's picture. Look at the worst
+  picture of each run, and count for one test what is exactly wrong. The number of other pixels being the same in every picture is a good sign; if it varies, ask why.
+- **After work on speed, look at every setting, not only at the default.** Ceilings were blue at two of four detail levels for as long as only the best was tested.
+- **Ask an emulated PC what the original did, over equal time.** 86Box with a boot sector of ours as a clock gave UW2 views a second for five PCs: the same walk, by time and not by
+  number of views, with sound, in the same places. The Falcon makes 97 % of a 386DX/33's views and 59 % of a 486DX/33's. Check the emulator with a known benchmark, and note which build of the target's emulator ran: a program
+  that others rebuild under the same name is not the one measured yesterday.
+- **What a test goes around is not tested.** The view's test had no pool for unpacked pictures, so its addresses were right and the game's
+  were not. Give the harness the same caches, and let every write that hits memory nobody owns stop it.
+- **A copy in a second place needs an owner for each part.** UW2's view lies on the screen's page while the game expects it in video memory and in its
+  own picture. A flag for each block of 32 pixels says where it is, and the first look brings it back. The mistakes were all of one kind: the game had drawn anew in the old
+  place, and the copy won. List everyone who writes there before building it.
+- **Measure speed by the clock, away from fades.** After a change of level UW2 darkens and lightens its view for seconds, and figures
+  taken then were too low. Count views, not screens: a still room gives none.
+- **A sound driver in a file is one more unit.** Translate it with the program, and test it call by call: memory,
+  results and the card's register writes.
+- **The game's own packer proves the format.** Written after the original's search trees, it gave all 200 shipped
+  streams byte for byte, where an own one gave 9, and showed that the unpacker's ring begins with
+  spaces, not zeros: a wrong byte that no length check could see.
+
+### A console's programs by way of C
+
+F030TREX runs seventeen PlayStation programs (WipEout, Destruction Derby, three Tomb Raiders, Gran Turismo, Tekken 3 and others) on the Falcon: MIPS to C to 68030, 0.1 to 1.5
+pictures a second. Hatari only. Evidence: F030TREX `docs/ps1port.md`, `OPTIMIZATION.md` 1.5e and 1.5f. *(TREX, 2026-12-27.)*
+
+- **Let the original say what its code does.** A run in a small emulator logs where jumps through registers went, which
+  instructions reach the hardware and how each address was aligned. The translator then writes a plain load where it may and a
+  careful one elsewhere. Merge several runs: menus, play and the self-running mode reach different code.
+- **Code outside the 030's 256-byte cache costs as much to fetch as to run.** Compiled code is mostly that. `-Os` changed nothing
+  (967 against 935 ms); short assembler loops for lists, registers, pixels and sound gained the most.
+- **GCC 15.2 for m68k miscounts an address register** in `move.l (a0)+,(0,a0,d1.l)`: it means the value before the increment, the
+  68030 takes the one after. Search every object for it and compile such a file with `-fno-auto-inc-dec`. `-malign-int` made wrong code as well.
+- **`volatile x |= y` is a load, a change and a store.** Whatever an interrupt changes too needs one `or.l` or `and.l` to memory.
+- **How far does a picture move the game?** Slow the original's processor, keep its buttons per picture, and look up each slow picture among the
+  normal ones. Five of nine games move one step a picture however late they are: at 1.5 s a picture that is slow motion 35 times over,
+  while Tomb Raider leaves out up to four of five. Measure this before promising that a slow port can be played.
+- **So find the functions that only draw, and leave them out for some steps.** A list of the calls below each caller shows what makes the pictures. The proof is
+  the original: let those functions return at once in all but every nth step, and the pictures of the full steps must stay as they were. Then do the same
+  on the 68030: 2.1 to 3.9 times the pace for about a third of the pictures at most. Cameras, skeletons and buffers that later functions fill look like drawing and are not, and steps that get shorter change what
+  programs do that read a clock. Look for accesses near address 0 as well: Light drew right pictures on the PC and hung on the Falcon, for a
+  function outside of the ones left out had put a sprite at a null pointer.
+- **TOS takes the keyboard along with every file it reads.** The game's keyboard was dead once somebody pressed a key while a level loaded: a byte
+  came while interrupts were off, the MFP sees only the edge of the ACIA's line, and no second one came. Keys let go in that time stayed
+  down. Own `$118` while TOS is alive too, copy memory with that one interrupt on, and let a timer look at the ACIA as well.
+- **At one picture a second a short key press falls between two looks.** Keep it until the game has made two more pictures.
+- **Buttons that a test sets behind the keyboard leave the keyboard untested.** All runs passed; the first person to play could not move. Send real key
+  messages to the emulator's window (`PostMessage` to an SDL window works without its focus), also while the game loads, and log what the game gets.
+- **A comparison at picture flips misses what is shown without one.** Title pictures loaded straight to the screen, with 24 bits a pixel or 480 lines,
+  were noise in three games, and every compared picture was right. Record the finished program's screen from its start and look at it.
+- **A fast reference build does not see what only the slow machine does.** On the PC each step of a fade was a picture of its own and right; on the Falcon up to 60
+  fell into one list, even across a load of new texels. Let the PC show only every nth step, for several n: such faults appear there, where they
+  can be traced. The rules that were broken: a cache marks an entry as needed on every way that hands it out, and "checked for this picture" is not "nothing was loaded since".
+- **A DSP that sends by interrupt from a ring must not walk past many records that produce nothing.** It checks the ring's filling between the things it produces; over a
+  hundred empty records the sender ran past the end and sent the last round again, and the 68030 drew a triangle twice, 128 rows apart. Take empty records out before sending.
+- **A profile's buffer that is full shows only the beginning.** Give the profiler a time to start at.
+- **Compare unlike pictures separately.** A mean of 112 ms hid that half of the pictures were title letters at 77 ms and the race took 158.
+
+Eight more programs, of a disc of 1998, brought these. *(TREX, 2026-12-28.)*
+
+- **The 68030's MMU table must lie on a multiple of 16, and a linker script's `SUBALIGN` beats every alignment asked for elsewhere.** The processor ignores the
+  pointer's lowest four bits, so it took words of the code before the table for entries and set the "used" bit in them: `rts` became an illegal instruction about once in ten minutes.
+  Align the place in the script itself, and assert it there. A checksum over all code at the end of a run shows such damage at once.
+- **Let what lies behind the program's memory give a bus error in tests.** A console mirrors its memory there; here it is the port's own code. A pointer that runs away then stops at its cause and not minutes later.
+- **Code that is loaded over other code** needs the program's memory kept at each load, one translation per version, and calls that look at words of the code that lies there. Two versions can be alike in all words of a short function; words around it then decide.
+  They are one version only if everything that they can call is the same, however far down, and behind every case of a switch, whether a trace went there or not. One game's hero was missing in two of three areas for want of that; no fault, no unknown address showed it. At the end look at
+  each call once more: does a function that stands for several versions call one that differs?
+- **An emulated drive waits from the program's answer on, not from its offer.** On a slow machine the interrupt itself comes late, and the sector was gone before the program had looked. Most programs notice and read again; one did not, and put a part of itself 2 KB too low.
+- **An emulated drive can be too fast for the slow machine.** A library asks how much is still to come after it has given the command, and takes "nothing" for a failure. The original's drive cannot be ready that soon; ours was, when an interrupt and a file's reading used up the fixed 30 ms.
+  Count such a delay in the time that the program itself has had, not in the clock's. It showed in one start of dozens, a black screen. **An emulator repeats one order of events for ever, a real machine does not:** make the critical delay a test option (here 40 ms after every command), and the rare fault comes each time. It came in four of seventeen programs, not only in the one that had shown it.
+- **Interrupts must not eat the program.** What a game does in each vertical blank can take longer than a blank. Give the program twice the time of its interrupts, and owe it nothing while it only waits.
+- **When some steps are left undrawn, things drawn beside the picture still count.** One game made its darker palettes there. Another sent a last list for the finished picture when it was already building the next; ask for each list which step it belongs to.
+- **A list may go round in itself.** On the original the DMA just goes on until the next list begins. A port hangs there: look for a loop after some ten thousand entries, and end the list where it would begin anew.
+- **What was always so in a recording is no proof.** The translator took an address for one of whole words after 1,000 accesses that were. An index into a table of half words had been even in all of them; with other buttons it was odd, and the game got the wrong
+  neighbour, silently. Counting better did not help; following the values through the program did (a word read through a pointer proves the pointer), and it finds more places than the count. Let the PC's version say where an assumption fails, and play it with buttons
+  that the recording never had: 164 runs of the 17 programs, 735,000 pictures, met no such place afterwards. The same players found code that is loaded from the disc only behind a door that no recording had opened.
+- **An emulator that is built anew changes every figure.** Another session rebuilt Hatari with a more accurate bus in the middle of a series, and the same programs were 5 to 17 % slower. `git archive COMMIT` into a folder of your own, build that, and name the commit
+  beside the figures. When a figure moves, first run the same program in both states.
+- **Know what a comparison compares.** Our PC version drew its lists twice, with our renderer and with the reference's, and few pixels differed. That was taken for a proof against the original, but both sides came from the translated program: it finds a wrong pixel, never a missing object. Run the original program beside it,
+  with the same buttons and the same first random numbers, and compare what each of them sends: 3 of 17 programs were the same in every picture, most others for hundreds of pictures until timing parted them, and the one with a real fault stood out at once.
+- **What only the test exports, only the test links.** A symbol was exported inside `ifd TEST`; every measured run was right and no finished program could be built. Build and start the finished one, too.
+
 F29 is the family's working example of the delivery side — numbered task
 slices that each ship a rendered frame, integration points named by symbol,
 self-checking placeholders, measured rather than calculated performance — see
@@ -3133,7 +3382,14 @@ every item reads DONE and the reader cannot say what to do next.
    the Imperial medal-ceremony hall in correct colours). Still open: when
    porting starts, start from §8 with a one-paragraph `PORTING.md` stub —
    none exists yet — recording observable-vs-mechanism intent while the
-   naming work is fresh.
+   naming work is fresh. *(2026-12-29: porting has started, item 8; its record
+   is `analysis/functions/film.md`.)*
+8. **~~Get the original running and port a first scene~~ DONE 2026-12-29.** The game
+   runs in DOSBox Staging, and the LucasArts logo is the first slice: a recording of
+   DOS, a headless JavaScript reference and a 68030 program that agree on every
+   picture and palette, in Hatari. Next, from UW2 and Wing Commander: one checker for
+   the whole opening, and a recording that carries the keys pressed. Sound is left out
+   by the owner's decision.
 """,
  'CMN': r"""
 ---

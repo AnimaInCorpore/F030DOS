@@ -38,7 +38,9 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `img/` | Built emu images: **`tie.hdd`** (256 MB, MBR + FAT16, boots DOS 6.22, `C:\TIECD` populated — build with `work/build_dos_hdd.py`); `bootprep.img` (genuine DOS 6.22 bootable floppy). `tie-dos.img` is **superseded** (superfloppy, no partition table — that was the `DIR C:` bug). See `analysis/qemu-boot.md`. |
 | `Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5).7z` | Genuine MS-DOS 6.22 install floppies (WinWorld). Extracted to `img/Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5)/`. |
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
-| `work/` | Modified/reassembled copies for testing. |
+| `work/` | Tools: decoders, the DOS oracle, the checks of the port; modified/reassembled copies for testing. |
+| `browser/` | The headless JavaScript reference (`tie-film.js`); checked by `work/film_check.mjs`. |
+| `src/target/falcon/` | The Falcon programs (`film/`: the LucasArts logo); built by `work/falcon_film.py`. |
 | `C:\Users\sasch\Tools\86Box\` | 86Box 6.0 emulator; `roms\` (see its `README.md`), `86box.starter.ini`. |
 
 ## Conventions
@@ -72,7 +74,7 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
   mirrored here in `analysis/data-formats.md`) are directly reusable. UW1 cites TIE's
   `qemu-boot.md` lessons back — keep both directions updated.
 - Verify reassembled output byte-for-byte against `game/` where applicable.
-- 86Box is the dynamic oracle: after any change, boot and check (menu → cutscene → mission).
+- DOSBox Staging is the dynamic oracle since 2026-12-29 (`work/dos_oracle.py`); 86Box remains for hardware questions.
 
 ## Boot chain (verified)
 
@@ -151,17 +153,16 @@ live in the status board — keep this list in sync with it):
   withdrawn 2026-08-22 as plausible-but-wrong (`LFD.md` §5), `VOIC`+`BLAS` are standard Creative VOC v1.10, `GMID` (and
   the standalone `.GMD`) standard `MIDI`+`MDpg`/`MThd`/`MTrk`; **`FILM`** 149/149 (the
   scene sequencer — its block list pairs a `PLTT` with a `DELT`, resolving 86 % of the
-  ambiguous cases; chunks are `{time, len, opcode, params}` with **20 opcodes** of fixed
-  arity and the **dispatch found** — two jump tables in `XFILM.C` covering opcodes 4..14
-  and 19..28, each opcode mapped to its handler + callee module, `LFD.md` §6b; what each
-  opcode *means* still TBD). `.LFB` = same container
+  ambiguous cases; operations are `{len, opcode, args}`, corrected 2026-12-29, and what
+  the image, palette and view operations mean is resolved, `LFD.md` §6b; the sound ones
+  are TBD). `.LFB` = same container
   (depth hypothesis refuted); RES320 vs RES640 differ only in 10 `XACT` sprites.
   `SHIP` **header** 234/234 (78 unique models; spans must be read unsigned; geometry
   past 0x24 deliberately undecoded — it wants the renderer in `Z_TIE__.EXE`).
   `RESOURCE/SPECIES*.LFD` is a third model variant, not a copy (26 of 78 `SHIP` records
   differ from `RES320`/`RES640`, which agree on all 78).
   Still TBD there: `SHIP` geometry, `MASK`, `XACT`, `BMAP`, `FONT`, `MTRX` and the
-  `FILM` chunk opcodes (`LFD.md` §9).
+  `FILM` sound operations (`LFD.md` §9).
 - **Identified (container verified, records TBD):** `.TIE` missions (76×; briefing text
   @ ~0x15), `.WRK` audio (IMA-ADPCM-like), `.FNT` 8×8 fonts.
 - **Observed (TBD):** `.PNL`/`.INT` cockpit UI, custom `.ICO`/`.ANI`/`.FLC`, `.TFR`
@@ -176,7 +177,7 @@ live in the status board — keep this list in sync with it):
 | Rizin (`rz-*`) | **macOS: 0.9.1** (Homebrew, installed 2026-08-22) · Windows: 0.8.2. **Three 0.8.2 gotchas do NOT apply to 0.9.1** (re-tested): `-c` *does* parse `;`-chained commands, `aa` does *not* hang on a raw binary (`rizin -q -b 32 -c 'aa; afl~?'` returns in seconds), and `iz`'s vaddr column is no longer garbage (paddr == vaddr on a raw file). New 0.9.1 gotcha: `iz`/`rz-bin -z` on a headerless file fail with `failed to init section header` / `No binary object currently selected` — use **`rz-bin -zz`** (9,202 strings on `work/z_tie_32.raw`) or `rz-bin -F any -z`. | disassembly; LE/DOS4G loader; script via `rizin -c` |
 | Python 3 + capstone 5.0.7 | installed | scripting, format decoders, quick disasm |
 | 86Box 6.0 (`C:\Users\sasch\Tools\86Box\`) | installed, **BIOS ROMs in place** (§86Box test machine; still missing: `mt32-rom.sfs`, DOS image) | dynamic testing: 486DX2-66 + S3 Trio64 (SB16/MT-32 deferred — **no sound in first implementation**) |
-| DOSBox Staging 0.82.2 (`AppData\Local\Programs\DOSBox Staging\dosbox.exe`) | installed | boot-chain smoke tests (no VESA; MT-32/FluidSynth bundled) |
+| DOSBox Staging 0.83.1 (`AppData\Local\Programs\DOSBox Staging\dosbox.exe`; 0.82.2 has no HTTP interface) | installed | **the dynamic oracle: the game runs in it, CD check included** (`work/dos_oracle.py`, `work/dos_capture.py`; `analysis/qemu-boot.md` §DOSBox Staging) |
 | ffmpeg | installed | FLI/FLC decode experiments |
 | 7-Zip (`C:\Program Files\7-Zip\7z.exe`, not on PATH) | installed | archives (used for `work/cd_probe`) |
 | ImHex | **to install** | hex edit / verification aid |
@@ -285,16 +286,18 @@ line) pairs** from the trace logger at 0x9F20C, validated by 0.2 % out-of-order 
 (decoded); LE/DOS4G header + DOS4GW ground truth (P1.1, `analysis/DOS4GW-loader.md`);
 32-bit functable v2 (P1.2, 4,030 fns / 84.6%); TIE.EXE + Z_TIE2__ mapped (P1.5);
 DETVESA LE audit (P1.7); `C:` drive fix (P3.1) + DOS/32A retest (P3.3) — boot oracle
-works end to end, blocked only on the game's own (fully traced) CD check; Ghidra
+works end to end in QEMU up to the game's own (fully traced) CD check, and the game itself
+runs in DOSBox Staging (P3.2, 2026-12-29); **the LucasArts logo, first port slice**
+(P5.1, `analysis/functions/film.md`: recording of DOS, `browser/tie-film.js` and
+`src/target/falcon/film/` agree on every picture and palette); Ghidra
 per-object import pipeline + naming: **804 of 3,528 functions (22.8 %)** — 786 from the
 source-module map, 18 hand-verified (P1.3 partial, `analysis/functions.md` §4b).
 
-**Next (suggested order):** **P1.3 continuation** (semantic naming from string-xref
+**Next (suggested order):** **P5.2** the rest of the opening ∥ **P1.3 continuation** (semantic naming from string-xref
 anchors + FILM-opcode module reads + obj2 typing, `analysis/functions.md` §6) ∥ **P2.1d** LFD record
-types still open — `SHIP` geometry (via the image's renderer) → `MASK` → `XACT`/`BMAP`/`FONT`/`MTRX` → the
-`FILM` chunk opcodes (`analysis/LFD.md` §9; P2.1 and P2.1b are done) → CD-check driver route
-(real MSCDEX + ATAPI driver in the guest — needs sign-off before fetching anything) →
-**P3.2** boot the game. P1.4/P1.6 and P4.2 (byte-exact harness) can slot in anytime;
+types still open — `SHIP` geometry (via the image's renderer) → `MASK` → `XACT`/`BMAP`/`FONT`/`MTRX`
+(`analysis/LFD.md` §9; P2.1 and P2.1b are done). The ATAPI-driver route is not needed
+for DOSBox Staging and still needs sign-off for QEMU. P1.4/P1.6 and P4.2 (byte-exact harness) can slot in anytime;
 P4.1 (CD image check) gates 86Box testing.
 
 ## Cross-port documentation rule

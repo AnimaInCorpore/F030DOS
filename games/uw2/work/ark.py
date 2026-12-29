@@ -27,7 +27,7 @@ differing only in slot count and in whether records are compressed.
 
 A compressed record is `u32 uncompressed_length` followed by the same LZSS
 stream CNV.ARK uses (see cnv_decode.py: N=4096, F=18, THRESHOLD=2, ring
-zero-filled, cursor at N-F, flag byte low bit first).
+filled with spaces, cursor at N-F, flag byte low bit first).
 
 Verified: of every record whose flag has bit 1 set, across all four files,
 **200 of 200** decompress with the output length matching the header u32 *and*

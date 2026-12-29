@@ -36,6 +36,7 @@ C_ROW	equ	160				; as in mkdsp.py
 C_END	equ	C_ROW+14
 C_TRI	equ	C_END+2
 C_HOLE	equ	C_TRI+40			; LATER: a triangle with see-through texels
+MIXES	equ	$f9				; LATER: the first texel that is a table's number
 STREAM_AHEAD equ (2*(5+2*(WIDTH/PLEN)+6+16)+15)&$fff0 ; and 16 units in the DMA's own buffer
 TWO	macro					; U's fraction:V to \1, U to \2.b.  The DSP sends
 	move.l	(a1)+,\1			; U as fraction:whole; the whole below the
@@ -204,7 +205,9 @@ draw_holes
 	movem.l	(a2,d3.l),d0-d1			; colours, texels; and in their top bytes
 	move.l	d0,d2				; the pixels that a texel takes, 8.8
 	clr.w	d2
-	swap	d2				; if it stays the same: else 0
+	swap	d2				; if it stays the same: else 0.  Bit 15: some
+	bclr	#15,d2				; texels change the colour behind them
+	sne	d5
 	andi.l	#$ffffff,d0
 	move.l	d0,a4
 	rol.l	#8,d1
@@ -215,6 +218,8 @@ draw_holes
 	move.w	#LINE_BYTES,a0
 	cmpi.w	#$280,d2
 	bhs	.large
+	tst.b	d5
+	bne	.mixed
 .row	move.w	(a1)+,d3
 	andi.l	#$ffff,d3
 	move.l	draw_base,a3
@@ -252,6 +257,78 @@ draw_holes
 	blo	.row
 	bra	.next
 .none	rts
+
+	; The same with texels from MIXES on, which are no colours: they say which table
+	; changes the one behind them.  Every colour on the screen is one of the palette's,
+	; so its number can be looked up again (screen_numbers), and the tables are the
+	; game's own, with screen words for numbers.  a6 = the numbers, d5 = quarters to
+	; come of a piece.  The loop and the four changes fit the instruction cache.
+.mixed	lea	screen_numbers,a6
+.mixed_row
+	moveq	#0,d3
+	move.w	(a1)+,d3
+	move.l	draw_base,a3
+	lea	(a3,d3.l*8),a3
+	bra	.mixed_span
+	cnop	0,16
+.mixed_more
+	TWO	d2,d7
+	moveq	#4-1,d5
+.quarter
+.n	set	0
+	rept	PLEN/4
+	move.w	d0,d3
+	move.b	d1,d3
+	move.b	(a5,d3.l),d4
+	beq.s	*+12
+	cmpi.b	#MIXES,d4
+	bhs.s	.change+.n*20
+	move.w	(a4,d4.l*2),(a2)
+	addq.l	#2,a2
+	add.l	d2,d0
+	addx.b	d7,d1
+.n	set	.n+1
+	endr
+.quarter_end
+	dbf	d5,.quarter
+	dbf	d6,.mixed_more
+	bra.s	.mixed_next
+.change
+.n	set	0
+	rept	PLEN/4
+	move.w	(a2),d3
+	lsl.w	#8,d4
+	move.b	(a6,d3.l),d4
+	move.w	(data+PD_MIXES-MIXES*512,d4.l*2),(a2)
+	moveq	#0,d4
+	bra.s	.quarter+.n*26+20
+.n	set	.n+1
+	endr
+.change_end
+	if	(.quarter_end-.quarter)-4*26
+	fail	"a texel's code is not 26 bytes long"
+	endc
+	if	(.change_end-.change)-4*20
+	fail	"a change's code is not 20 bytes long"
+	endc
+.mixed_next
+	add.l	a0,a3
+.mixed_span
+	move.w	(a1)+,d0
+	bmi.s	.mixed_other
+	lea	(a3,d0.w*2),a2
+	move.w	(a1)+,d6
+	moveq	#0,d3
+	move.b	d6,d3
+	lsr.w	#8,d6
+	TWO	d0,d1
+	TWO	d2,d7
+	movem.w	(.starts+6,pc,d3.w),d3/d5
+	jmp	(.quarter,pc,d3.w)
+.mixed_other
+	cmpi.w	#(C_ROW+1)<<8,d0
+	blo	.mixed_row
+	bra	.next
 
 	; A texel takes a few pixels, all in rows at the same depth: runs.
 	; a6 texel, d1 where it ends, d2 its pixels, both 16.16, d5 pixels done of d6
@@ -298,6 +375,8 @@ draw_holes
 	moveq	#0,d4
 	move.b	(a6)+,d4
 	beq.s	.hole
+	cmpi.b	#MIXES,d4
+	bhs.s	.large_change
 	move.w	(a4,d4.l*2),d4
 	neg.w	d0
 	jmp	(.run_end,pc,d0.w*2)
@@ -312,6 +391,19 @@ draw_holes
 	cmp.w	d6,d5
 	bne.s	.texel
 	bra	.large_span
+.large_change
+	lsl.w	#8,d4
+	moveq	#0,d3
+	bra.s	.change_any
+.change_one
+	move.w	(a2),d3
+	move.b	(screen_numbers,d3.l),d4
+	move.w	(data+PD_MIXES-MIXES*512,d4.l*2),(a2)+
+.change_any
+	dbf	d0,.change_one
+	cmp.w	d6,d5
+	bne	.texel
+	bra	.large_span
 .large_other
 	cmpi.w	#(C_ROW+1)<<8,d0
 	blo	.large_row
@@ -321,13 +413,15 @@ draw_holes
 .n	set	0
 	rept	PLEN
 	dc.w	(.n&(PLEN/2-1))*20,1-.n/(PLEN/2),PLEN-.n
-	ds.b	STEP_BYTES-6
+	dc.w	(.n&(PLEN/4-1))*26,3-.n/(PLEN/4)	; in .mixed
+	ds.b	STEP_BYTES-10
 .n	set	.n+1
 	endr
 	bss
 	cnop	0,4
 later_at	ds.l	1
 later_list ds.l	TRIANGLES
+screen_numbers ds.b	65536			; of a screen word: its number in the palette
 	text
 	endc
 

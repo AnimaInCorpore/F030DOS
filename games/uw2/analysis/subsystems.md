@@ -35,13 +35,13 @@ w `+5`, h `+7`, layer `+9`, shape `+0x0b`.
 
 ## Mouse cursor
 
-Nested hide depth `[0x26c]`, drawn flag `[0x26e]`, position `[0x268]/[0x26a]`,
+Nested show depth `[0x26c]`, drawn flag `[0x26e]`, position `[0x268]/[0x26a]`,
 extents `[0x2300] [0x2302] [0x2384] [0x238e]`, 4-deep id stack `[0x23be]`
 indexed by `[0x282]`.
 
 | | |
 |---|---|
-| `cursor_hide` / `cursor_show` | `0x1E7B7` / `0x1E7CD` |
+| `cursor_show` / `cursor_hide` | `0x1E7B7` / `0x1E7CD` (names exchanged 2026-12-26) |
 | `cursor_redraw` | `0x1E76B` |
 | `cursor_set_bitmap` | `0x1EE3C` |
 | `cursor_stack_pop` | `0x1EDA6` |
@@ -169,9 +169,10 @@ browser and Falcon runners must preserve its captured divisor, per-tick
 increment, slot periods, drift-free accumulator subtraction, and the proven
 position of input polling and frame publication. A monitor/VBL refresh rate or
 an assumed 60 Hz value is not a substitute for these runtime values. The
-current Falcon 60 Hz choice is a presentation target only; the exact DOS
-cadence and its relationship to display refresh remain `Unproven` until
-captured from a controlled DOS run.
+current Falcon 60 Hz choice is a presentation target only. The counter behind
+`[0x2148]` runs at 256 a second, and palettes and page addresses change in the
+VGA's retrace (recorded 2026-12-26, [opening.md](functions/opening.md#clock)); the
+other slots' periods remain `Unproven` until captured from a controlled DOS run.
 
 Seventeen scheduler slots: 16 registrable (`svc_resolve` rejects index `>=
 0x10`) plus slot 16 reserved, pre-wired by the installer to `cs:0x51D`. Each

@@ -27,7 +27,8 @@ strcmp()s the name, and stores the builtin's far pointer at
 the VM's function-pointer array.
 
 Compression: textbook LZSS (Okumura), ring N=4096, F=18, THRESHOLD=2, ring
-window starting at N-F and zero-filled. Flag byte low bit first; 1 = literal,
+window starting at N-F and filled with spaces (0x9201B; corrected 2026-12-27
+from "zero-filled"). Flag byte low bit first; 1 = literal,
 0 = a 2-byte (offset, length) pair, offset = i | ((j & 0xF0) << 4),
 length = (j & 0x0F) + 3. The stream starts at record + 4; the u32 at record + 0
 is the uncompressed length.
@@ -55,7 +56,7 @@ def arrays(d):
 
 def lzss(src, outlen):
     """Okumura LZSS, as the EXE's loader implements it."""
-    ring = bytearray(N)
+    ring = bytearray(b" " * N)
     r = N - F
     out = bytearray()
     p = 0

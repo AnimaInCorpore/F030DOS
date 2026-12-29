@@ -13,7 +13,7 @@ Debug: **MSYS2 gdb 17.2** via `-s` (GDB stub on `:1234`).
 | Screenshots via QMP `screendump` | **WORKS** — PPM → PNG |
 | Full launcher chain TIE.EXE → Z_TIE2__ → DOS4GW → Z_TIE__ | **WORKS** — verified stage by stage |
 | DOS/32A as a DOS4GW replacement (P3.3) | **RESOLVED 2026-08-21** — `C:\DOS\DOS32A.EXE Z_TIE__.EXE /trebla /320` (`work/set_boot_mode.py dos32a`) reaches the identical `ERROR #3` text; `analysis/extender-eval.md` §Verdict |
-| The game actually starting | **BLOCKED** — `Z_TIE__.EXE`'s own CD check (ERROR #3); needs a CD-ROM drive letter (see below) |
+| The game actually starting | **WORKS in DOSBox Staging since 2026-12-29** (§DOSBox Staging, at the end); in QEMU still **BLOCKED** — `Z_TIE__.EXE`'s own CD check (ERROR #3); needs a CD-ROM drive letter (see below) |
 | Static xrefs into the 32-bit image | **RESOLVED 2026-08-21** — the fixup table itself is the xref index (`work/audit_fixups.py --target=OBJ:OFF`); the CD-check string has one source site, file 0x3DAC3 / linear 0x102C3 |
 | Floppy `A:` boot (genuine DOS 6.22) | WORKS — SeaBIOS + 2 genuine 486 BIOSes |
 | AUTOEXEC.BAT batches writing files | WORKS — reliable headless observation |
@@ -396,3 +396,27 @@ afternoon on it. Three things here make it directly useful for open question 9
 installer-compressed `Z_TIE__.EXE`. Method and traps: UW1's
 `analysis/qemu-boot.md` §"Probing the running game"; `analysis/cross-project.md`
 §6 and §7.
+
+## DOSBox Staging — the game runs (2026-12-29)
+
+DOSBox Staging 0.83.1 answers the MSCDEX calls itself. `work/dos_oracle.py`
+copies the installed game to `build/dos/<name>/C`, writes a configuration that
+mounts the copy and `game/SWTieCD/cd/SWTIECD.cue` as drive D and starts `TIE.EXE`.
+
+| Run | Result |
+|---|---|
+| CD image mounted, no sound card, the copy's `IMUSE.INI` untouched | the CD check passes; stops with "Error in Sound Config", the file names an SB16 driver |
+| the same with the first 28 bytes of the copy's `IMUSE.INI` blanked (`--sound none`) | runs: logo, Star Wars logo, title text |
+| emulated SB16 (`--sound sb16`) | runs |
+
+- **Reading and stopping it.** DOSBox's HTTP interface
+  (`webserver_enabled`, 127.0.0.1) reads and writes guest memory and registers
+  between two instructions. That is enough for stops in the game's code: `Stops`
+  in `dos_oracle.py` replaces whole instructions by a jump to a wait routine in
+  the unused tail of the code object's last page (link `0xBAE90..0xBB000`), which
+  saves the registers and puts the game's clock back afterwards.
+- **Set stops only once the game's own code runs.** DOS/4GW copies all pages
+  first and relocates them afterwards; a stop set in between is overwritten.
+- ~~`jmp $` over the instruction, clock put back by the harness~~ worked for
+  pictures but not for times: the clock ran on until the harness noticed the stop.
+- A command after the game in `autoexec` such as `exit` hides why it ended.

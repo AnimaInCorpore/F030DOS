@@ -508,7 +508,9 @@ bulk corpus decompile, and the provenance pass has named 804.)*
   exactly one string (§4d, `work/ghidra/obj1_notes.txt`), 178 of them still
   `FUN_*`; name per case from those anchors plus the decompile corpus
   (§4c), never in bulk — a name still needs its own §4-grade anchor.
-- **FILM opcode handlers** (`LFD.md` §9 item 2) — read the block-type actor
+- **FILM opcode handlers** — *PARTIALLY RESOLVED 2026-12-29: image, palette and
+  view operations are in `LFD.md` §6b and `functions/film.md`; the sound ones are
+  TBD.* The item as it stood (`LFD.md` §9 item 2): read the block-type actor
   modules (`XACTDELT.C`, `XACTANIM.C`, `XACTCUST.C`, `XACTRAW.C`, `XVIEW.C`
   over the shared `XACTOR.C`, sequenced by `XFILM.C`) to turn the recorded
   field effects into meanings.

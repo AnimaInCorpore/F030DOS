@@ -184,7 +184,7 @@ narrowed.
       run it unmodified against this project.
 - [x] locate `main`/game loop, the top-level LEV/CNV/STRINGS readers, and the
       save (SAVE0\lev.ark) machinery — **`main` `0x88940`, `game_loop`
-      `0x88B3F` (§27), `main_init`'s 45-step boot order and `main_shutdown`'s
+      `0x1E241` (§39; `0x88B3F` until 2026-12-26), `main_init`'s 45-step boot order and `main_shutdown`'s
       9-step teardown (§32), and the save/restore module in overlay 149 (§33)**.
       A save is a directory copy of `SAVE0\` into `SAVE1..4\`; there is no
       bespoke save format. Same open items UW1 §6 lists for
@@ -2498,6 +2498,11 @@ event_pump_alternating   0x1EC3E
 event pump's return value doubles as the quit signal: **anything ≤ 3 ends the
 game**, and the exit path is a single call with argument 9.
 
+**✗ Corrected 2026-12-26 (§39):** `0x88B3F` is not the game loop. It takes the keys that are
+already waiting and plays the title, cutscene 9; "anything ≤ 3 ends the game" was read from a loop
+that ends at once when there is no event. The two calls left out above are `main_menu(1)` and the
+loop.
+
 ### The event pump alternates between two sources
 
 ```
@@ -2784,8 +2789,8 @@ implementation, not an instruction translator: it replaces EMS/file handles
 with the virtual DOS filesystem and replaces VGA memory with a canonical
 indexed surface plus an explicit Falcon-oriented RGB565 presentation path.
 
-`cutscene_play` (`0x82B35`) is **`game_loop`'s exit call** (§27): the loop ends
-with `lcall 0x360:0x00f2 (9)`, which is this function with cutscene id 9.
+`cutscene_play` (`0x82B35`) with id 9 is the title sequence, called by `0x88B3F` (§39; until
+2026-12-26 this said "`game_loop`'s exit call").
 
 The browser milestone deliberately stops at a verified canvas display slice.
 The runtime uses explicit paths for the four connected source files; it does
@@ -3156,3 +3161,56 @@ Found by scanning `UW2.EXE` for short backward loops that read a byte through
 - The lit loops look a texel up with its light at `cs:0x6D3E`. The two neighbours
   start half a light step apart (`0xDC03`, `0xDC0E`): dithering.
 - Static reading only. No picture of the DOS game was compared.
+
+## 38. Texels that change the colour behind them: `XFER.DAT` (2026-12-26)
+
+`XFER.DAT` holds five tables of 256 palette indices. Texels `0xF9` to `0xFD` are not
+colours: they name a table, and the pixel already there is replaced by what the table says.
+
+| Where | What |
+|---|---|
+| `0x9AF39..0x9AF46` | reads 0x500 bytes of `xfer.dat` to `0x18:0x0E73`. The file is there already, byte for byte (`0x44C3` in the EXE) |
+| `0x49FB..0x4A25` | writes a row of `CX` texels from `DS:SI` to `ES:DI`; 0 is see-through. From `0xF9` on (`cmp al,0f9h`) it goes to `0x49ED`: `sub al,0f9h`, `BX = 0xE73 + AL * 256`, `mov al,es:[di]`, `xlat` |
+| `0x4A20` | the row's last texel is skipped if it is such a one |
+| `0x49C6`, `0x49D8` | rows whose every texel but 0 uses one table: the caller's, or number 3 |
+
+- The tables, by what they do to palette 0: 0 red, 1 green, 2 blue, 3 lighter, 4 darker (about half).
+- `LIGHT.DAT` leaves `0xF9..0xFD` as they are in all 16 levels, so light does not touch them.
+- Table 4 (`0xFD`) is the shadow under creatures, 3 (`0xFC`) ghosts and shafts of light, 0
+  and 2 occur in fire and ice creatures.
+- One texel of creature slot 26 is `0xFE`. The program would read code behind the tables for it.
+- **Not traced:** that the 3D view's pictures go through `0x49FB`. It is entry 0 and 1 of a table
+  of four row routines at `0x3ABD0` (with `0x13F9` one colour, `0x13D9` plain); who reads that
+  table was not found. No picture of the DOS game was compared.
+
+## 39. From `main` to the game: title, menu, loop (2026-12-26)
+
+The opening was recorded in running DOS, function by function, and ported
+([functions/opening.md](functions/opening.md)). What it says about `main` `0x88940`:
+
+```
+main_init(argc, argv)            0x88976
+title_play()                     0x88B3F     takes waiting keys, then cutscene_play(9)
+main_menu(1)                     0x98FD8     lcall 0x498:0x4d
+mov byte [0x12b1], 1
+game_loop()                      0x1E241     lcall 0x68:0x1
+main_shutdown(1)                 0x88AFF
+```
+
+The loop is resident code and short:
+
+```
+while ([0x5d58]) {
+    if ([0x5d9c]) screen_update()            ; 0x1E272
+    if (byte [0x10a]) 0x2053D()
+    0x1DBE0([0xe4])
+}
+```
+
+`screen_update` `0x1E272` walks 15 bits of `[0x5d9c]`. For a set one it clears the bit and calls the
+far pointer at `0x11ea + screen * 64 + bit * 4`, `screen` being `[0x5d56]`; afterwards it sets the
+bits of `[0x12aa + screen * 2]` again, those that are drawn every time.
+
+- **RESOLVED:** the order in `main` up to the menu, seen in the recordings.
+- **IDENTIFIED:** the loop. It was read, not run; what sets `[0x5d58]`, `[0x5d56]` and the pointers,
+  and what `0x1DBE0` does, is the next thing to find for the game itself.

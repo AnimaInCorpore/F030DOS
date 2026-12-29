@@ -195,14 +195,25 @@ at 256x240 (slowest 319), 150 to 158 in the tower (344, a barracks full of beds,
 - **See-through pictures** go through the DSP like walls, but they only read its mask of
   covered pixels and never set it. The 68030 notes where their spans are, goes on, and
   draws them last and farthest first. So the opaque part needs no change.
+- **Colours that change the one behind them** (2026-12-26): shadows under creatures, ghosts,
+  hanging ice, shafts of light. Before, they were flat purple. The rule is the original's
+  (`../../uw2/analysis/ghidra.md` §38). A lit picture only holds the palette's colours, so a table
+  of 64 KB leads from a screen word back to its number, and `XFER.DAT`'s tables, with screen
+  words for numbers, give the new one. Ten of the 256 colours share a word with another; the lowest
+  number counts, at most 41 of 255 off in one channel. A loop of its own draws pictures with such texels,
+  so the others keep their speed. Cost, 160 pictures each: castle 0.3 ms, tower 0.9 ms, ice
+  caves 0.2 ms; at 256x240 castle 0.4 ms, tower 1.3 ms (100 pictures).
 - **Large texels as runs.** Close by, a picture's texel covers up to 25 pixels in a row.
   From 2.5 on the 68030 writes runs instead of fetching every pixel. With that, clipping
   without copies and leaving out faces thinner than .6 pixels, the slowest view of a
   barracks went from 390 to 285 ms.
 - **Nearer than the near plane.** The DSP takes nothing nearer than 501 units. A thing twice
   as far away and twice as large looks the same, so near things go there doubled: that
-  halves the distance. A door that opens towards somebody right before it still comes
-  closer, and for about a quarter of a second its edge is missing (up to 28 % of a picture).
+  halves the distance. Since 2026-12-26 a polygon with a corner still too near is doubled
+  again as long as all corners fit the words (`cut_polygon`). Before, a door that opened
+  towards somebody right before it, or stood open beside him, lost its near part.
+  Castle, wrong pixels in the worst picture before and after: door 0 8.0 % and 0.7 %, door 3 67.8 % and
+  0.9 %, 60 views of things 37.6 % and 0.4 %.
 
 - **Order:** a ray leaves a tile only through a side that faces away from the eye, so it
   is one tile further each time, counted along rows and columns. A queue from the
@@ -236,6 +247,10 @@ them: at most 1.9 % of a picture wrong, but for doors that swing right before th
 `objects.py`, but not the cutting and sorting. Walks into closed doors, through opened ones
 and against furniture: never through a closed door or into something solid. Space bar and
 mouse button sent to Hatari's window opened and closed a portcullis.
+After the changes to colours and near polygons: ways in levels 0, 16 and 24, 0 and 16 at 256x240,
+0 with 4 MB in both sizes, 24 with the horizon moving, keys in 0 and 58, six walks through
+doors in levels 0 and 16 (one at 256x240), and views of things in 0, 16, 24, 32, 55 and 58:
+at most 1.1 % of a picture wrong, doors included.
 
 ## Method
 

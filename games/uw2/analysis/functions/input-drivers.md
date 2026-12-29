@@ -37,7 +37,7 @@ promoted until its DOS code is recovered.
 | Field | Record |
 |---|---|
 | DOS identity | `fn_24358` at recovered entry `0x24358` in `work/reasm/out/uw.asm`; the routine performs BIOS `INT 16h` function `AH=1` (check) and, when a key is available, `AH=0` (read), returning the BIOS `AX` word; otherwise it returns zero. |
-| Runtime evidence | The live boot notes prove the main menu ignores keyboard navigation. The name field later accepts keyboard input, so the full caller/consumer coverage is not yet complete for character creation. |
+| Runtime evidence | **Corrected 2026-12-26:** the main menu does take keys. Keypad 2 and 8 and Enter move and choose in a recording ([opening.md](opening.md#menu)); the game reads them from the ring of its own INT 9 (`0x245D8`), not through this routine. *Before: "The live boot notes prove the main menu ignores keyboard navigation."* The name field later accepts keyboard input, so the full caller/consumer coverage is not yet complete for character creation. |
 | Browser counterpart | `browser/uw2-input.js`: `queueKeyboardEvent` converts the browser transport event to a standard PC BIOS AX word; `bios16` and `keyboardRoutine24358` implement the recovered queue and wrapper. |
 | Status | **Identified; BIOS queue boundary implemented.** The recovered game consumer and DOS timing/order remain Unproven; no browser key changes game state. |
 
@@ -48,8 +48,7 @@ physical/browser device → emulated DOS driver/I/O contract
                          → recovered DOS consumer → authoritative game flow
 ```
 
-- **Grounded:** function identity, call numbers, return registers, and the
-  observed mouse-only main-menu behavior above.
+- **Grounded:** function identity, call numbers and return registers above.
 - **Target artefact:** browser event objects, Falcon device reads, and the
   standard PC set-1-to-BIOS-word conversion used to reach the same
   driver-visible values.

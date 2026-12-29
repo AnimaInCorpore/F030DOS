@@ -124,7 +124,12 @@ the residual (UW1 `uwexe.md` §7 pattern):
    selector installs~~ **WITHDRAWN 2026-08-21** — there is no 0x7E000 base;
    the object bases are 0x10000/0xC0000 from the LE object table
    (`DOS4G-header.md`). Residual worth one probe run: residency-check the two
-   objects at those linears (`gdbstub_probe.py`), and read what the
+   objects at those linears (`gdbstub_probe.py`) — **ANSWERED 2026-12-29:
+   they are not there.** DOS/4GW relocates both: under DOSBox Staging 0.83.1
+   with 16 MB, code at `0x1FA000` (link address + `0x1EA000`) and data at
+   `0x2A5000` (+ `0x1E5000`), one hit each when the guest's memory is searched for
+   bytes of both (`work/dos_oracle.py` `loaded`). `cs` is 0160, flat, so
+   link address = `eip` − `0x1EA000`. Still open: read what the
    `0x7E00`/`0x7E10` immediates at file 0x3F0BA/0x3F116 actually feed.
 3. ~~Thunk-record type semantics (1/2/3)~~ **DISSOLVED 2026-08-21** — the
    "thunk records" were misaligned LE fixup records; the whole table is

@@ -1,98 +1,106 @@
 #!/usr/bin/env python3
-"""An LZSS encoder for the UW2 `.ARK` stream, and what it proves about the original.
+"""The game's own LZSS compressor for `.ARK` records: the shipped bytes come out again, 200 of 200.
 
-The decoder (`cnv_decode.lzss`) reads the shipped bytes. This writes them, which
-is a different and stronger claim: if an independently written encoder produces
-a stream the decoder turns back into the identical data, the format is
-understood in both directions rather than merely tolerated in one.
-
-Distances mirror the decoder's ring exactly. Ring slot for output byte `j` is
-`(N-F + j) % N`, so a match at ring offset `p` is the output byte `i - dist`
-with `dist = (r - p) mod N`; a `dist` greater than `i` reads the ring's
-still-zero initial contents, which is how runs of zeros get encoded cheaply.
-
-**Round-trip: 100/100** (25 records x 4 policies) -- every stream this produces
-decompresses to the input byte for byte.
-
-**Byte-exact re-compression: 9 of 200 records**, and the reason the other 191
-differ is now pinned down rather than guessed. The 9 that *do* match matter:
-they are the records where no match-selection ambiguity arises, so they prove
-the encoding itself -- flag bit order, offset/length packing, ring semantics --
-is exactly right, and isolate the remaining difference to match *choice*:
-
-  * The original is **greedy-longest**. Walking a shipped stream and computing
-    the best match available at each decision point, it took the longest
-    available length **78 times out of 78** -- never shorter, never longer.
-  * Its tie-breaking is **not positional**. Among equal-length candidates it
-    picked the nearest 56 times and the furthest 54 times out of 110. A
-    ~50/50 split is the signature of a matcher whose result depends on its
-    internal search order (a binary search tree over the ring, whose traversal
-    depends on insertion history) rather than on distance.
-
-So reproducing the shipped bytes needs the original *matcher* reimplemented,
-not just the right policy. For scale: greedy/prefer-nearest lands within
-**0.02 %** of the shipped total size, and a lazy variant beats it by 2.7 %.
+DOS: insert 0x91B90, delete 0x91DCC, encode 0x92325 (file offsets in UW2.EXE); record:
+analysis/data-formats.md, "Re-compressed".  It is Haruhiko Okumura's program: one binary tree of
+strings for each first byte, in which the last string of 18 equal bytes takes the place of
+the one before.  Which of several longest matches is taken follows from the trees, hence from the
+order in which strings came and went.
 """
-N, F, THRESHOLD = 4096, 18, 2
+N, F, THRESHOLD, NIL = 4096, 18, 2, 4096
 
 
-def compress(data, lazy=False, prefer_recent=True, cap=256):
-    out = bytearray()
-    n = len(data)
-    chain = {}
-    i = flags = nf = 0
-    buf = bytearray()
+def compress(data):
+    data = bytes(data)
+    if not data:
+        return b""
+    # the ring, its first 17 bytes once more behind it; spaces in front of the text
+    text = bytearray(b" " * (N - F)) + bytearray(F + F - 1)
+    small, great, up = [NIL] * (N + 1), [NIL] * (N + 257), [NIL] * (N + 1)
+    pos = length = 0
 
-    def flush():
-        nonlocal flags, nf, buf
-        out.append(flags)
-        out.extend(buf)
-        flags = nf = 0
-        buf = bytearray()
-
-    def best(at):
-        bl, bd = 0, 0
-        if at + 3 <= n:
-            lst = chain.get(bytes(data[at:at + 3]), ())
-            for j in (lst[:cap] if prefer_recent else lst[-cap:][::-1]):
-                dd = at - j
-                if not 0 < dd <= N:
-                    continue
-                L = 0
-                while L < F and at + L < n and data[at + L] == data[at - dd + L]:
-                    L += 1
-                if L > bl:
-                    bl, bd = L, dd
-                if bl == F:
-                    break
-        if at < N:                       # the untouched ring is zeros
-            L = 0
-            while L < F and at + L < n and data[at + L] == 0:
-                L += 1
-            if L >= 3 and L > bl:
-                bl, bd = L, N
-        return bl, bd
-
-    while i < n:
-        L, dist = best(i)
-        if L >= 3 and lazy and i + 1 < n and best(i + 1)[0] > L:
-            L = 0
-        if L >= 3:
-            p = (N - F + i - dist) % N
-            buf.append(p & 0xFF)
-            buf.append(((p >> 4) & 0xF0) | (L - THRESHOLD - 1))
-            nf += 1
-            for k in range(L):
-                chain.setdefault(bytes(data[i + k:i + k + 3]), []).insert(0, i + k)
-            i += L
+    def hang(p, q):
+        """q takes p's place under p's parent."""
+        a = up[p]
+        up[q] = a
+        if great[a] == p:
+            great[a] = q
         else:
-            flags |= 1 << nf
-            buf.append(data[i])
-            chain.setdefault(bytes(data[i:i + 3]), []).insert(0, i)
-            nf += 1
-            i += 1
-        if nf == 8:
-            flush()
-    if nf:
-        flush()
-    return bytes(out)
+            small[a] = q
+        up[p] = NIL
+
+    def insert(r):
+        nonlocal pos, length
+        key = text[r:r + F]
+        great[r] = small[r] = NIL
+        length = 0
+        c, p = 1, N + 1 + key[0]
+        while True:
+            side = great if c >= 0 else small
+            if side[p] == NIL:
+                side[p], up[r] = r, p
+                return
+            p = side[p]
+            i = 1
+            while i < F:
+                c = key[i] - text[p + i]
+                if c:
+                    break
+                i += 1
+            if i > length:
+                pos, length = p, i
+                if i == F:
+                    break
+        small[r], great[r] = small[p], great[p]
+        up[small[p]] = up[great[p]] = r
+        hang(p, r)
+
+    def delete(p):
+        if up[p] == NIL:
+            return
+        if great[p] == NIL:
+            q = small[p]
+        elif small[p] == NIL:
+            q = great[p]
+        else:
+            q = small[p]
+            if great[q] != NIL:
+                while great[q] != NIL:
+                    q = great[q]
+                great[up[q]], up[small[q]] = small[q], up[q]
+                small[q], up[small[p]] = small[p], q
+            great[q], up[great[p]] = great[p], q
+        hang(p, q)
+
+    out, group, bit = bytearray(), bytearray(1), 1
+    s, r, at = 0, N - F, min(F, len(data))
+    text[r:r + at] = data[:at]
+    left = at
+    for i in range(1, F + 1):
+        insert(r - i)
+    insert(r)
+    while left > 0:
+        n = min(length, left)
+        if n <= THRESHOLD:
+            n = 1
+            group[0] |= bit
+            group.append(text[r])
+        else:
+            group += bytes((pos & 0xFF, pos >> 4 & 0xF0 | n - THRESHOLD - 1))
+        bit = bit * 2 & 0xFF
+        if not bit:
+            out += group
+            group, bit = bytearray(1), 1
+        for i in range(n):
+            delete(s)
+            if at < len(data):
+                text[s] = data[at]
+                if s < F - 1:
+                    text[s + N] = data[at]
+                at += 1
+            else:
+                left -= 1
+            s, r = s + 1 & N - 1, r + 1 & N - 1
+            if left:
+                insert(r)
+    return bytes(out + group) if len(group) > 1 else bytes(out)

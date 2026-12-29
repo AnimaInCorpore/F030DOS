@@ -55,7 +55,22 @@ proposal (mirrors UW1's `work/`): move into `work/sweeps/`, `work/ghidra/`,
 | PNG extraction, one file | `python3 work/lfd_extract.py <out_dir> <file.lfd> [...]` | `analysis/LFD.md` §10 |
 | PNG extraction, whole tree (**5,835 PNGs**, gitignored — write outside the repo) | `python3 -c "import sys; sys.path.insert(0,'work'); import lfd, lfd_extract; lfd_extract.main('/tmp/lfdall', list(lfd.iter_lfd('game/SWTieCD/TIECD')))"` | `analysis/LFD.md` §10 |
 
+| scene films: check of the framing over the tree, or one file's scripts, readable | `python work/film.py census` · `python work/film.py dump LOGO.LFD` | `analysis/LFD.md` §6b |
+
 `lfd*.py` read `game/` **read-only**; nothing is written back into the pristine tree.
+
+## The original in DOSBox, and the port (P3.2, P5)
+
+All output goes to `build/` (gitignored): recordings and listings of the original are local evidence.
+
+| artifact | command | doc |
+|---|---|---|
+| the game running in DOSBox Staging, screens sampled | `python work/dos_oracle.py boot --seconds 60` (`--sound none` or `sb16`, `--keep`; `stop boot`) | `analysis/qemu-boot.md` §DOSBox Staging |
+| `build/dos/capture/logo.bin`, `.json`: every picture the logo presents | `python work/dos_capture.py logo` | `analysis/functions/film.md` |
+| `build/dos/capture/logo.times.json` | `python work/dos_capture.py logo --times` | same |
+| listing of the 32-bit image with fixups applied and strings and modules named | `python work/lin.py dis\|fn\|xref\|calls\|str …` | its docstring |
+| the reference against the recording | `node work/film_check.mjs` | `analysis/functions/film.md` |
+| the Falcon program, its check and its times | `python work/falcon_film.py build\|check\|pace\|play [--monitor rgb]` | same |
 
 ## Reassembly ratchet (P4.2)
 

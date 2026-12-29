@@ -10,7 +10,8 @@ Palette: a record's colours are looked up in the palette built from this file's
 own PLTT records.  A same-named PLTT is applied last if present, because most
 LFDs carry several palettes and only one belongs to a given image (applying all
 of them in file order recolours e.g. AWARDS.LFD's `medlroom` wrongly).  Which
-PLTT the game actually loads when is driven by the FILM records -- still TBD.
+PLTT the game loads when is in the FILM records (LFD.md section 6b); this tool
+only takes the set of them, not the order in time.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -24,9 +25,9 @@ def film_palettes(records):
 
     A FILM block list *is* the set of resources one scene uses, so it answers
     which palettes are live for a given image -- the question the same-name
-    heuristic below only guesses at (analysis/LFD.md).  Frame-accurate ordering
-    would need the chunk opcodes, which are still TBD, so the palettes are
-    applied in block order.
+    heuristic below only guesses at (analysis/LFD.md).  The palettes are
+    applied in block order, not at the times the scripts give (browser/tie-film.js
+    does that).
     """
     out = {}
     for r in records:
