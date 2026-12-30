@@ -1,0 +1,6 @@
+# The game's data: the disc image, and all that is made from it (programs,
+# level data, pictures, results).  Never to be published.
+assets/
+build/
+__pycache__/
+.DS_Store

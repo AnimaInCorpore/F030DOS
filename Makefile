@@ -2,7 +2,7 @@
 # entry point in games/<game>/. This file supplies the toolchain locations.
 #
 #   make list               the ports, their programs and what they need
-#   make <game>             build games/<game> (comanche, f29, por, wc1, uw2)
+#   make <game>             build games/<game> (comanche, f29, por, wc1, uw2, descent)
 #   make comanche060        the 68060 image with the music (needs ../F030OPL2)
 #   make run-<game>         run it in the patched Hatari
 #   make release VERSION=v  release/F030DOS-<v>.zip (tools/release.py)
@@ -31,8 +31,8 @@ PYBIN := $(CURDIR)/build/pybin
 OUTER_PATH := $(subst $(PYBIN):,,$(PATH))
 export PATH := $(PYBIN):$(PATH)
 
-.PHONY: list pybin check status release comanche comanche060 f29 por wc1 uw2 \
-	run-comanche run-f29 run-por run-wc1 run-uw2
+.PHONY: list pybin check status release comanche comanche060 f29 por wc1 uw2 descent \
+	run-comanche run-f29 run-por run-wc1 run-uw2 run-descent
 
 list:
 	@echo "comanche  make comanche   -> games/comanche/release/comanche.tos  (needs your install in games/comanche/assets/)"
@@ -41,6 +41,7 @@ list:
 	@echo "por       make por        -> games/por/release/por.tos            (PORCACHE: make -C games/por data falcon-data)"
 	@echo "wc1       make wc1        -> games/wc1/release/wc1.tos            (WC1DATA: make -C games/wc1 data)"
 	@echo "uw2       make uw2        -> games/uw2/build/falcon/uw2-falcon-smoke.tos (presenter smoke harness)"
+	@echo "descent   make descent    -> games/descent/build/disk/BENCH.TOS + build/logic/falcon/LOGIC.TOS (feasibility study; needs your disc image and the released source)"
 	@echo "pg uw tie falcon3 links386 lol magiccarpet icr: analysis and tools; no Falcon program yet"
 
 pybin:
@@ -75,6 +76,13 @@ uw2: pybin
 	$(MAKE) -C games/uw2 check VASM=$(VASM) VLINK=$(VLINK) TOS=$(TOS404)
 run-uw2: pybin
 	$(MAKE) -C games/uw2 hatari-smoke VASM=$(VASM) VLINK=$(VLINK) TOS=$(TOS404) HATARI=$(HATARI)
+
+# its makefiles know the emulator's place on each system
+descent:
+	$(MAKE) -C games/descent/bench all ARCADE=$(ARCADE)
+	$(MAKE) -C games/descent/logic all ARCADE=$(ARCADE)
+run-descent:
+	$(MAKE) -C games/descent/bench show ARCADE=$(ARCADE)
 
 check:
 	python3 tools/publication.py check

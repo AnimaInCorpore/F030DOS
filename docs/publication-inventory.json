@@ -106,6 +106,13 @@
    "directory": "games/frontier",
    "source_commit": "f5af5c59faba2bfa14df8021a3ca0a7e916d7956",
    "development": "integrated"
+  },
+  "descent": {
+   "repository": "F030Descent",
+   "origin": "",
+   "directory": "games/descent",
+   "source_commit": "c87667de9dddf13d8914d89d034e39b207b3cc7d",
+   "development": "integrated"
   }
  },
  "files": [
@@ -6012,6 +6019,294 @@
    "git_object": "16003200adb8da21318b63eb5b163db347c9e73b",
    "bytes": 5998,
    "sha256": "5f1a0f3294b8fd35571999dd3fea4bd1b5c972b2d099cc1e895b3c5cd22975f4"
+  },
+  {
+   "path": "games/descent/.gitignore",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bb3846e87774d9c5b87631743383d44fbc476dca",
+   "bytes": 171,
+   "sha256": "7e73f7944f2e8dfa26b376fc4e29bb382ed7408ad59074e14ea9480ec9889c01"
+  },
+  {
+   "path": "games/descent/AGENTS.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9c85374da0a263ca4e3d532c3b31eeeba2bd9209",
+   "bytes": 1429,
+   "sha256": "56649086484da00c2f65833930d7388d267b083bbc0da50c61f0f9a9c745eaaa"
+  },
+  {
+   "path": "games/descent/FEASIBILITY.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4fc679635a28e98d7b597d646ce11c61f0ae459a",
+   "bytes": 25027,
+   "sha256": "01e7aa1c555f893ea3599cd67e319a8660fef4213bea93d78514341cb84bc0cc"
+  },
+  {
+   "path": "games/descent/README.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "22fb5f2d28e9df03e411cd893f91947a8717e407",
+   "bytes": 4188,
+   "sha256": "67aedd6971559c519f47fbf8f4b4f6a3256ef41d055baf0a725b0d977d788641"
+  },
+  {
+   "path": "games/descent/bench/FALCON.TXT",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a6f36b9f3427ff6546a2cf98bc3ee478534c021f",
+   "bytes": 1540,
+   "sha256": "5f5bec277a62c5d8e054fd708a6795c7b439e34561f57769bf41f0ef561a1498"
+  },
+  {
+   "path": "games/descent/bench/Makefile",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "68761a8cb2274497ec2df5bfcc2f3cd02edc4f36",
+   "bytes": 3910,
+   "sha256": "274fab18dda96021c3cf900e193f7a333ac8db8bc51cab6eb9b757ee8abcef60"
+  },
+  {
+   "path": "games/descent/bench/README.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "69d9ef73eeba3affee5d5a1ff452a87d6d63713c",
+   "bytes": 6835,
+   "sha256": "b4693bfc21d0aed810944122015094eb97d09e362744b1ee44ed97e20c10ed6c"
+  },
+  {
+   "path": "games/descent/bench/bench.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3f9c4c7b89cd79de2e57a3b92e2c63b5094d7e50",
+   "bytes": 62401,
+   "sha256": "79aa0f1ab725ff49c8355045021082a01750a86aaa86a84ed1b86e0114572d94"
+  },
+  {
+   "path": "games/descent/bench/dsp.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "405e61c77cd58f3e3f6a3d66e5c3a97b2ad2665f",
+   "bytes": 43569,
+   "sha256": "b7f6058c79c3b691152477b2777e8e3adb3f4a6044d8ec1f1e54eb63e5390fd4"
+  },
+  {
+   "path": "games/descent/bench/fight.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4754943614963f816e4b0c789a1692e21a8ac357",
+   "bytes": 6772,
+   "sha256": "f4beb7325d805101409b7d68d5cf77eb6747f138382116eaa0321d209b9b32db"
+  },
+  {
+   "path": "games/descent/bench/run.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "68f44caad231dd28225d0f4df702905bf629d9cf",
+   "bytes": 22491,
+   "sha256": "ea86b6d0601ff9d7b4fd349275fb38c2ebbef9861c8d568dcb809953e5db003e"
+  },
+  {
+   "path": "games/descent/logic/Makefile",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5bde870f5a545f52ff637ebf4edc8568e98916b7",
+   "bytes": 2834,
+   "sha256": "9e9226f4aecb001236b429821b9d59bbab0c8542bf233e213c3eca493c4c7eac"
+  },
+  {
+   "path": "games/descent/logic/README.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "cbea95eb7bfef7b0ddbe4048088ad56fccef6ddc",
+   "bytes": 5093,
+   "sha256": "ca544725589a1b4eac076c4fe884410792b6c36009fdacc4e5debcdad02d187b"
+  },
+  {
+   "path": "games/descent/logic/falcon.S",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d844c2158cc7000d2c1624a7b94485f806d24ff2",
+   "bytes": 2381,
+   "sha256": "a36237825e5816be69259c8871a25a9b0168be996d63397e19d1f0262776951b"
+  },
+  {
+   "path": "games/descent/logic/glue.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ff781f02122dde9230186ec075472da0e49f2ffc",
+   "bytes": 12693,
+   "sha256": "8b80e82c572e6a90a64f1ee3550d05d7ed04d3586f4f24eb865698f8ec1e5332"
+  },
+  {
+   "path": "games/descent/logic/logic.h",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "44d901275e94092b9cc4e9e791ceacf46a2808c1",
+   "bytes": 388,
+   "sha256": "ce6463f9b5f63028f63b3f0525be9f6331f6528c6c2546408ce3969c4d21d412"
+  },
+  {
+   "path": "games/descent/logic/main.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e900f9ef5f51715e578b8bd1b4828a6bb531657c",
+   "bytes": 22225,
+   "sha256": "8f2fbcf78a435760c796eed7397788fda14399c7b824d792f4a761fb7d79e129"
+  },
+  {
+   "path": "games/descent/logic/maths.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f6dbc98e4179f1a365bf673e1cf2c29b64af7740",
+   "bytes": 14434,
+   "sha256": "cd6d4f8a4e2e9730f5389a0c57e887f1293ca2b4883d5c6e9acca1af7c57da03"
+  },
+  {
+   "path": "games/descent/logic/maths.h",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0898c508cd0d052144816f1bc90d751549337c82",
+   "bytes": 3434,
+   "sha256": "4da672aaa8ddbeedce8226a5c2006cf8f735fc17c034b3b533c7e86ad9d61d48"
+  },
+  {
+   "path": "games/descent/logic/misread.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "43a83ae603997e349c9f608e1c26665180c2b900",
+   "bytes": 887,
+   "sha256": "d638925144656e92f070b90dd125a9c1ba0998c7fcbf61294fb9a04446aef723"
+  },
+  {
+   "path": "games/descent/logic/prepare.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "11b8f63967ed906c56ddc36adb73e548efa9cd76",
+   "bytes": 6857,
+   "sha256": "fe7c457da8216fd5c307b45e46bfadd7fde6a4819e1953fd0f6bbfb2e305fea1"
+  },
+  {
+   "path": "games/descent/logic/rays.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "99eb4dad0d12592594a2e252108980158272913a",
+   "bytes": 21364,
+   "sha256": "85815fa6635ba0628736c83e307a231cc0371c42d5414f5bf56a93e696c5f4e3"
+  },
+  {
+   "path": "games/descent/logic/run.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e9e53878de66f598bed8f93634049a49a5c8f78b",
+   "bytes": 12948,
+   "sha256": "70f2d4bf59c36397da671123801ecb18e70dd0e790b495a0d73d55c251eee5d9"
+  },
+  {
+   "path": "games/descent/logic/stubs.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "806da2eb7933af793e7fec430adc8090444a1c9d",
+   "bytes": 2981,
+   "sha256": "75a2cedc10603b4083d7c944a3160c6b65202937f1600ae61744b1e342bc9948"
+  },
+  {
+   "path": "games/descent/logic/walls.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d7523845ddcc6570f45347f6167eed19ee24e206",
+   "bytes": 8460,
+   "sha256": "a5ace2a476dae7dbda1db92e7aa1172e286bbe868e5001ee9cd8bf910760b375"
+  },
+  {
+   "path": "games/descent/logic/walls.h",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f9d7aefdb2e1f4ad2d6dcb43f43d31d814495da4",
+   "bytes": 1396,
+   "sha256": "1346c6c6d206049b17274f611dd754217ee307e6853855eed51ba12434e97af7"
+  },
+  {
+   "path": "games/descent/tools/convert.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "21f3c644d66f3baca83579086ed7b7045c3525a0",
+   "bytes": 14303,
+   "sha256": "da41a8cf3105d29f6a7b968caa2de81971c1b62e513cff2df04346a6ffa5513b"
+  },
+  {
+   "path": "games/descent/tools/isols.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bfa86f4d1e584203d7e2d37126c222236b09a443",
+   "bytes": 2009,
+   "sha256": "f7bf815cfff2fb7b6293be9c787ff76d62c174d9e3bcfbd4a19b840623d24818"
+  },
+  {
+   "path": "games/descent/tools/light.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d76a05763fbcf1b9646d2b4d64558e26f6b9b60d",
+   "bytes": 11823,
+   "sha256": "d9e63be04d59ce97d64c17c05a0a40324246a79daa40cd7b2eb799a64b5a777c"
+  },
+  {
+   "path": "games/descent/tools/pig.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9cb688df07c2ad353e3b53d71a006d2db61b8c1f",
+   "bytes": 2940,
+   "sha256": "38372a701b85da69807bf235902c338da8a9bf63fe7ce13f820d710e66dec811"
+  },
+  {
+   "path": "games/descent/tools/refrender.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "96f86bae39c97510d38438aaec2d5660494e2200",
+   "bytes": 10213,
+   "sha256": "87d9c992b85f4aa46d3e53e11c69c765fa701ba29d8ec6c0365ca4277670e259"
+  },
+  {
+   "path": "games/descent/tools/scene.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1265770a78c180b60fed579e25846e606738120b",
+   "bytes": 8945,
+   "sha256": "c9a8e0c96c7f701c5a4deca566571e9ce89166364a7500447e89be086b63b2ee"
   },
   {
    "path": "games/f29/.gitignore",

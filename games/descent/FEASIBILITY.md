@@ -1,0 +1,442 @@
+# Descent on a stock Falcon030: feasibility (2026-12-29)
+
+## Verdict
+
+It can run, but **renderer and game logic together just miss the 5 pictures a second the
+original needs,** at 256x200 in level 1, and reach them only in a very small picture;
+drawing robots and weapons, and sound, still come on top. As released, the logic takes
+123 ms a step in level 1 and 177 to 332 ms in four later levels, not the 30 to 50 ms
+assumed at first.
+Faster checks of points against walls and of what a moving object hits, with the same
+results to the bit, halve that: 59 ms and 87 to 164 ms. The renderer draws from
+textures stored already shaded, which takes a quarter less time than before for the same
+picture (not at 128x120), and gets its spans from the DSP by DMA. Level 1 would run at:
+
+- **256x200 above a status bar: 4.7 to 4.9 pictures a second.** That is the level as it is
+  played, with the headlight, shots and explosions lighting the walls (see "Moving light").
+
+The other figures add the averages of a calm fly-through and of the logic, without that
+light. By the same sum 256x200 would reach 5.1 to 5.3; what is missing there, about 15 ms
+a picture, would come on top here, too:
+
+- 256x240: 4.6 to 4.8 pictures a second
+- 128x120, every pixel doubled: 7.6; the four later levels 4.2 to 6.3
+- 256x200 in the four later levels: 3.3 to 4.6
+
+Below 5 pictures a second the original does not skip time but runs in slow motion:
+it counts at most 1/5 s a picture. At 256x200 level 1 would run about 5 % too slowly on
+average. The small picture is fast enough clearly in levels 1 and 15, barely in 7 and 24,
+not in 9.
+
+For the later levels it is the logic that has to become faster: 5 pictures a second at
+256x200 leave it 64 to 68 ms. Its time is now spread over many functions (see "Game
+logic").
+
+The figures are measured in cycle-exact Hatari: the renderer with a level 1
+fly-through and the way of a played game, the logic with the original's code playing
+five levels. Nothing has run on a physical Falcon. The DMA figures lean harder on the
+emulator than the host port ones (see "DMA against the host port").
+
+## Measured
+
+`bench/` flies 300 pictures of level 1, from the start to the reactor, in a
+256x240 true-colour mode: textured, lit, perspective-correct, clipped. The
+DSP56001 does the portal walk, transform, clipping and spans; the 68030 copies
+texels. Stock 16 MHz, 14 MB, RGB, Videl contention.
+
+| Picture, from shaded textures | Light computed | Renderer | Slowest picture | With level 1's game logic, 59 ms |
+|---|---|---:|---:|---:|
+| 256x240, near texels in pairs | every 16 pixels | 6.6 fps, 151 ms | 208 ms | 4.8 fps |
+| 256x240 | every 16 pixels | 6.3 fps, 158 ms | 208 ms | 4.6 fps |
+| 256x200, near texels in pairs | every 16 pixels | 7.6 fps, 132 ms | 177 ms | 5.3 fps |
+| 256x200 | every 16 pixels | 7.4 fps, 136 ms | 177 ms | 5.1 fps |
+| 128x120, doubled | every 16 pixels | 13.8 fps, 73 ms | 94 ms | 7.6 fps |
+
+That is with the textures of near cells shaded ahead (see "Shaded textures"). The older loops look up
+the colour and then its shade at every pixel:
+
+| Picture, shaded at every pixel | Light computed | Renderer, spans by DMA | Renderer, spans over the host port | DMA with level 1's game logic, 59 ms |
+|---|---|---:|---:|---:|
+| 256x240, near texels in pairs | every pixel | 4.4 fps, 229 ms | not built | 3.5 fps |
+| 256x240, near texels in pairs | every 16 pixels | 4.8 fps, 209 ms | not built | 3.7 fps |
+| 256x240 | every pixel | 4.1 fps, 241 ms | 3.6 fps, 281 ms | 3.3 fps |
+| 256x240 | every 16 pixels | 4.6 fps, 218 ms | 4.0 fps, 252 ms | 3.6 fps |
+| 256x200, near texels in pairs | every pixel | 5.1 fps, 198 ms | not built | 3.9 fps |
+| 256x200, near texels in pairs | every 16 pixels | 5.5 fps, 181 ms | not built | 4.2 fps |
+| 256x200 | every pixel | 4.9 fps, 204 ms | 4.2 fps, 239 ms | 3.8 fps |
+| 256x200 | every 16 pixels | 5.4 fps, 185 ms | 4.7 fps, 215 ms | 4.1 fps |
+| 128x120, doubled | every pixel | 12.3 fps, 82 ms | 10.1 fps, 99 ms | 7.1 fps |
+| 128x120, doubled | every 16 pixels | 13.7 fps, 73 ms | 10.8 fps, 93 ms | 7.6 fps |
+
+The last columns add the two averages, of the fly-through and of a played level 1; the
+two have not run together, and there is no moving light in them. Real hardware may be up
+to 1.2 times slower than the emulator, which the tables do not include. Lighting every
+16 pixels looks almost the same, with faint steps on near walls.
+
+Where the 68030's time goes at 256x240 (light every 16 pixels, no pairs):
+
+| 68030, ms a picture | Shaded textures, DMA | DMA | Host port |
+|---|---:|---:|---:|
+| Drawing, span setup included | 151 | 216 | 215 |
+| Shading textures | 3 | 0 | 0 |
+| Copying the spans from the DSP's host port | 0 | 0 | 30 |
+| Waiting for the DSP | 1 | 0 | 7 |
+| Whole picture | 158 | 218 | 252 |
+
+That is 2.4 us a pixel instead of 3.4. The DSP works at the same time: 129 ms a picture
+for the shaded textures' stream (114 ms at 256x200, 59 ms at 128x120) and 143 ms for the
+older one, sending included. Drawing alone at 256x200 now takes little more than the DSP
+does, so without the game logic a faster loop would gain little more; with the
+logic of level 1 the DSP has about 80 ms to spare.
+
+### Shaded textures
+
+A texture is stored multiplied by its light, 8 KB for each of the 34 light levels it is
+seen in, so a texel costs one look-up instead of two. The light levels are the game's own
+and all of them; light is taken every 16 pixels, as before in the faster variant.
+
+- **Gain:** at 256x200 185 ms become 136, in pairs 181 become 132. At 128x120 it gains
+  nothing, 73 ms either way: there the four pixels to write for each texel take most of
+  the time.
+- **Picture:** the older loops had two small faults, a drift of 1/65536 texel a pixel in
+  textures that run backwards and wrong steps where a texture passes more than 128 texels
+  in 16 pixels. With both evened out, 898 of 900 pictures (300 in each size) are the same
+  to the bit, and the other two differ in one pixel each. As they stand, 0.2 % of the
+  pixels differ from the older loops' at 256x240 and 256x200, 1.0 % at 128x120, under
+  0.05 % clearly.
+- **Making them:** 5 to 6 ms each. The way shows about 450 of them. Made when first
+  needed, they came in bursts: at 256x200 the first picture took 0.87 s and the turn into
+  a new area pictures of 225, 452, 306 and 267 ms; no other took more than 186.
+- **Shading ahead** takes the bursts away on this calm way; in a played game some stay
+  (see "Moving light"). A face's light lies between that of its
+  corners, so the level itself says which textures a cell can need. In each new cell the
+  program walks through the open sides and lists what is missing for the nearest cells,
+  up to 448 textures, and makes at most three a picture (17 ms), nearest first. Only the
+  camera's cell counts, not the recorded way. While loading, that takes 2.3 s for the
+  first 448.
+
+  | 256x200 | Average | First picture | Slowest later | Shading, a picture |
+  |---|---:|---:|---:|---:|
+  | Made when first needed | 141 ms | 866 ms | 452 ms | 8.0 ms |
+  | Shaded ahead | 136 ms | 129 ms | **177 ms** | 2.9 ms |
+  | Every texture there | 133 ms | 129 ms | 177 ms | 0 |
+
+  The pictures are the same to the bit, all 300 in each size, and also when only 240 or
+  160 textures fit and are thrown out and made again all the time (150 pictures).
+- **Other levels**, simulated only (the DSP program cannot hold them): on ways through
+  levels 7, 9 and 15 up to 81 textures in two pictures become at most six, three in each,
+  with 3 to 8 ms of shading a picture on average.
+- **How much room it needs:** shading, ms a picture, over the first half of the way at
+  256x200. Below 320 textures it does harm: what is near but out of sight then pushes out
+  what is in view.
+
+  | Room for | 512 (4 MB) | 384 | 320 | 240 |
+  |---|---:|---:|---:|---:|
+  | Made when first needed | 13 | 13 | 14 | 35 |
+  | Shaded ahead | 4 | 5 | 12 | 55 |
+- **Memory:** 4 MB hold 512 of them; four copies of each texture, for the older loops, take
+  5.6 MB in this level. With more kinds of light in view at once 512 could be too few.
+
+The DSP prepares more for the 68030 than before. What of that pays, timed:
+
+- **Ready steps and jumps** (built): the DSP sends a chain of commands, each the distance
+  the 68030 jumps, with the texture steps packed for its registers. It also decides which
+  pieces cross a texture's edge (one in six) and need wrapping at every pixel. The
+  steps and folding a change of texture into the piece's command took 256x200 from 147 to
+  141 ms, for 2.5 ms more DSP time.
+- **Ready texel addresses** (not built): the loop with an address from the DSP for each
+  pixel takes 24 to 27 clocks a pixel, the one that adds up its own 23 to 25. The addresses
+  would also be 52,000 more words a picture, about 100 ms of DMA.
+
+The load along the way, from 30 of the pictures: 17 segments (most 37), 44 faces
+drawn (most 102), 1,616 spans, 4,791 pieces of up to 16 pixels, 1.03 screenfuls
+of pixels.
+
+### Moving light
+
+In the original a corner's light is the level's own plus what moves: the player's
+headlight, shots, muzzle flashes, explosions, robots, and after the reactor has blown up
+every lamp flashes. The headlight is always on, reaches 64 units and gives a near wall up
+to 16 of the 32 levels; the fly-through above had left it out. A shaded texture that is
+needed at a new level has to be made, 5 to 6 ms.
+
+To measure it, the logic's pilot played level 1. The first 1,200 steps were drawn as
+pictures from the player's place, 64 % of them in a fight, with the light the original's
+own code gives each corner in each step. 256x200, light every 16 pixels, ms a picture:
+
+| Shaded textures | Level's own light | and headlight | and everything else | Slowest picture, with all light |
+|---|---:|---:|---:|---:|
+| Made when first needed | 139 | 140 | 144 | 548 |
+| Shaded ahead | 137 | 139 | **144** | 341 |
+| Shaded ahead, near texels in pairs | 133 | 135 | **139** | 340 |
+| None: the older loop, for comparison | 178 | 178 | 179 | 234 |
+
+- **Moving light is cheap while the level is played:** 3 ms more a picture on average
+  until the reactor blows up, 137 becoming 141, for half a texture more a picture. There
+  are only 34 levels, and most of those asked for are stored already. 26 to 41 faces
+  change their light in a picture, 22 to 31 of them from the headlight alone.
+- **After the reactor has gone** it costs 27 ms more, 138 becoming 164. Shading ahead then
+  does harm (164 against 156 ms), probably because the levels it prepares have changed again
+  by the time they are needed.
+- **Some pictures are slow,** the worst of them with or without moving light. The played way
+  is not calm: the pilot dashes into a new area and up to 39 textures are missing at once,
+  where three a picture are made ahead. Until the reactor blows up 7 of 1,024 pictures take
+  longer than the older loop's slowest, 234 ms, the slowest 331 ms; with the level's own
+  light alone it is 3, the slowest 319. After that it is 13 of 172, and 2 without the
+  flashing.
+- **Working out the light** takes the 68030 7 ms a step (half the steps under 5, 95 of 100
+  under 20, worst 42), 9 ms in fights: the original's `set_dynamic_light`, timed on the
+  Falcon in the same game to the bit. The headlight is not in it. The original adds it
+  while it draws; here that would be the DSP's work, and is not timed.
+- **Picture, logic and light together,** step by step:
+
+  | 256x200, as played | Average | Median | 95 of 100 below | Slowest | Over 200 ms |
+  |---|---:|---:|---:|---:|---:|
+  | Shaded ahead, near texels in pairs | 206 ms, 4.85 fps | 205 ms | 278 ms | 414 ms | 56 % |
+  | Shaded ahead | 211 ms, 4.75 fps | 209 ms | 281 ms | 415 ms | 60 % |
+  | The older loop | 245 ms, 4.07 fps | 246 ms | 302 ms | 372 ms | 92 % |
+
+- **Checked,** all 1,200 pictures: the shaded textures' differ from the older loop's in 0.2
+  to 0.4 % of the pixels, up to 0.03 % clearly; shaded ahead or when needed, they are the
+  same to the bit. Five pictures have 1 to 13 undrawn pixels where the level's faces do not
+  quite meet. The older loop and the floating-point reference leave the same gaps, give or
+  take one pixel.
+- **A fault found this way** and put right: where a wall at a flat angle ran past the 1024th
+  texel within 16 pixels, the DSP sent a wrong step and single pixels came from beside the
+  texture, 12 in the 600 pictures of two parts. The calm way never met it.
+
+### Near texels in pairs, and the instruction cache
+
+Measured with the older loops. With shaded textures the pairs save 4 to 6 ms, and 2.4 %
+(256x200) to 2.8 % (256x240) of the pixels differ from the exact loop's, 0.1 % clearly.
+
+Close to a wall one texel covers several pixels. Over 30 pictures of the way, 25
+% of the pixels repeat the texel to their left, about 35 % in corridors.
+
+- **Pairs:** 35 % of the pixels lie in 16-pixel pieces where every texel is at
+  least two pixels wide. There one look-up now writes two pixels. That saves 12
+  ms a picture with light on every pixel, 9 ms with light every 16.
+- **Who decides:** the DSP, in the lowest bit of U. The same test on the 68030
+  cost 9 to 14 ms a picture, most of what the pairs save. The DSP needs 6 ms for
+  it and has them to spare at 256x240.
+- **Picture:** a texel's edge can move by one pixel. Over all 300 pictures 3.2 %
+  of the pixels differ from the exact loop's, 0.1 % clearly; side by side I
+  could hardly tell.
+- **Exact instead:** skipping the look-up only when the texel really is the same
+  took 237 ms with light every 16 pixels, 9 % more than no special case. A
+  repeated texel is already in the data cache, so there is little left to save,
+  and every pixel pays for the comparison.
+- **Longer runs:** texels four pixels wide or wider make up 6 % of the pixels. A
+  third loop for them is not built; it would have to share the instruction
+  cache.
+- **Limit:** with every pixel of the picture drawn in pairs it would still take
+  about 187 ms.
+
+What helped more is where the code lies. The 68030's instruction cache holds 256
+bytes, and a full piece ran through 274 (light on every pixel) because the code
+for a span's end sat in the middle. With that moved out of the way, the same
+arithmetic takes 241 instead of 273 ms (light on every pixel), and 82 instead of
+106 ms at 128x120. The build stops if a loop outgrows the cache.
+
+### A 256x200 view above a status bar
+
+The middle 200 rows of the same picture, at the same scale; the 40 rows below are
+left for a status bar, which is not drawn. A sixth fewer pixels saves 29 to 36 ms
+a picture by DMA with the older loops, about a seventh of the time, and 19 to 22 ms from
+shaded textures. All 300 pictures are without holes,
+nothing is drawn into the bar's rows, and the DSP program is the same: only its
+set-up values and the scale of the camera matrix differ.
+
+The older loops' figures above are from earlier builds of the program. What was added
+since moves their code to other addresses, and them by at most 1.2 %.
+
+### DMA against the host port
+
+The DSP's transmit interrupt sends the spans out of its serial port (SSI),
+through the sound crossbar, and the DMA record channel writes them to ST-RAM.
+The 68030 draws them as they arrive, while the DSP is already a picture ahead.
+The route is the one F030TREX uses.
+
+- **Gain:** 34 to 40 ms a picture at 256x240, 17 to 20 ms at 128x120. That is more
+  than the 30 ms of copying alone: the 7 ms of waiting goes too, and the drawing
+  loop reads half as many bytes of spans. The emulator charges the 68030 about
+  7 ms a picture for the DMA's use of the bus, which is included.
+- **Picture:** the same, but for texture coordinates sent to 1/256 texel, U to
+  1/128. Over all 300 pictures 0.1 % of the pixels differ from the host port's.
+- **Cost:** about 25 ms of DSP time, the test for pairs included, which it has to
+  spare; two buffers, 512 KB
+  each in the benchmark and far more than a picture needs; the sound record
+  channel and crossbar. F030TREX's demo plays DMA sound
+  beside this route.
+- **Confidence:** lower than for the host port. No Falcon has run this route, and
+  the emulator's bus cost for recording on four tracks is extrapolated from one
+  track of playback (F030Arcade, `f030probe/PROGRESS.md`; section 12 of that
+  probe would measure it). The program clears the 68030's data cache before
+  reading what the DMA wrote, which an emulator run cannot test. The route is set
+  to four tracks (about 1 MB/s); by arithmetic one track (250 KB/s) would still
+  carry a picture's 39 KB in less time than it takes to draw, but I have not
+  tried it. Not so with shaded textures: their stream is 56 KB a picture at 256x200,
+  65 KB at 256x240.
+
+### Against the earlier estimate
+
+The estimate assumed 2.75 to 3.5 us a pixel. The upper figure is met with light
+every 16 pixels, or almost (3.6 us) with light on every pixel and pairs. The 2.75
+came from
+F030TREX's `keep`, whose loop has no per-pixel light and no perspective
+correction.
+
+### Game logic
+
+`logic/` compiles the released C code for the Falcon (GCC 15, `-O3`, the x86 assembly
+rewritten with 68030 multiplications and divisions) and lets a simple pilot play:
+fly to the next robot, fight, go on, destroy the reactor. Timed is the original's step
+of the game without picture and sound, in the 256x240 video mode. Difficulty is the
+game's default (Rookie), a step is 1/5 s.
+
+| Level | Steps | Robots, start to end | As released | Fast wall check | Fast rays too | Median | 95 of 100 below | Worst |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1, until the reactor blows up | 1,274 | 39 to 1 | 123 ms | 80 ms | **59 ms** | 58 ms | 94 ms | 200 ms |
+| 15 | 400 | 49 to 41 | 177 ms | 121 ms | **87 ms** | 77 ms | 152 ms | 283 ms |
+| 7 | 400 | 95 to 83 | 237 ms | 182 ms | **120 ms** | 107 ms | 213 ms | 387 ms |
+| 24 | 400 | 85 to 77 | 242 ms | 182 ms | **127 ms** | 110 ms | 239 ms | 606 ms |
+| 9 | 400 | 107 to 96 | 332 ms | 241 ms | **164 ms** | 150 ms | 293 ms | 441 ms |
+
+The first three times are averages; the last three columns are with both.
+
+- **Checked:** the same code plays the same game on a PC. After every one of these
+  2,874 steps, place, attitude, speed and shields of every object, the doors and the
+  random numbers are the same there to the last bit.
+- **The wall check** (on which side of its cell's walls does a point lie?) took about
+  40 % of the first 400 steps of level 1. `logic/walls.c` works out the walls' data once
+  a level and answers most questions with 16-bit multiplications; for a good third a
+  comparison with a box is enough. 10.7 million answers in all 27 levels were compared
+  with the original's: no difference.
+- **The rays** (may this object move there, does this robot see the player?) then took
+  53 to 58 %. `logic/rays.c` walks through the same cells in the same order, but drops
+  most faces it does not touch without a square root, and works out the point and the
+  distance of a hit only where they matter. A ray takes 1.6 to 2.3 ms instead of 3.5 to
+  5.5. 1.5 million rays in all 27 levels gave the original's results in every field.
+- **Peaks:** for a point in no cell the original searched the same cells over and over,
+  6,300 times in one step of level 7, which took 5 s. Without the repeats the worst step
+  there is 0.4 s.
+- **What it costs:** 300 to 510 KB of tables for these levels, and 1.4 to 3.7 s more to load
+  one.
+- **Where the rest goes:** rays 35 %, 12 to 26 a step. In level 1 robots' decisions take
+  21 ms and movement 28, both with their rays. In the first 400 steps the ray search is
+  the largest single function with 18 %, `do_ai_frame` has 10 % (15 % in level 9), the
+  wall check 7 to 8 %, all others 7 % or less.
+- **Length of a step:** 1/10 s costs almost as much as 1/5 s (66 against 71 ms, first
+  400 steps of level 1). The logic does not get cheaper when pictures come faster.
+- **Difficulty:** Ace takes 30 % more than Rookie; **compiler:** `-O2` takes 13 % more
+  than `-O3`, `-Os` 44 % more (first 200 steps of level 1, with the original's code).
+- **Room for it:** 5 pictures a second at 256x200 leave 64 to 68 ms for the logic, 10 at
+  128x120 leave 27 ms.
+
+A person would play differently: this pilot fights in 64 % of the steps, takes on every
+robot of level 1 and cannot die. The benchmark's DMA traffic was not running at the
+same time.
+
+### What the benchmark leaves out
+
+Robots, weapons and all other objects, the cockpit, sound, animated textures,
+see-through textures (drawn solid) and moving doors (those on the way are
+removed). Collision and all other game logic is measured apart, see above, and so is
+moving light. All of these add time, except a cockpit
+or status bar, which would shrink the 3D view.
+
+The view is 90 degrees across, the original's in its full window about 74. The narrower
+one shows less of the level and larger texels; its time is not measured.
+
+### Not tried, possibly faster
+
+- Drawing a piece whose shaded texture is missing with the older loop, and making only a
+  few textures a picture. No picture should then be much slower than the older loop's
+  slowest, 234 ms instead of up to 341.
+- No shading ahead once the reactor has gone: about 8 ms a picture there.
+- Rows where a texture's V stands still: a loop for them takes 17 to 21 clocks a pixel
+  instead of 23 to 25, but they are only 7 to 12 % of the pixels.
+- Fewer or shorter divisions on the DSP, where much of its time goes. That helps only
+  once the 68030 waits for it.
+- 128x100 doubled above a status bar: about 11 ms less than 128x120, if it gains in
+  the same proportion as 256x200 did.
+- Drawing near walls 2x2 instead of 2x1, a row used twice. It needs the DSP to
+  find rows whose spans match.
+
+## What the game asks of a renderer (measured from the disc)
+
+27 levels and 3 secret levels, 4,574 views from segment centres looking through
+open sides, 90 degrees across, portal walk as in the original. Doors closed:
+
+| Per picture | Median | 90 % | 99 % | Worst |
+|---|---:|---:|---:|---:|
+| Textured faces | 17 | 36 | 60 | 112 |
+| Vertices | 32 | 60 | 98 | 180 |
+| Screenfuls of pixels drawn | 1.00 | 1.03 | 1.14 | 1.70 |
+| Textures on screen | 4 | 8 | 13 | 19 |
+
+With every door and wall seen through: at most 164 faces and 309 vertices.
+
+- Largest level: 786 segments, 2,790 vertices, 116 textures (464 KB at 64x64).
+- Models with 30 or more polygons (28, mostly robots and ships): median 106
+  triangles, largest 373.
+- All sound samples 1.23 MB, all bitmaps unpacked 5.89 MB.
+
+Robots are not in the view counts above. The fly-through, which looks about
+while moving and has two doors removed, is heavier than the median view.
+
+## Other requirements
+
+- **Memory:** 14 MB. Shaded textures take 4 MB (see there) and the level's textures
+  as they are 1.5 MB more. The older loops keep each texture four times over (64 KB),
+  which saves the 68030 an instruction a pixel and 11 to 15 % of the picture
+  time. Level 1 has 89 textures, overlay combinations included: 5.6 MB.
+- **FPU:** not needed for level data (16.16 fixed point).
+- **Level size on the DSP:** level 1 fills about 13K of X and 3K of Y memory.
+  Larger levels (up to 786 segments, against 285) would not fit as stored now;
+  they need a tighter format or loading by area.
+- **Game logic** (physics, collisions, robot AI, weapons): measured above, and the
+  biggest problem. Its code and constants take 0.4 MB, its variables 1.4 to 1.7
+  with the tables.
+- **Source:** Parallax released it for non-commercial use, without the sound and
+  modem code. x86 assembly has to be rewritten. Game data stays the player's
+  own copy.
+- **Original minimum:** 386 at 33 MHz, 486 recommended.
+- No Falcon port of Descent turned up in a web search.
+
+## On a real Falcon
+
+Not done yet. `make -C bench falcon` packs `build/falcon/DESCBNCH`, about 15
+minutes of runs on a 14 MB machine; `build/falcon/DESCBNCH/README.TXT` says
+what to do. It times the host port first, then compares what the DMA delivers
+with the same words sent over the host port, over all 300 pictures, and only if
+they agree times the DMA. So one visit answers two things: how far the emulator's
+figures are from the machine's, and whether the DMA route works there at all. The
+shaded textures are not among its runs yet.
+
+## Reproducing the measurements
+
+The benchmark (see `bench/README.md`):
+
+```sh
+make -C bench check   # every picture without holes, some against a reference,
+                      # by host port, by DMA and from shaded textures
+make -C bench run     # the timing table
+```
+
+The game logic (see `logic/README.md`; needs the released source in
+`assets/descent-src`), and the level as it is played, with moving light:
+
+```sh
+make -C logic run     # five levels on the PC and the Falcon, compared and timed
+make -C bench fight
+```
+
+The figures read from the disc:
+
+```sh
+mkdir disc
+python3 -I tools/isols.py assets/DescentAnniversaryEdition.iso disc DESCENT/DESCENT.HOG DESCENT/DESCENT.PIG
+python3 -I tools/scene.py disc/DESCENT.HOG
+python3 -I tools/pig.py disc/DESCENT.PIG
+```

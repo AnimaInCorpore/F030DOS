@@ -26,7 +26,7 @@ the port was imported into F030DOS from a local Git repository (no remote).
 The generated ledger (§0 and the WC1
 tail) carries the same correction since 2026-10-17.
 
-## Porting status — reviewed 2026-10-10 (Comanche row 2026-10-17)
+## Porting status — reviewed 2026-10-10 (Comanche row 2026-10-17, Descent row 2026-12-30)
 
 This is a review of local sources and existing evidence records, not a fresh
 acceptance run of every game. None is documented as a completed, fully
@@ -49,6 +49,7 @@ percentages. The linked project records own the details and next experiments.
 | [Lands of Lore](../games/lol/README.md) | Startup/resource analysis, EMC2 script framing and exact palette-blend recovery | Live loader/script contracts and first browser/native slice open |
 | [Magic Carpet](../games/magiccarpet/README.md) | LE/fixup recovery, live placement, decoded screen/font/sprite families | Original stops at mouse-driver gate; game route and first port slice open |
 | [IndyCar Racing](../games/icr/README.md) | Verified install/track layout; DOS practice driving; textured-span hot loop identified | Camera/polygon setup and gameplay contracts open; no browser/native runtime |
+| [Descent](../games/descent/README.md) | Feasibility study from the released source, not from the executable: renderer benchmark and the original's game logic, timed in Hatari; PC and Falcon play the same game to the bit | No comparison with `DESCENT.EXE`; objects, cockpit, sound, larger levels and one connected program open |
 
 The STEArcade-derived work is recorded in
 [analysis/stearcade-implementation.md](analysis/stearcade-implementation.md).

@@ -23,7 +23,8 @@ Since 2026-11-18, F030DOS has housed the ports under `games/` and the shared
 method under `method/`. The inventory retains the former standalone
 repositories' provenance. Register new files in either directory before
 staging them. Local recovery backups retain the standalone histories and
-private data.
+private data. Descent followed on 2026-12-30 from its standalone repository,
+commit c87667d: 30 candidates, no file failed the screen.
 
 - The initial import created a fresh history from the development repositories'
   commits on 2026-10-14. The consolidation brought later screened source and
@@ -81,9 +82,17 @@ private data.
    PanzerGeneral's contract tests need their DOS-recorded fixtures.
 5. **Dependencies.** Builds need F030Arcade's `third_party/` (vasm, vlink,
    ASM56000, TOS images, patched Hatari); F030Arcade's own publication is in
-   review. Comanche's build needs Python `capstone`.
+   review. Comanche's build needs Python `capstone`; Descent's assembles one
+   file of F030TREX (public).
 6. **Historical references.** Older records may name the former standalone
    repositories when citing a path or revision from before consolidation.
+
+7. **Descent: derived from released source.** `games/descent/logic` is partly
+   derived from Parallax's source release, which stays local. Its licence allows
+   derivative works for non-commercial, revenue-free use only. `rays.c` follows
+   `FVI.C` closely, some 45 lines word for word; the other files are listed in
+   [the port's README](../games/descent/README.md#source-and-licence). The
+   mechanical screen does not detect this.
 
 ## Checks
 

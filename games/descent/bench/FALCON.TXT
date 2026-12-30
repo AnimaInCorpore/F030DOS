@@ -1,0 +1,36 @@
+DESCENT LEVEL 1 FLY-THROUGH BENCHMARK FOR A REAL FALCON030
+==========================================================
+
+It has only ever run in the emulator.
+
+NEEDS
+  A Falcon030 with 14 MB of ST-RAM, not accelerated, an RGB or VGA
+  monitor, and 6 MB free on the drive the folder is on.
+
+RUN IT
+  1. Boot without sound drivers, players or anything else that holds
+     the DSP or the sound system.
+  2. Run BENCH.TOS from this folder.
+  3. Leave keyboard and mouse alone for about 15 minutes.
+  4. The desktop's text screen comes back with the figures. Press a key.
+
+WHAT YOU SEE
+  The same flight through the level again and again, once for each of
+  16 tests. Two of them draw nothing: the screen stays black for up
+  to 45 seconds. In the middle it is black for about two minutes
+  with a slowly growing row of dots: the machine is checking that the
+  DMA transfer arrives intact before anything draws from it. If it
+  does not, the DMA tests are skipped and RESULT.TXT says why.
+
+BRING BACK
+  RESULT.TXT, RESULT.BIN, every T...BIN and P..._....RAW and, if there are any,
+  FAILDMA.RAW and FAILREF.RAW. Simplest is the whole folder.
+
+IF SOMETHING GOES WRONG
+  After 20 seconds without a new picture the program ends by itself,
+  and so it does after a bus error. If the machine stays stuck, or the
+  screen stays garbled, press reset. RESULT.TXT and RESULT.BIN are
+  written before and after every test, so what was done is kept, and
+  the test that was running is marked.
+
+  Running it again starts over and overwrites the old results.

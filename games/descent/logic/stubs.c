@@ -1,0 +1,90 @@
+/* Functions of the files left out: sound, messages, drawing, network, demo
+ * recording.  Without the headers, whose prototypes these do not follow. */
+extern int logic_verbose;
+int logic_unexpected;		/* calls of what should not be called */
+
+#define QUIET(name) int name() { return 0; }
+#define NEVER(name) int name() { logic_unexpected++; if (logic_verbose) printf("unexpected: %s\n", #name); return 0; }
+
+QUIET(digi_kill_sound_linked_to_object)
+QUIET(digi_kill_sound_linked_to_segment)
+QUIET(digi_link_sound_to_object)
+QUIET(digi_link_sound_to_object2)
+QUIET(digi_link_sound_to_pos)
+QUIET(digi_play_sample)
+QUIET(digi_play_sample_once)
+QUIET(HUD_clear_messages)
+QUIET(HUD_init_message)
+QUIET(add_points_to_score)
+QUIET(update_laser_weapon_info)
+QUIET(select_cockpit)
+QUIET(reset_cockpit)
+QUIET(reset_palette_add)
+QUIET(reset_rear_view)
+QUIET(gr_palette_fade_out)
+QUIET(FindArg)
+QUIET(g3_init_polygon_model)
+QUIET(gr_find_closest_color)
+QUIET(gr_set_current_canvas)	/* white, when the reactor has gone up */
+QUIET(gr_clear_canvas)
+QUIET(multi_send_boss_actions)	/* called without looking for a network */
+
+NEVER(draw_tmap_flat)
+NEVER(g3_calc_point_depth)
+NEVER(g3_check_normal_facing)
+NEVER(g3_done_instance)
+NEVER(g3_draw_bitmap)
+NEVER(g3_draw_morphing_model)
+NEVER(g3_draw_polygon_model)
+NEVER(g3_draw_rod_tmap)
+NEVER(g3_rotate_point)
+NEVER(g3_set_interp_points)
+NEVER(g3_set_special_render)
+NEVER(g3_set_view_matrix)
+NEVER(g3_start_frame)
+NEVER(g3_start_instance_matrix)
+NEVER(gr_bitmap)
+NEVER(gr_create_canvas)
+NEVER(gr_free_canvas)
+NEVER(get_team)
+NEVER(map_objnum_local_to_local)
+NEVER(multi_can_move_robot)
+NEVER(multi_explode_robot_sub)
+NEVER(multi_robot_request_change)
+NEVER(multi_send_cloak)
+NEVER(multi_send_controlcen_fire)
+NEVER(multi_send_create_explosion)
+NEVER(multi_send_create_powerup)
+NEVER(multi_send_create_robot)
+NEVER(multi_send_destroy_controlcen)
+NEVER(multi_send_door_open)
+NEVER(multi_send_endlevel_start)
+NEVER(multi_send_kill)
+NEVER(multi_send_play_sound)
+NEVER(multi_send_player_explode)
+NEVER(multi_send_position)
+NEVER(multi_send_remobj)
+NEVER(multi_send_robot_explode)
+NEVER(multi_send_robot_fire)
+NEVER(multi_send_robot_position)
+NEVER(multi_send_trigger)
+NEVER(network_do_frame)
+NEVER(network_i_am_master)
+NEVER(newdemo_record_door_opening)
+NEVER(newdemo_record_effect_blowup)
+NEVER(newdemo_record_laser_level)
+NEVER(newdemo_record_letterbox)
+NEVER(newdemo_record_morph_frame)
+NEVER(newdemo_record_player_weapon)
+NEVER(newdemo_record_render_object)
+NEVER(newdemo_record_restore_cockpit)
+NEVER(newdemo_record_wall_hit_process)
+NEVER(newdemo_record_wall_set_tmap_num1)
+NEVER(newdemo_record_wall_set_tmap_num2)
+NEVER(newdemo_record_wall_toggle)
+
+extern int logic_level_over, GameTime;
+int timer_get_fixed_seconds() { return GameTime; }
+int start_endlevel_sequence() { return logic_level_over = 1; }
+int PlayerFinishedLevel() { return logic_level_over = 1; }
+int DoPlayerDead() { return logic_level_over = 1; }	/* still inside when it went up */

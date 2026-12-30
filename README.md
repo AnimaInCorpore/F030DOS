@@ -6,7 +6,9 @@ original running in an emulator (the DOS oracle) and checked in a headless
 JavaScript replay. The native 68030 and DSP56001 implementations run the same
 fixtures on their declared targets. A browser build uses that reference when
 the port declares browser support. The original's data is read from the player's own
-copy at run time; none of it is part of this repository.
+copy at run time; none of it is part of this repository. Only Descent starts
+from released source code instead of the executable, and so far it is a
+feasibility study.
 
 This project is developed with AI coding agents (Claude Code): much of the
 analysis, tools, runtimes and documentation was written by them under the
@@ -18,7 +20,9 @@ describes the evidence and validation required for each port.
 port (`games/comanche`) is GPL-3.0-or-later ([its COPYING](games/comanche/COPYING)),
 which lets its 68060 build carry F030OPL2's GPL music synthesiser; the licence
 covers the port, not the original game. No licence has been chosen for the
-rest yet: it is published for reading, all rights reserved. How the
+rest yet: it is published for reading, all rights reserved. What
+`games/descent/logic` derives from Parallax's released source may be used for
+non-commercial purposes only ([details](games/descent/README.md#source-and-licence)). How the
 repository was screened is in [docs/PUBLICATION.md](docs/PUBLICATION.md).
 
 | game | directory | state |
@@ -37,6 +41,7 @@ repository was screened is in [docs/PUBLICATION.md](docs/PUBLICATION.md).
 | Magic Carpet (1994) | [games/magiccarpet](games/magiccarpet/README.md) | LE/fixup recovery, screen/font/sprite formats; original stops at the mouse-driver gate |
 | IndyCar Racing (1994) | [games/icr](games/icr/README.md) | install/track layout, DOS practice driving, textured-span hot loop identified; no runtime |
 | Frontier: First Encounters (1995) | [games/frontier](games/frontier/PORTING.md) | first cockpit and view changes verified in the DOS oracle; JavaScript and Falcon replay open |
+| Descent (1995) | [games/descent](games/descent/README.md) | feasibility study: level 1 drawn by DSP and 68030 at 256x200, the original's released game logic compiled and timed; together 4.85 pictures a second in Hatari with moving light, without objects, cockpit and sound; not playable |
 
 The states follow F030Method's review of 2026-10-10 and each port's own
 README; they are measured in the patched Hatari of F030Arcade, not on a real
@@ -116,6 +121,8 @@ make comanche             # needs games/comanche/assets/extracted/comanche_hdd a
 make comanche060          # the 68060 image with the music; links ../F030OPL2 (OPL2= to override)
 make por                  # por.tos; make -C games/por data falcon-data converts your copy into PORCACHE
 make wc1                  # wc1.tos; make -C games/wc1 data unpacks your disks into WC1DATA
+make descent              # Descent's benchmark and game logic; needs its disc image and released source (see its README)
+make run-descent          # a played flight through level 1 in a Hatari window
 ```
 
 ## Release

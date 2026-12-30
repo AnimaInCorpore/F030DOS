@@ -47,6 +47,7 @@ SOURCES = {
     "icr": ("F030ICR", "games/icr"),
     "wc1": ("F030WC1", "games/wc1"),
     "frontier": ("F030Frontier", "games/frontier"),
+    "descent": ("F030Descent", "games/descent"),
     "method": ("F030Method", "method"),
 }
 
