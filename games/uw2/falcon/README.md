@@ -13,8 +13,7 @@ close corridors. Every door opens, locked or not, from 1.5 tiles away, and a lea
 the walker. The eye ducks under low ceilings.
 
 **Missing:** creatures only move their limbs, nothing can be taken or used but doors, no
-traps, no water that is not floor, no panel, no sound, no game. Ghosts, hanging ice and the
-shadows under creatures show in flat purple; the original probably blends those colours.
+traps, no water that is not floor, no panel, no sound, no game.
 
 | Key | |
 |---|---|
@@ -40,12 +39,12 @@ python -B build.py a0 --keys 220 --at 20 --check      against something solid
 python -B build.py e0 --path 160 --empty --run        the tiles alone
 ```
 
-`--play` starts a program that is already there as it is. `--clock 32` gives Hatari a
-68030 twice as fast as a Falcon's. F11 switches between window and full screen, AltGr+M
+`--play` starts a program that is already there as it is: after a change build it without.
+`--clock 32` gives Hatari a 68030 twice as fast as a Falcon's. F11 switches between window and full screen, AltGr+M
 frees the mouse, AltGr+Q ends Hatari. `--mouse 0.5` builds a program that turns twice as
 far with the mouse as the usual 0.25 degrees a step.
 
-On the castle's test way it makes 18.6 pictures a second at 176x112 in Hatari and 7.5 at
+On the castle's test way it makes 18.5 pictures a second at 176x112 in Hatari and 7.5 at
 256x240, in front of crowded rooms fewer; the figures are in
 [falcon-3d.md](../../uw/analysis/falcon-3d.md). It has never run on a real Falcon.
 

@@ -16,7 +16,8 @@ side effects and timing are connected.
 ## DOS evidence
 
 The live oracle is documented in [`analysis/qemu-boot.md`](../qemu-boot.md).
-The main menu is mouse-only, and the full observed flow is driven through the
+The main menu takes the mouse and keys
+([opening.md](opening.md#menu), corrected 2026-12-26 from "mouse-only"), and the full observed flow is driven through the
 emulated DOS `INT 33h` boundary plus keyboard input for the name field.
 
 | Stable record | DOS identity and range | Recovered purpose | Status |
@@ -24,7 +25,7 @@ emulated DOS `INT 33h` boundary plus keyboard input for the name field.
 | `uw2_character_create_entry` | `FUN_CODE_TAIL__07bb2d`, file `0x07BB2D–0x07BB4A`, 30 bytes | Calls `FUN_CODE_TAIL__07a280(1)`, invokes `FUN_CODE_TAIL__07b8a4`, then calls `func_0x2344`; returns the character-creation result. | Recovered; browser invocation Unproven. |
 | `uw2_character_create_run` | `FUN_CODE_TAIL__07b8a4`, file `0x07B8A4–0x07BB2C`, 649 bytes | Allocates creation records, loads `chrbtns`, `skills.dat`, and `chrgen.dat`, builds choice entries, and calls the choice-screen routine. | Recovered and observed in DOS; not in the browser runtime. |
 | `uw2_character_choice_screen` | `FUN_CODE_TAIL__07b2f8`, file `0x07B2F8–0x07B533`, 572 bytes | Prepares and renders a choice screen, samples mouse selection, and returns the selected result. | Identified; exact drawing, timers, allocation, cursor and return side effects remain Unproven. |
-| `uw2_character_main_menu_boundary` | DOS startup/menu evidence at `main` `0x088940` and `game_loop` `0x088B3F` | Establishes the mouse-only menu boundary. | Observed in DOS; no supported browser entry. |
+| `uw2_character_main_menu_boundary` | DOS startup/menu evidence at `main` `0x088940` and `game_loop` `0x088B3F` | Establishes the menu boundary. `0x088B3F` plays the title, it is not the game loop ([ghidra.md](../ghidra.md) §39). | Observed in DOS; no supported browser entry. |
 
 The exact recovered wrapper shape is retained because the function boundary
 matters more than an instruction-shaped rewrite:

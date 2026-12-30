@@ -19,7 +19,8 @@ B_Z		equ	4
 B_CUT		equ	6			; a bit per side where it goes on in the next tile
 B_WHAT		equ	8			; its number, or with bit 31 a creature
 BILL		equ	12
-PIC_AT		equ	0			; a picture: its texels,
+PIC_AT		equ	0			; a picture: its texels (bit 31: some change
+						; the colour behind them),
 PIC_LEFT	equ	4			; how far it goes from its place, in units,
 PIC_RIGHT	equ	6
 PIC_UP		equ	8
@@ -488,10 +489,13 @@ billboard
 	lsl.l	#6,d0
 	divu.w	d3,d0
 	move.l	PIC_AT(a2),d1
+	smi	d2
 	add.l	#data+PD_SPRITES,d1
 	move.l	d1,quad_texels
 	move.b	d0,quad_texels
 	lsr.w	#8,d0
+	andi.w	#$80,d2				; 25.2 pixels at most: this bit is free
+	or.w	d2,d0
 	move.w	d0,bill_zoom
 	move.w	bill_ahead,d0
 	lsr.w	#8,d0

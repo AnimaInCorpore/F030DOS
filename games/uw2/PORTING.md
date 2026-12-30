@@ -1,13 +1,39 @@
 # Getting UW2 ready to port
 
-*Status reviewed 2026-10-10 against the existing source/evidence records;
-this is not a new acceptance run. `AGENTS.md` §Findings log records the
-experiments. Phase numbering is `../F030Method/METHOD.md`'s.*
+*The translated game added 2026-12-27, its 3D view on the DSP 2026-12-28, the opening 2026-12-26; the rest reviewed 2026-10-10 against the existing
+source/evidence records. `AGENTS.md` §Findings log records the experiments.
+Phase numbering is `../F030Method/METHOD.md`'s.*
 
-The current port remains the browser intro/display slice plus a separately
-checked native RGB565 seam. Its host/target page fixture passes; connected
-keyboard/character consumption, game-loop/3D gameplay and physical Falcon
-scanout remain open. The original DOS game's playable route and exact executable
+**The whole game runs on the Falcon in Hatari, as a checked translation of `UW2.EXE`**
+([`analysis/translation.md`](analysis/translation.md)): `translate/` turns the 286 code into MC68030 code,
+DOS and the PC's hardware are written anew, and the loops that take the time are written by hand. The
+translation is compared with the original instruction stream's every write in lockstep.
+
+```text
+python translate/falcon.py play         # build from the player's files, start in Hatari
+python translate/tour.py 1 12 13 14     # compare: people, triggers and things of three levels
+```
+
+It is the original's logic in another machine's instructions, not a semantic port: for this route the function
+records and the JavaScript reference do not exist, and what it generates may not be published. The hand-written
+route below remains the one for that, and can now take each function's contract from the running translation.
+The 3D view goes to the screen in 16-bit pixels, its textured faces drawn by the DSP, in DOS's resolution and
+best detail; its record has the figures. Next for the translation: a real Falcon.
+
+**The first connected route is ported by hand: the opening** (logos, title sequence, both
+intro scenes, main menu with keys and mouse, credits). The reference
+`browser/uw2-opening.js` agrees with recordings of the running DOS game in every call,
+palette and picture, and the Falcon program with the reference:
+[`analysis/functions/opening.md`](analysis/functions/opening.md).
+
+```text
+python work/falcon_opening.py play      # in Hatari
+python work/falcon_opening.py check     # against the reference
+node work/opening_check.mjs             # the reference against DOS
+```
+
+Create Character is the next step of the route, then the game loop at `0x1E241`
+([ghidra.md](analysis/ghidra.md) §39). On this route 3D gameplay and music are open, on both a run on a real Falcon. The older browser intro page and the RGB565 seam are separate and unchanged. The original DOS game's playable route and exact executable
 rebuild do not establish browser/native gameplay. See [README.md](README.md)
 for the short status and the fidelity boundaries below for evidence scope.
 
@@ -22,10 +48,12 @@ by mixing twenty completed findings into five open items.
 | Distribution unwrapped | by hand, **no script, no CRC**, 305 derived files committed because they are not reproducible |
 | `UW2.EXE` model | RESOLVED — header, relocations, entry `0x11520`, DGROUP `0x68E80`, Ghidra skew `0xD200`, `FBOV` pool at `0x71B80` |
 | `UW2.EXE` **byte-exact rebuild** | **RESOLVED** — one-pass ratchet plus whole-file audit, SHA-256 match |
-| Data formats | `STRINGS.PAK`, `T64.TR` rebuild **byte-identical**; `.ARK`/LZSS 200/200 decode, 9/200 re-encode; standard `.GR` archives **rebuild 34/34 byte-identically**, including type 8 **736/736**; LPF/ANIM container and intro frame payload **resolved**; `PANELS.GR` record 3 open; `VOIC*`/`SDFX*` untouched |
+| Data formats | `STRINGS.PAK`, `T64.TR` rebuild **byte-identical**; `.ARK`/LZSS 200/200 decode and re-encode byte-identically; standard `.GR` archives **rebuild 34/34 byte-identically**, including type 8 **736/736**; LPF/ANIM container and intro frame payload **resolved**; `PANELS.GR` record 3 open; `VOIC*`/`SDFX*` untouched |
 | Understanding | The final byte-level audit identifies 3,445 entries (below); semantic function/VM recovery remains incomplete. Earlier naming/orphan tallies belong to their historical analysis runs, not a current port-completion percentage |
 | Dynamic oracle | WORKS — boots, drives through character creation into 3D gameplay |
-| Port | **canvas-only browser intro/display slice plus an assembled/Hatari-verified Falcon RGB565 seam** — `src/common/indexed_surface.h`, `src/target/falcon/present.s`, `work/cutscene_export.py`, `browser/`; browser keyboard events now terminate at the emulated BIOS `INT 16h` queue, while the recovered keyboard consumer, character consumer, game loop integration and physical Falcon scanout are not yet integrated |
+| Port, whole game | **translated and running in Hatari, checked in lockstep** (2026-12-27, `analysis/translation.md`); no real Falcon yet |
+| Port, opening | **reference and Falcon program agree with DOS for logos, title, intro, menu and credits** (2026-12-26, `analysis/functions/opening.md`); Create Character, saved games and music are missing (this edition has no speech in it) |
+| Port, older slice | **canvas-only browser intro/display slice plus an assembled/Hatari-verified Falcon RGB565 seam** — `src/common/indexed_surface.h`, `src/target/falcon/present.s`, `work/cutscene_export.py`, `browser/`; browser keyboard events now terminate at the emulated BIOS `INT 16h` queue, while the recovered keyboard consumer, character consumer, game loop integration and physical Falcon scanout are not yet integrated |
 
 ## The phase-2 gate — complete
 
@@ -259,6 +287,13 @@ layer.
 
 ## Chosen Falcon graphics mode
 
+**Changed 2026-12-26: the opening uses the Falcon's 256 colours in eight planes.** The choice below
+assumed no steady palette cycling. The recordings show up to 29 palette changes a second in the
+title and 28 in the letter, with at most 11 new pictures. In 256 colours a palette change is a write
+to registers with the VGA's six bits a channel, and only the 32-pixel blocks that were drawn are
+converted. The 3D view is not decided by this: it draws a whole picture every time, and the walk in
+`falcon/` does so in RGB565.
+
 The first backend will use **Falcon Videl 320×200, chunky 16-bit RGB565**, with
 60 Hz timing as the initial presentation target. This keeps the verified DOS
 framebuffer geometry while avoiding a permanent indexed-to-planar conversion in
@@ -272,7 +307,7 @@ page is 128,000 bytes; a front/back pair costs 256,000 bytes of ST-RAM.
 
 UW2 does contain explicit palette fades and palette-range updates
 (`work/symbols.py` `palette_fade_*` / `palette_set_range`), but no evidence yet
-of continuous 3D palette cycling. Fades and palette swaps are not a blocker:
+of continuous 3D palette cycling (the 3D view was not recorded; the opening has it). Fades and palette swaps are not a blocker:
 they invalidate the RGB565 lookup/page and trigger a re-expansion before the
 next presentation. If true palette cycling is found later, the same path stays
 semantically correct; only its measured per-frame conversion cost matters.
@@ -371,8 +406,9 @@ and browser replay.
 VBL may pace presentation of an already scheduled replay, but may not define
 game-flow order or silently drop, duplicate, accelerate, or delay authoritative
 DOS ticks. The current 60 Hz Falcon/Videl choice is a presentation target only.
-Exact DOS cadence and its relationship to display refresh remain `Unproven`
-until runtime evidence is captured; the intro's 180–240 ms fixture cadence is
+The opening's cadence is recorded: a 256 Hz counter, and palettes and page addresses in the VGA's
+70 Hz retrace ([opening.md](analysis/functions/opening.md#clock)). For the 3D game it remains
+`Unproven` until runtime evidence is captured; the intro's 180–240 ms fixture cadence is
 a labelled presentation fixture, not DOS timing parity.
 
 ## Function-body fidelity
@@ -396,8 +432,9 @@ DOS-derived virtual filesystem, run the verified display path, accept physical
 input only through the emulated DOS I/O boundary, and present the logical
 framebuffer. The current page satisfies the connected display gate with the
 intro/cutscene loop. Its keyboard queue is connected to BIOS `INT 16h` and
-`fn_24358`, but no unrecovered consumer is called speculatively. The next gate
-is the recovered main-menu/character consumer, then handedness and the
+`fn_24358`, but no unrecovered consumer is called speculatively. The
+main menu's consumer is recovered and in `browser/uw2-opening.js`, which this page does not load yet.
+The next gate is the character consumer, then handedness and the
 remaining character-creation states, and only then the connected 3D
 starting-room path.
 

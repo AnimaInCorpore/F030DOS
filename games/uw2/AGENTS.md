@@ -107,6 +107,8 @@ recorded.
 | `work/` | Scripts, sweeps, modified copies for testing. |
 | `img/` | `uw2.hdd` (+ `.geom.json`) — bootable DOS 6.22 + UW2 disk, **works**; genuine DOS 6.22 install floppies. See `analysis/qemu-boot.md`. |
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
+| `src/target/falcon/opening/` | The opening for the Falcon; `work/falcon_opening.py` builds, plays and checks it. |
+| `translate/` | The whole game for the Falcon: translator, runtime, reference PC and lockstep test (`analysis/translation.md`). |
 | `PORTING.md` | **The plan** — phase status against `../../method/METHOD.md`, what is out of order, order of work. |
 
 ## Conventions
@@ -457,7 +459,7 @@ to be spotted in here.
      bullet: the "stream starts at `+0x0E`" reading recorded here was wrong —
      it starts at `+0x04` — and the match encoding is now solved.)*
    - **`CNV.ARK` record body: DONE** (2026-08-22). The compression *is* LZSS
-     (Okumura, N=4096/F=18/THRESHOLD=2, ring zero-filled, cursor at N−F, flag
+     (Okumura, N=4096/F=18/THRESHOLD=2, ring filled with spaces, cursor at N−F, flag
      low-bit-first) and **the stream starts at record `+0x04`**, not `+0x0E`
      as first assumed — `+0x00` is the uncompressed length. The record layout
      was read off the parser at `0x75863` rather than guessed: skipped u32,
@@ -743,16 +745,10 @@ to be spotted in here.
    decode-side coverage check could not: six blocks across the two games carry
    1–2 *unreferenced* trailing bytes which decode to spaces, not padding —
    carried verbatim.
-   `work/rebuild.py --ark` then re-compresses every `.ARK` record with an
-   independent encoder (`work/lzss_encode.py`): **200/200 round-trip** (our
-   stream decompresses to identical data) and **9/200 byte-identical** to the
-   shipped stream. The 9 are the records with no match-selection ambiguity, so
-   they prove the encoding itself — flag order, offset/length packing, ring
-   semantics — is exact, and isolate the rest to match *choice*. That choice
-   is characterised: the original is **greedy-longest** (78/78 matches took
-   the longest available) but its tie-breaking is **not positional** (56
-   nearest vs 54 furthest of 110) — the signature of a search-tree matcher.
-   Reproducing all 200 needs the original matcher, not a better policy.
+   `work/rebuild.py --ark` compresses every `.ARK` record with the game's own
+   method (`work/lzss_encode.py`, from `0x91B90`; 2026-12-27) and gets **200/200
+   shipped streams byte for byte**. That found the decoder's ring to begin with
+   spaces, not zeros: four bytes of one text record had been wrong.
    `work/rebuild.py --tr` rebuilds `T64.TR` (1,049,640 B) from its decoded
    tiles: **byte-identical**. `.GR` type `0x08` is now **RESOLVED for decoding
    and record-level encoding** (2026-08-24, `work/gr8_decode.py` +
@@ -803,6 +799,45 @@ to be spotted in here.
      loaded speculatively, so browser keys cannot change game state. Character
      creation, handedness and remaining game-flow states remain outside the
      supported browser path.
+
+   - **The opening: RESOLVED and ported** (2026-12-26,
+     `analysis/functions/opening.md`). `work/dos_tap.py` records functions of the
+     running DOS game; `browser/uw2-opening.js` agrees with it from the first logo
+     to the credits, keys and mouse included, and
+     `src/target/falcon/opening/` with that, in the cycle-exact Hatari. Corrects:
+     the main menu takes keys; `cursor_show` and `cursor_hide` were exchanged;
+     `0x88B3F` plays the title and the game loop is `0x1E241` (`ghidra.md` §39);
+     the opening does cycle palettes, so it runs in 256 colours, not RGB565.
+     Next: Create Character (`0x7BB2D`), then the loop.
+
+   - **The whole game: translated, running in Hatari, checked in lockstep**
+     (2026-12-27, `analysis/translation.md`). `translate/` makes MC68030 code from
+     `UW2.EXE`; `translate/lock.py` runs it beside the original and compares every
+     write at every function and interrupt. What it makes is derived from the game:
+     never commit or publish it. Run `lock.py`, `play.py` or `tour.py` after any change to the
+     translator or to `translate/rt/*.s`, and `hatari.py` sessions after one to
+     `translate/rt/falcon/*.s`, which the comparison does not reach. `fuzz.py SEED LEVEL` calls the C functions that play does not
+     reach; look at each difference it prints, as most come from arguments no caller passes.
+     Corrects: DS = SS = DGROUP `0x6608` in all C code, overlays are `INT 3Fh` stubs
+     with fixups, not loaded twice; events in `[0x5d9c]` drive the loop, one handler for each bit and
+     mode (`0x11EA`); the sound library is Miles' AIL 2 with `.ADV` drivers from
+     `SOUND/`; this edition has no speech in the opening.
+     `quest.py SEED` plays the main quest from the first talk to the ending beside the original, and `quest.py SEED falcon` in Hatari, led by
+     `live.py`: the game stands still between two orders, and its whole memory comes back after each. Use `live.led()` for other stories, too.
+     `afoot.py SEED [falcon]` plays the story's beginning with keys and mouse alone; `[0x24E0]` is the command chosen (1 use, 2 fight, 3 look, 4 get, 5 talk; a second click takes it back), and a creature's attitude
+     is in the top two bits of its word at `+0xD` (0 hostile). These scripts put keys and moves behind the keyboard's interrupt: after a change to it or to anything that shuts out interrupts, run `storm.py SEED [small]`, which moves a mouse by the real way in every situation and counts lost bytes.
+     Next: a real Falcon.
+
+   - **The translation's 3D view in 16 bits and on the DSP** (2026-12-28, `analysis/translation.md`,
+     The 3D view in 16 bits). `rt/view16.s`, `rt/things16.s` and `rt/engine.s` draw into the Falcon's hidden page,
+     `rt/falcon/faces.asm` textures the faces on the DSP beside the synthesiser. After a change to those run
+     `views.py SEED faces LEVEL…` and `texels.py SEED N`, then `compare.py both` and `compare.py scene` in Hatari: lockstep does not see
+     what only the Falcon runs. Look at the worst picture of each run, at every detail level, and at the count of torn packets that each run in Hatari
+     prints. `route.py lock` walks a connected way; `box86.py` measures the original on emulated PCs. Name Hatari's commit beside each figure: `hatari.exe` is
+     rebuilt by other projects, and a new timing model has already changed results.
+     Corrects: `0x8B00F` and `0x8B052` darken and lighten the view at a change of level, after the scene has been
+     drawn once more in memory without the pointer (`0x2FE08`); `[0x2688]` turns the light of a face off; DOS leaves a face
+     out when a cut falls exactly into the eye's plane.
 
 ## Cross-port documentation rule
 

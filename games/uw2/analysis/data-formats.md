@@ -56,39 +56,26 @@ exactly — 200 of 200 across all four files**, output length matching the
 header `u32` *and* the source consumed to the byte. Records with the bit clear
 are plain data.
 
-### Re-compressed, and what that pins down — 2026-08-22
+### Re-compressed: 200 of 200 byte-identical — 2026-12-27
 
-`python work/rebuild.py --ark` runs an independently written encoder
-(`work/lzss_encode.py`) over every compressed record:
+**RESOLVED.** `python work/rebuild.py --ark` compresses every record with the game's own method
+(`work/lzss_encode.py`, from `0x91B90`, `0x91DCC` and `0x92325`) and gets the shipped bytes back:
 
 | | |
 |---|---|
 | our stream decompresses to the identical data | **200 / 200** |
-| byte-identical to the shipped stream | **9 / 200** |
-| total size ours vs shipped | +0.24 % |
+| byte-identical to the shipped stream | **200 / 200** (849,692 B) |
 
-The 200/200 is the bidirectional confirmation — the format is understood well
-enough to *write*, not just to read. The **9 exact matches** are the more
-interesting number: those are records where no match-selection ambiguity
-arises, so they prove the encoding itself — flag bit order, offset/length
-packing, ring semantics — is exactly right, and isolate the remaining
-difference to *which* match the original picked.
+It is Haruhiko Okumura's program: one binary tree of strings for each first byte; where all 18 bytes
+are equal the new string takes the old one's place. The game compresses a level with it when the player leaves it.
 
-That difference is now characterised, by walking a shipped stream and
-computing the best match available at each of its decision points:
+✗ Withdrawn: the encoder of 2026-08-22 had 9 / 200. Its reading that ties are broken by "a binary
+search tree over the ring, whose traversal depends on insertion history" was right.
 
-- The original is **greedy-longest**: it took the longest available match
-  **78 times out of 78** — never shorter, never longer.
-- Its tie-breaking is **not positional**: among equal-length candidates it
-  chose the nearest 56 times and the furthest 54 times out of 110. A ~50/50
-  split is the signature of a matcher whose answer depends on its internal
-  search order — a binary search tree over the ring, whose traversal depends
-  on insertion history — rather than on distance.
-
-So reproducing all 200 needs the original *matcher* reimplemented, not a
-better policy. For scale, greedy/prefer-nearest lands within 0.02 % of the
-shipped total and a lazy variant beats it by 2.7 % — the original is not
-optimising hard.
+✗ **Corrected: the decoder's ring begins with spaces, not zeros** (`0x9201B` to `0x9202F` write 0x20 to
+its first 0xFEE bytes). The check above found it: with zeros, one record, `LEV.ARK` slot 318, did
+not come out, as its stream refers to the place in front of the text. Four of its bytes were wrong
+(`WITHIN THIS CAVE` has a space); every length test had passed.
 
 The flag is a bitfield, and the evidence for bit 1 specifically is that
 `LEV.ARK` stores **134-byte records both ways**: 32 of them compressed
@@ -326,8 +313,10 @@ state, 4 is open; a leaf turns 22.5 degrees a state, and bit 13 says to which si
 upright on a tile's edge with a wall's texture; signs and levers hang in exactly their plane.
 Some plates overlap in one plane; which of them the original shows is `TBD`.
 
-`TBD`: ghosts, hanging ice and the shadows under creatures use a few purple entries of the
-palette that look wrong as they are. They are probably blended with what is behind them.
+**See-through colours — RESOLVED for the row routine (2026-12-26).** Ghosts, hanging ice and the
+shadows under creatures use texels `0xF9` to `0xFD`. They change the colour behind them by one
+of the five tables of `XFER.DAT` (1,280 bytes): `ghidra.md` §38. Before, this said `TBD`,
+"probably blended".
 
 ## `LEV.ARK` — level archive — container shape holds, grid layout does NOT — PARTIALLY RESOLVED (2026-08-21, container superseded above)
 
@@ -1191,7 +1180,7 @@ and the next-largest candidate field does not. It is the uncompressed length.
 
 #### Compression — textbook Okumura LZSS
 
-Ring `N = 4096`, `F = 18`, `THRESHOLD = 2`, ring zero-filled with the write
+Ring `N = 4096`, `F = 18`, `THRESHOLD = 2`, ring filled with spaces, the write
 cursor starting at `N − F = 4078`. Flag byte, **low bit first**; `1` = literal
 byte, `0` = a two-byte pair with
 

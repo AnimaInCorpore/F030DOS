@@ -2,7 +2,8 @@
   check.py DIR LEVEL path|keys
 The rays share only level.py's and objects.py's reading of the game's files with the program, and which tiles a thing
 reaches: not how it finds, cuts or orders surfaces.  A thing is seen in front of its own tile's surfaces, else the
-nearest counts.
+nearest counts.  Pictures of creatures and items with texels that change the colour behind them are laid over the
+rest, the farthest first.
 A pixel is right if its colour is that of a texel at most one away from where a ray hits that passes within a pixel
 of it: the program puts corners on whole rows, and far away a row covers several texels.
 Target artefact: no DOS counterpart."""
@@ -12,7 +13,7 @@ import math, re, struct
 from multiprocessing import Pool
 from pathlib import Path
 import numpy as np
-from level import AROUND, BACK, CEILING, CORNERS, ENDS, EYE, FAR, HFOV, OPEN, STEP, UNIT, WORK, Level
+from level import AROUND, BACK, CEILING, CORNERS, ENDS, EYE, FAR, HFOV, MIXES, OPEN, STEP, UNIT, WORK, Level, mixes
 from objects import CREATURE_PIXEL, ITEM_PIXEL, flatten
 from things import PLATE, Scene
 
@@ -62,6 +63,16 @@ def colours():
 
 
 TEX, WORDS = colours()
+
+
+def changes():
+    """What the texels from MIXES on make of a screen word; of colours with the same word the first counts"""
+    out = np.zeros((7, 65536), int); own = WORDS[0]
+    for k in range(255, -1, -1): out[:, own[k]] = own[mixes(LEVEL)[:, k]]
+    return out
+
+
+CHANGES = changes()
 
 
 def solids():
@@ -114,6 +125,7 @@ def see_things(n, e, look, right, ray, rows_of, tiles_own, depth_own, spots, onl
     heading = LOG[n][3]
     m = len(ray); best = np.full(m, 1e9); rank = np.full(m, -10 ** 9)
     tex, u, v, light, seen, whose = np.full(m, -1), np.zeros(m), np.zeros(m), np.zeros((m, 2), int), set(), np.zeros(m, np.int64)
+    over = []
     sx, sz = ray @ right, ray[:, 2]
     here = e[:2].astype(int)
 
@@ -131,6 +143,8 @@ def see_things(n, e, look, right, ray, rows_of, tiles_own, depth_own, spots, onl
         ok &= a[iv, iu] != 0 if number >= 64 else True
         if not ok.any(): return
         at, tile = at[ok], tile[ok]
+        if "trees" not in thing and (a >= MIXES).any():
+            over.append((at, t[ok], np.full(len(at), number), uu[ok], vv[ok], np.repeat(level_of(np.array([[lights - .003, lights + .003]])), len(at), 0))); seen.add(id(thing)); return
         best[at], rank[at], tex[at], u[at], v[at], whose[at] = t[ok], order, number, uu[ok], vv[ok], id(thing)
         d = (tile + .5 - e[:2]) @ look[:2] if lights is None else np.full(len(at), lights)
         light[at] = level_of(np.stack([d - .003, d + .003], -1)); seen.add(id(thing))
@@ -162,7 +176,14 @@ def see_things(n, e, look, right, ray, rows_of, tiles_own, depth_own, spots, onl
             w = np.concatenate([w, 1 - w.sum(1, keepdims=True)], 1)
             ok = (t > 0) & (w > -1e-6).all(1); at, t, w = at[ok], t[ok], w[ok]
             if len(at): f = w @ UV[k]; put(at, t, f[:, 0], f[:, 1], int(T[k]), O[k] - 500 * (thing.get("number") == PLATE and thing["kind"] == "model") - 1000 * int(np.abs(np.array(home) - here).sum()), None)
-    return tex, u, v, light, seen
+    layers = []                                     # what is laid over a ray's surface, the farthest first
+    if over:
+        at, t, *more = (np.concatenate(c) for c in zip(*over)); behind = np.where(tex >= 0, best, 1e9)
+        ok = t < behind[at] - 2e-3; at, t, more = at[ok], t[ok], [c[ok] for c in more]
+        order = np.lexsort((-t, at)); at, more = at[order], [c[order] for c in more]
+        turn = np.arange(len(at)) - np.searchsorted(at, at)
+        layers = [(at[turn == k], *(c[turn == k] for c in more)) for k in range(turn.max() + 1 if len(turn) else 0)]
+    return tex, u, v, light, seen, layers
 
 
 def level_of(depth):
@@ -224,13 +245,13 @@ def rays(n, spots=None, among=None, only=None):
         c = np.array(corners); middle = (c[0] + c[2])[:2] / 2 - e[:2]
         d = middle @ look[:2]
         light[px] = level_of(np.array([d - .003, d + .003]))
-    u, v, seen = u * 64, v * 64, None
+    u, v, seen, layers = u * 64, v * 64, None, []
     if SCENE:
         tiles = np.concatenate([TILE, [[-9, -9]]])[own]
-        a, b, c, d, seen = see_things(n, e, look, right, ray, None, tiles, best, spots, only)
+        a, b, c, d, seen, layers = see_things(n, e, look, right, ray, None, tiles, best, spots, only)
         px = a >= 0; tex[px], u[px], v[px], light[px] = a[px], b[px], c[px], d[px]
     shape = lambda a: a.reshape(*cols.shape, *a.shape[1:])
-    return shape(tex), shape(u), shape(v), shape(light), np.unique(own[own >= 0]), seen
+    return shape(tex), shape(u), shape(v), shape(light), layers, np.unique(own[own >= 0]), seen
 
 
 def picture(n):
@@ -247,26 +268,46 @@ def texels(tex, u, v, du=0, dv=0):
     return out
 
 
-def right(got, tex, u, v, light):
-    ok = (tex < 0) & (got == 0)
-    for du in (-1, 0, 1):
-        for dv in (-1, 0, 1):
-            texel = texels(tex, u, v, du, dv)
-            for c in range(2): ok = ok | (tex >= 0) & (WORDS[light[..., c], texel] == got)
-    return ok
+def lay(word, layers, c, du=0, dv=0):
+    """The layers over the screen words of all rays, for candidate c of the light and texels a little aside"""
+    word = word.copy()
+    for at, tex, u, v, light in layers:
+        texel = texels(tex, u, v, du, dv); mix = texel >= MIXES
+        word[at] = np.where(mix, CHANGES[np.where(mix, texel - MIXES, 0), word[at]], np.where(texel > 0, WORDS[light[:, c], texel], word[at]))
+    return word
+
+
+NEXT = [(du, dv) for du in (-1, 0, 1) for dv in (-1, 0, 1)]
+
+
+def right(got, tex, u, v, light, layers):
+    got = np.broadcast_to(got, tex.shape); ok, there = np.zeros(tex.size, bool), tex >= 0
+    some = np.unique(np.concatenate([l[0] for l in layers])) if layers else np.zeros(0, int)
+    for du, dv in NEXT:
+        texel = texels(tex, u, v, du, dv)
+        for c in range(2):
+            word = np.where(there, WORDS[light[..., c], texel], 0).reshape(-1)
+            for more in NEXT if len(some) else [None]:
+                hit = (lay(word, layers, c, *more) if more else word) == got.reshape(-1)
+                if more and more != NEXT[0]: ok[some] |= hit[some]
+                else: ok |= hit
+    return ok.reshape(tex.shape)
 
 
 def job(n):
-    got = picture(n); tex, u, v, light, seen, things = rays(n)
-    ok = right(got, tex, u, v, light)
+    got = picture(n); tex, u, v, light, layers, seen, things = rays(n)
+    ok = right(got, tex, u, v, light, layers)
     y, x = np.nonzero(~ok)
     if len(y):
         off = np.arange(-3, 4) / 3
         cols, rows = (a.reshape(len(y), -1) for a in np.broadcast_arrays(x[:, None, None] + off, y[:, None, None] + off[:, None]))
-        ok[y, x] = right(got[y, x, None], *rays(n, (cols, rows), seen, SCENE and [t for t in SCENE.things.list if id(t) in things])[:4]).any(1)
+        ok[y, x] = right(got[y, x, None], *rays(n, (cols, rows), seen, SCENE and [t for t in SCENE.things.list if id(t) in things])[:5]).any(1)
     there = tex >= 0
-    want = np.where(there, WORDS[light[..., 0], texels(tex, u, v)], 0)
-    return n, int((~ok).sum()), int((~there).sum()), int((~there & (got != 0)).sum()), got, want, ~ok, int((~ok & (tex >= 64)).sum()), int((tex >= 64).sum())
+    want = lay(np.where(there, WORDS[light[..., 0], texels(tex, u, v)], 0).reshape(-1), layers, 0).reshape(tex.shape)
+    thing, mixed = tex >= 64, np.zeros(tex.size, bool)
+    for at, number, a, b, _ in layers: thing.reshape(-1)[at] = True; mixed[at] |= texels(number, a, b) >= MIXES
+    mixed = mixed.reshape(tex.shape); there |= thing
+    return n, int((~ok).sum()), int((~there).sum()), int((~there & (got != 0)).sum()), got, want, ~ok, int((~ok & thing).sum()), int(thing.sum()), int((~ok & mixed).sum()), int(mixed.sum())
 
 
 def rgb(w):
@@ -314,6 +355,7 @@ if __name__ == "__main__":
     print("corners %.0f (most %d), triangles %.0f (most %d) a picture" % (counts[:, 0].mean(), counts[:, 0].max(), counts[:, 1].mean(), counts[:, 1].max()))
     if horizon.any(): print("horizon %d to %d rows from the middle" % (horizon.min(), horizon.max()))
     if SCENE: print("things: %.1f %% of the pixels, %.2f %% of those wrong" % (100 * np.mean([r[8] for r in done]) / size, 100 * sum(r[7] for r in done) / max(1, sum(r[8] for r in done))))
+    if SCENE: print("changed colours: %.2f %% of the pixels, %.2f %% of those wrong" % (100 * np.mean([r[10] for r in done]) / size, 100 * sum(r[9] for r in done) / max(1, sum(r[10] for r in done))))
     faults, tiles = way()
     print("way: %d tiles, %d faults %s" % (len(tiles), len(faults), faults[:5]))
     from PIL import Image

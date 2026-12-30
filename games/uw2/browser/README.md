@@ -12,6 +12,11 @@ The runtime is limited to the port path:
 - `uw2-input.js` — browser key to BIOS AX-word transport and recovered keyboard poll.
 - `uw2-game.js` — intro frame scheduler and canvas presentation.
 
+`uw2-opening.js` is not part of the page yet: it is the reference for the whole opening, which
+`work/opening_check.mjs` runs without a browser against recordings of DOS
+([record](../analysis/functions/opening.md)). The page's order of scenes and its timing are older and
+not DOS's.
+
 The browser DOM contains only the canvas. Browser keys are queued as BIOS words;
 there is no browser pause, restart, menu, character screen, cursor, fixture,
 asset viewer, or diagnostic path. The current connected intro has no recovered

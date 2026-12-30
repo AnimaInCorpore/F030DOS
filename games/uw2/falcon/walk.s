@@ -92,6 +92,13 @@ make_triangle_table
 	addq.w	#1,d0
 	cmpi.w	#4096,d0
 	bne.s	.number
+	lea	data+PD_CLUTS,a0		; the first light level leaves colours as they
+	lea	screen_numbers,a1		; are.  Of numbers with one word the lowest
+	move.w	#256-1,d1
+	moveq	#0,d0
+.back	move.w	(a0,d1.w*2),d0
+	move.b	d1,(a1,d0.l)
+	dbra	d1,.back
 	if	DIRECT
 	pea	text_wait
 	move.w	#9,-(sp)
@@ -1491,9 +1498,47 @@ cut_square
 	move.w	d0,(a1)+
 	dbra	d7,.corner
 	moveq	#4,d7
-	bra.s	cut_some
+	bra	cut_some
 cut_polygon					; the same with the d7 corners in cut_a
 	movem.l	d0-d7/a0-a4,-(sp)
+	tst.b	doubled				; one still too near, as a door that swings
+	beq.s	cut_some			; past the eye: all of it twice as far and as
+.nearer	lea	cut_a,a0			; large again, as long as it fits.  Then no
+	move.w	d7,d1				; difference of two corners is above 32764
+	subq.w	#1,d1
+	moveq	#0,d6				; is one too near?
+.corner	movem.w	Q_X(a0),d2-d4
+	add.w	#8191,d2
+	add.w	#8191,d3
+	add.w	#8191,d4
+	cmpi.w	#2*8191,d2
+	bhi.s	cut_some
+	cmpi.w	#2*8191,d3
+	bhi.s	cut_some
+	cmpi.w	#2*8191,d4
+	bhi.s	cut_some
+	or.w	Q_IN(a0),d6
+	lea	CORNER_BYTES(a0),a0
+	dbra	d1,.corner
+	tst.w	d6
+	bpl.s	cut_some
+	lea	cut_a,a0
+	move.w	d7,d1
+	subq.w	#1,d1
+.twice	movem.w	Q_X(a0),d2-d4
+	add.w	d2,d2
+	add.w	d3,d3
+	add.w	d4,d4
+	movem.w	d2-d4,Q_X(a0)
+	movem.w	Q_RIGHT(a0),d2-d3
+	add.w	d2,d2
+	add.w	d3,d3
+	move.w	d3,d4
+	sub.w	#NEAR,d4
+	movem.w	d2-d4,Q_RIGHT(a0)
+	lea	CORNER_BYTES(a0),a0
+	dbra	d1,.twice
+	bra.s	.nearer
 cut_some
 	lea	cut_a,a0
 	lea	cut_b,a1

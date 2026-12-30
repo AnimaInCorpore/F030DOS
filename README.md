@@ -27,7 +27,7 @@ repository was screened is in [docs/PUBLICATION.md](docs/PUBLICATION.md).
 | F29 Retaliator (1990) | [games/f29](games/f29/README.md) | DSP/blitter scene renderer, flight-state core, custom menu and HUD; original presentation and missions not reproduced |
 | Pool of Radiance (1988) | [games/por](games/por/README.md) | title image matches the host expansion at 4 MB and 14 MB; layout, text, dungeon view and scripts open |
 | Wing Commander (1990) | [games/wc1](games/wc1/README.md) | title, opening, mission loading, cockpit, fighters, cannon combat and damage; campaign, navigation and missiles unfinished, depth merge unproven |
-| Ultima Underworld II (1993) | [games/uw2](games/uw2/README.md) | browser intro/display slice; Falcon RGB565 presenter checked in a smoke harness |
+| Ultima Underworld II (1993) | [games/uw2](games/uw2/README.md) | whole game on the Falcon in Hatari with music and effects, translated from the DOS program and compared with it in lockstep, its 3D view textured by the DSP; opening also ported by hand; no run on a real Falcon yet |
 | Panzer General (1994) | [games/pg](games/pg/README.md) | DOS/JS/native loader, geometry, RNG and drawing contracts; static Poland screen; no playable route |
 | Ultima Underworld (1992) | [games/uw](games/uw/README.md) | byte-exact executable rebuild, asset recovery, DOS gameplay route; no port slice yet |
 | TIE Fighter CD (1995) | [games/tie](games/tie/README.md) | byte-exact executable rebuild, LFD decoding, function identification; no port slice yet |
