@@ -73,56 +73,48 @@ tap:
 
         ifd     VIEWS_ON
 ; The ships of VIEWS.RAW, each three words: its number and the two angles.  For
-; each a word, 1 if it could be drawn, and the window's pixels, 0 where it is not.
+; each a word, `ship_good`, and what the ten groups of the window's lines have on a
+; page that is empty but for the ship.
 tap_views:
-        movem.l d3-d5/a3-a4,-(sp)
+        movem.l d3/a3-a6,-(sp)
         lea     views_name,a0
         lea     views,a1
         bsr     file_load
-        move.l  views,a4
+        lea     view_spans,a0
+        move.w  #VIEW_H-1,d0
+.none   move.w  #$7fff,(a0)+
+        dbra    d0,.none
+        lea     page_maps,a0
+        move.l  a0,map_now
+        move.l  views,a3
         bra     .next
-.view   move.w  (a4)+,room_ship
+.view   move.w  (a3)+,room_ship
         bsr     ship_take
-        moveq   #1,d0
-        and.b   ship_good,d0
+        movem.w (a3)+,d0-d1
+        bsr     room_ship_begin
+        move.l  pages,a4
+        lea     room_behind,a5
+        lea     view_spans,a6
+        bsr     room_ship_show
+        moveq   #0,d0
+        move.b  ship_good,d0
         move.w  d0,view_result
-        movem.w (a4)+,d0-d1
-        bsr     ship_draw
-        lea     view_picture,a2
-        move.w  #VIEW_W*VIEW_H/2-1,d0
-.clear  clr.w   (a2)+
-        dbra    d0,.clear
-        lea     covers,a0
-        lea     chunky+CHUNKY_X,a1
-        lea     view_picture,a2
-        move.w  #VIEW_H-1,d5
-.line   move.l  a0,a3
-.run    move.w  (a3)+,d0
-        bmi.s   .covered
-        move.w  (a3)+,d1
-        cmp.w   d0,d1
-        ble.s   .bad                    ; a part of the line that is none
-        cmp.w   #VIEW_W,d1
-        bhi.s   .bad
-.pixel  move.b  (a1,d0.w),(a2,d0.w)
-        addq.w  #1,d0
-        cmp.w   d1,d0
-        blo.s   .pixel
-        bra.s   .run
-.bad    move.w  #$bad,view_result
-.covered
-        lea     COVER_SIZE(a0),a0
-        lea     CHUNKY_W(a1),a1
-        lea     VIEW_W(a2),a2
-        dbra    d5,.line
+        lea     (VIEW_TOP*WIDTH+VIEW_LEFT-CHUNKY_X)(a4),a0
+        lea     view_picture,a1
+        move.w  #VIEW_H-1,d1
+.line   moveq   #160/4-1,d0
+.four   move.l  (a0)+,(a1)+
+        dbra    d0,.four
+        lea     WIDTH-160(a0),a0
+        dbra    d1,.line
         pea     view_result
-        move.l  #2+VIEW_W*VIEW_H,-(sp)
+        move.l  #2+160*VIEW_H,-(sp)
         move.w  tap_file,-(sp)
         GEMDOS  $40,12
-.next   cmp.l   views+4,a4
+.next   cmp.l   views+4,a3
         blo     .view
         bsr     tap_close
-        movem.l (sp)+,d3-d5/a3-a4
+        movem.l (sp)+,d3/a3-a6
         rts
         endc
 

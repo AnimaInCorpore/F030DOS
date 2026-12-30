@@ -40,7 +40,7 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
 | `work/` | Tools: decoders, the DOS oracle, the checks of the port; modified/reassembled copies for testing. |
 | `browser/` | The headless JavaScript reference (`tie-film.js`, `tie-menu.js`, `tie-tech.js`, `tie-flight.js`); checked by `work/film_check.mjs`, `work/menu_check.mjs`, `work/tech_check.mjs` and `work/flight_check.mjs`. |
-| `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo, the main menu and the Tech Room with its 3D ships); built by `work/falcon_film.py`. |
+| `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo, the main menu and the Tech Room with its 3D ships, `ship.asm` for the DSP); built by `work/falcon_film.py`, the DSP's part by `work/ship_dsp.py`. |
 | `C:\Users\sasch\Tools\86Box\` | 86Box 6.0 emulator; `roms\` (see its `README.md`), `86box.starter.ini`. |
 
 ## Conventions
@@ -290,14 +290,14 @@ works end to end in QEMU up to the game's own (fully traced) CD check, and the g
 runs in DOSBox Staging (P3.2, 2026-12-29); **the LucasArts logo, first port slice**
 (P5.1, `analysis/functions/film.md`: recording of DOS, `browser/tie-film.js` and
 `src/target/falcon/film/` agree on every picture and palette); **the main menu** with its mouse
-(P5.3, `analysis/functions/menu.md`); **the Tech Room** with all 66 ships, drawn by the 68030 alone
-(P5.4 in part, `analysis/functions/tech.md`); `SHIP` geometry and `FONT`; **recorded flights** with every
+(P5.3, `analysis/functions/menu.md`); **the Tech Room** with all 66 ships, drawn by the DSP in every
+frame, by the 68030 where there is none (P5.4 in part, `analysis/functions/tech.md`); `SHIP` geometry and `FONT`; **recorded flights** with every
 pixel of the view explained (`work/dos_flight.py`, `analysis/renderer.md` §In flight); **the flight view's reference in
 JavaScript**, the same steps and pixels as DOS in 1,315 frames (P5.5, `analysis/functions/flight.md`); Ghidra
 per-object import pipeline + naming: **804 of 3,528 functions (22.8 %)** — 786 from the
 source-module map, 18 hand-verified (P1.3 partial, `analysis/functions.md` §4b).
 
-**Next (suggested order):** **P5.5** the flight: the DSP program for one ship, tried in the Tech Room, and the trial of the
+**Next (suggested order):** **P5.5** the flight: the DSP program for a scene, after the one ship of the Tech Room, and the trial of the
 two picture depths (`analysis/dsp-3d.md` §Order of work, steps 3 and 4) ∥ **P5.4** behind the other doors → **P5.2** the title ∥ **P1.3 continuation** (semantic naming from string-xref
 anchors + FILM-opcode module reads + obj2 typing, `analysis/functions.md` §6) ∥ **P2.1d** LFD record
 types still open — `MASK` → `XACT`/`BMAP`/`MTRX`

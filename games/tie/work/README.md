@@ -78,6 +78,9 @@ All output goes to `build/` (gitignored): recordings and listings of the origina
 | the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` · `node work/tech_check.mjs [tech\|ships]` | `analysis/functions/film.md`, `menu.md`, `tech.md` |
 | the Falcon program, its check, menu and room with a mouse, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb] [--scene tech\|ships]` | same |
 | the Tech Room's ships on the Falcon from random sides, against the reference (`work/ship_views.mjs`) | `python work/falcon_film.py views --count 12 --seed 1` | `analysis/functions/tech.md` |
+| the same drawn by the 68030 alone, as where the DSP is not to be had; also with `check`, `pace` and `play` | `python work/falcon_film.py views --count 6 --seed 5 --no-dsp` | same |
+| `build/dsp/SHIP.LOD`, `ship.bin`: the DSP's part of `TIE.TOS` (needs DOSBox for Motorola's assembler); `falcon_film.py` calls it | `python work/ship_dsp.py build` | `analysis/functions/tech.md` §DSP |
+| that program alone in Hatari's DSP core (`work/pc/ship56.c`, needs gcc and Hatari's sources), against the reference (`work/ship_dsp.mjs`); where its time goes | `python work/ship_dsp.py check --count 12 --seed 1` · `profile` | same |
 | the program that is played, moves and clicks through Hatari's window: into the Tech Room and out (Windows, about 75 s) | `python work/falcon_mouse.py` | `analysis/functions/menu.md`, `tech.md` |
 | `SHIP`: check of every record, sizes, and what a ship covers on the screen | `python work/ship.py audit\|count\|cover` | `analysis/renderer.md`, `dsp-3d.md` |
 

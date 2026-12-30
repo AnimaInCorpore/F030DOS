@@ -16,13 +16,15 @@ test them.
                                         and when the pictures come, beside DOS
     python work/falcon_film.py build    TIE.TOS only
 
+    --no-dsp                            with any of them: the 68030 draws the ships, as
+                                        where the DSP is not to be had
     --scene tech, --scene ships         check and pace take this recording of the
                                         Tech Room instead of the logo and the menu
 
 The program runs in build/falcon/<what>/C with the files of the game that it reads;
 in a test the menu and the room get the input that the recording has.  Needs the
-patched, cycle-exact Hatari of F030Arcade, its TOS, vasm and vlink.  Target
-artefact: no DOS counterpart.
+patched, cycle-exact Hatari of F030Arcade, its TOS, vasm and vlink, and for the DSP's
+part (ship_dsp.py) DOSBox and Motorola's assembler.  Target artefact: no DOS counterpart.
 """
 import argparse
 import json
@@ -34,6 +36,8 @@ import sys
 import time
 import zlib
 from pathlib import Path
+
+import ship_dsp
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = Path(os.environ.get("F030ARCADE", ROOT.parents[2] / "F030Arcade")) / "third_party"
@@ -70,14 +74,16 @@ def recorded(scene):
     return json.loads((ROOT / f"build/dos/capture/{scene}.json").read_text())
 
 
-def build(what, monitor="", scene="menu"):
+def build(what, monitor="", scene="menu", no_dsp=False):
     d = ROOT / "build/falcon" / (what + monitor + (f"-{scene}" if scene != "menu" else ""))
     (d / "C/RESOURCE").mkdir(parents=True, exist_ok=True)
     options = {"check": ["-DTAP_ON"], "live": ["-DTAP_ON", "-DLIVE_ON"],
                "views": ["-DTAP_ON", "-DVIEWS_ON"], "pace": ["-DPACE_ON"]}.get(what, [])
     options += ["-DROOM_ON"] if scene != "menu" else []
+    options += ["-DNO_DSP"] if no_dsp else []
+    ship_dsp.build()
     subprocess.run([str(TOOLS / "vasm/vasmm68k_mot"), "-quiet", "-Felf", "-m68030", *options, "-I", str(SOURCE),
-                    "-L", str(d / "film.lst"), "-o", str(d / "film.o"), str(SOURCE / "main.s")], check=True)
+                    "-I", str(ship_dsp.OUT), "-L", str(d / "film.lst"), "-o", str(d / "film.o"), str(SOURCE / "main.s")], check=True)
     subprocess.run([str(TOOLS / "vlink/vlink"), str(d / "film.o"), "-b", "ataritos", "-tos-flags", "1",
                     "-e", "_main", "-o", str(d / "C/TIE.TOS")], check=True)
     for f in ("LOGO", "EMPIRE", "MAINMENU", "TIETEXT0", *ROOMS):
@@ -102,7 +108,7 @@ def build(what, monitor="", scene="menu"):
 
 def hatari(d, monitor, *more):
     return [HATARI, "--machine", "falcon", "--cpulevel", "3", "--cpuclock", "16", "--cpu-exact", "true", "--mmu",
-            "false", "--videl-contention", "true", "--dsp", "none", "--ttram", "0", "--memsize", "4",
+            "false", "--videl-contention", "true", "--dsp", "emu", "--ttram", "0", "--memsize", "4",
             "--monitor", monitor, "--tos", TOS, "--fast-boot", "true", "--patch-tos", "true", "--confirm-quit",
             "off", *more, "--harddrive", str(d / "C"), "--auto", "C:\\TIE.TOS"]
 
@@ -285,9 +291,12 @@ def pace_room(d, scene):
     if len(loads) > 1:
         print(f"  another ship is loaded in {mean([v for f, v in loads.items() if f]):.0f} ms (mean)")
     parts = [[y - x for x, y in zip([begin[f], *notes[3, f]], [*notes[3, f], ready[f]])] for f in drawn]
-    solid, copy, planes, rest = (mean(p) for p in zip(*parts))
+    ship_, behind, page, rest = (mean(p) for p in zip(*parts))
     print(f"  work for a picture: mean {mean(list(drawn.values())):.1f} ms, most {max(drawn.values()):.1f} ms; of the mean the ship "
-          f"{solid:.1f}, its pixels onto the page {planes:.1f}, everything else {copy + rest:.1f}")
+          f"{ship_:.1f} (on the DSP: that it begins), what is behind it {behind:.1f}, the ship onto the page {page:.1f}, "
+          f"what is over it {rest:.1f}")
+    late = sorted(w for w in drawn.values() if w > 80)
+    print(f"  {len(late)} of {len(drawn)} frames had more than 80 ms of work")
     kinds = {}
     for f, w in drawn.items():
         kinds.setdefault(ship[f], []).append(w)
@@ -310,8 +319,10 @@ def main():
     a.add_argument("--seconds", type=float, default=60)
     a.add_argument("--count", type=int, default=8, help="views: of each ship")
     a.add_argument("--seed", type=int, default=1, help="views: another one, other sides")
+    a.add_argument("--no-dsp", action="store_true", help="the 68030 draws the ships, as where the DSP is not to be had")
     a = a.parse_args()
-    d = build(a.what, f"-{a.seed}" if a.what == "views" else "-" + a.monitor, a.scene)
+    d = build(a.what, (f"-{a.seed}" if a.what == "views" else "-" + a.monitor) + ("-68030" if a.no_dsp else ""), a.scene,
+              a.no_dsp)
     if a.what == "build":
         print(d / "C/TIE.TOS")
     elif a.what == "play":

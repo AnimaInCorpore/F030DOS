@@ -13,10 +13,10 @@ JavaScript reference and the Falcon program agree on every picture and its palet
 the logo, 130 of the menu, 1,129 of the room (on the Falcon the first eight of the room's two recordings,
 the fade from the hangar, by their colours only).
 
-The 68030 draws the ships alone, and the room keeps the original's pace: when a ship needs longer than the
-80 ms of a frame, frames go by without a picture. A picture takes 95 ms as the mean of all ships, about
-175 for the TIE Fighter (5.7 pictures a second) and 269 for a TIE Defender near the viewer (Hatari,
-16 MHz, VGA).
+The DSP draws the ships, from the model to the display's planes, and every one of them has a picture for each of
+the original's 12.5 frames a second. A picture takes 28 ms of the frame's 80 as the mean of all ships, 51 for the
+TIE Fighter and 59 for a TIE Defender near the viewer (Hatari, 16 MHz, VGA). If the DSP is not to be had, the
+68030 draws the same pictures alone, in 95, about 175 and 269 ms; frames then go by without one.
 
 Not there yet: the title and the registration between logo and menu, everything behind the other doors (a click
 starts the menu again), sound. Never run on a real Falcon. Records:
@@ -38,7 +38,8 @@ node work/tech_check.mjs                 and the Tech Room
 node work/flight_check.mjs               and the flights recorded with memory (47 of them: 1 min)
 python work/falcon_film.py check         the Falcon program against the recordings of logo and menu
 python work/falcon_film.py check --scene tech     and of the Tech Room; --scene ships: with every ship
-python work/falcon_film.py views         every ship from random sides, against the reference
+python work/falcon_film.py views         every ship from random sides, against the reference; --no-dsp: drawn by the 68030
+python work/ship_dsp.py check            the DSP program alone, in Hatari's DSP core, against the reference
 python work/falcon_film.py live          menu and room with a mouse, against the reference
 python work/falcon_film.py pace          its times beside those of DOS; also with --scene
 ```
@@ -53,9 +54,9 @@ palettes, images, animations, fonts, scene films and the 3D ships are decoded; t
 operations and runtime-built PANL tables remain open. The flight's renderer is read
 ([renderer.md](analysis/renderer.md)), and its reference in JavaScript takes the same steps and leaves the same pixels as DOS in 1,315 recorded frames
 ([flight.md](analysis/functions/flight.md)). There is a plan for the DSP
-with the figures of 20 flights ([dsp-3d.md](analysis/dsp-3d.md)); the Tech Room's ships show what the 68030 does without it. The
-game's CD check passes in DOSBox Staging, which has its own MSCDEX; in QEMU it
-still stops the game. Next are the DSP for the 3D view, the flight on the Falcon and the rooms behind the other doors.
+with the figures of 20 flights ([dsp-3d.md](analysis/dsp-3d.md)); the Tech Room's ships are its first part and show what
+the 68030 does with and without it. The game's CD check passes in DOSBox Staging, which has its own MSCDEX; in QEMU it
+still stops the game. Next are a whole scene of the flight on the DSP and the rooms behind the other doors.
 Reassembly and naming counts are not gameplay completion.
 
 [analysis/todo.md](analysis/todo.md) owns the work queue;

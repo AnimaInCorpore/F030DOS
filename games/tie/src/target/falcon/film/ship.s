@@ -2,6 +2,9 @@
 ; as edges for scan.s.  Target: MC68030.
 ; Records: tech.md#view, #falcon; flight.md for everything under a mesh.
 ;
+; This and scan.s draw where the DSP is not to be had: ship.asm, dsp.s.  Of a model
+; `ship_compile` and what it calls, of a picture `ship_turn` belong to both.
+;
 ; `ship_compile` turns a SHIP record into what a frame needs: big-endian, only
 ; the meshes that the room shows, and everything worked out that does not
 ; depend on the angle.  It refuses a model that needs what none of the game's
@@ -303,7 +306,8 @@ tables_load:
 
 ; DOS: 0x79560, 0x79DEC, 0x1B0A8; record: tech.md#view
 ; The SHIP record in ship_space, after its length, as the room needs it: where
-; it stands, the eye, its tree and meshes.  Returns 0 if it is not supported.
+; it stands, the eye, its tree and meshes.  Returns 1 if the DSP has it, -1 if it is
+; here, 0 if it is not supported.
 ship_compile:
         movem.l d3-d7/a2-a6,-(sp)
         clr.l   ship_root
@@ -358,14 +362,25 @@ ship_compile:
         move.l  a4,ship_parts
         lea     -6(a4),a0               ; its last and finest level
         bsr     raw_word
-        lea     2(a0,d0.w),a0
+        lea     2(a0,d0.w),a2
+        tst.b   dsp_on
+        beq.s   .here
+        move.l  a2,a0
+        bsr     model_compile
+        tst.w   d0
+        bne.s   .done
+.here   tst.b   steps_made
+        bne.s   .steps
+        st      steps_made
+        bsr     steps_make
+.steps  move.l  a2,a0
         move.l  #mesh_space,mesh_free
         sf      ship_bad
         bsr     node_compile
         tst.b   ship_bad
         bne.s   .bad
         move.l  d0,ship_root
-        moveq   #1,d0
+        moveq   #-1,d0
         bra.s   .done
 .bad    moveq   #0,d0
 .done   movem.l (sp)+,d3-d7/a2-a6
@@ -423,7 +438,18 @@ node_compile:
         bsr     node_compile
         move.l  d0,N_SECOND(a3)
         bra.s   .done
-.leaf   addq.l  #2,a0
+.leaf   move.l  a2,a0
+        bsr.s   mesh_find
+        bsr     mesh_compile
+        move.l  d0,N_MESH(a3)
+.done   move.l  a3,d0
+        movem.l (sp)+,d3/a2-a3
+        rts
+
+; a0 = a node without a plane; returns the mesh of its component that belongs to
+; the ship's distance in a0.
+mesh_find:
+        lea     $e(a0),a0
         bsr     raw_word
         ext.l   d0
         lsl.l   #6,d0
@@ -444,10 +470,34 @@ node_compile:
         moveq   #0,d0
         bsr     raw_word
         lea     (a1,d0.l),a0
-        bsr     mesh_compile
-        move.l  d0,N_MESH(a3)
-.done   move.l  a3,d0
-        movem.l (sp)+,d3/a2-a3
+        rts
+
+; a2 = the box of a mesh, behind it on return: `ge` if it may reach behind the eye.
+mesh_reach:
+        movem.l d3-d4,-(sp)
+        moveq   #0,d3                   ; twice as far as it reaches, at most
+        moveq   #3-1,d4
+.axis   move.l  a2,a0
+        bsr     raw_word
+        move.w  d0,d1
+        bpl.s   .least
+        neg.w   d1
+.least  addq.l  #6,a0
+        bsr     raw_word
+        tst.w   d0
+        bpl.s   .most
+        neg.w   d0
+.most   cmp.w   d0,d1
+        bhs.s   .more
+        move.w  d0,d1
+.more   and.l   #$ffff,d1
+        add.l   d1,d3
+        addq.l  #2,a2
+        dbra    d4,.axis
+        addq.l  #6,a2
+        lsr.l   #1,d3
+        cmp.l   ship_far,d3
+        movem.l (sp)+,d3-d4             ; keeps the answer
         rts
 
 ; DOS: 0x1D61B for what does not depend on the angle; record: flight.md#mesh
@@ -470,30 +520,9 @@ mesh_compile:
         moveq   #0,d6
         move.b  4(a6),d6                ; faces
         lea     5(a6,d6.w),a2           ; behind their colours: its box
-        moveq   #0,d3                   ; twice as far as it reaches, at most
-        moveq   #3-1,d4
-.axis   move.l  a2,a0
-        bsr     raw_word
-        move.w  d0,d1
-        bpl.s   .least
-        neg.w   d1
-.least  addq.l  #6,a0
-        bsr     raw_word
-        tst.w   d0
-        bpl.s   .most
-        neg.w   d0
-.most   cmp.w   d0,d1
-        bhs.s   .more
-        move.w  d0,d1
-.more   and.l   #$ffff,d1
-        add.l   d1,d3
-        addq.l  #2,a2
-        dbra    d4,.axis
-        lsr.l   #1,d3
-        cmp.l   ship_far,d3
+        bsr     mesh_reach
         bge     .bad                    ; it may reach behind the eye
-        addq.l  #6,a2                   ; the vertices, then their normals
-        move.w  d5,d1
+        move.w  d5,d1                   ; the vertices, then their normals
         mulu.w  #12,d1
         bsr     mesh_take
         move.l  a1,M_VERTICES(a5)
@@ -651,11 +680,11 @@ mesh_compile:
 
 ; --------------------------------------------------------------------- a picture
 
-; DOS: 0x7975C, 0x7A438; record: tech.md#view
-; d0.w, d1.w = the angles [F6534] and [F6546]: the ship's runs go to `chunky`,
-; and which pixels they are to `covers`.
-ship_draw:
-        movem.l d3-d7/a2-a6,-(sp)
+; DOS: 0x7975C, 0x265F8, 0x79DEC; record: tech.md#view
+; d0.w, d1.w = the angles [F6534] and [F6546]: the ship's axes in the view, the
+; light and the eye in the model.
+ship_turn:
+        movem.l d6-d7/a2/a4-a5,-(sp)
         lea     turned,a2
         bsr     heading
         lea     view_axes,a5            ; 0x265F8: its axes in the view
@@ -695,6 +724,15 @@ ship_draw:
         add.l   d0,d0
         swap    d0
         move.w  d0,(a1)+
+        movem.l (sp)+,d6-d7/a2/a4-a5
+        rts
+
+; DOS: 0x7975C, 0x7A438; record: tech.md#view
+; d0.w, d1.w = the angles [F6534] and [F6546]: the ship's runs go to `chunky`,
+; and which pixels they are to `covers`.
+ship_draw:
+        movem.l d3-d7/a2-a6,-(sp)
+        bsr     ship_turn
         move.l  #surfaces,surface_now
         move.l  #slots,slot_now
         move.l  #edge_records,record_free

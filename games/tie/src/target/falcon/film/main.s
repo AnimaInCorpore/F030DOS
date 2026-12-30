@@ -23,6 +23,7 @@
 ;   ROOM_ON     with TAP_ON or PACE_ON: no logo, INPUT.RAW goes to the third door
 ;               and the room gets ROOM.RAW; only the room is recorded
 ;   VIEWS_ON    with TAP_ON: the ships of VIEWS.RAW to TAP.LOG, and nothing else
+;   NO_DSP      as if there were no DSP: the 68030 draws the ships
 
         ifd     TAP_ON
         ifnd    LIVE_ON
@@ -139,7 +140,8 @@ _main:
 .unknown
         bsr     hw_close
         bra.s   .bad
-.done   move.l  old_ssp,-(sp)
+.done   bsr     dsp_close
+        move.l  old_ssp,-(sp)
         GEMDOS  $20,6
         clr.w   -(sp)
         trap    #1
@@ -203,6 +205,7 @@ file_load:
         include "menu.s"
         include "ship.s"
         include "scan.s"
+        include "dsp.s"
         include "room.s"
         ifd     TAP_ON
         include "tap.s"

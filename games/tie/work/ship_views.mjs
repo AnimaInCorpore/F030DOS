@@ -42,25 +42,30 @@ if (what === "make") {
 }
 
 const views = readFileSync(join(dir, "VIEWS.RAW")), log = readFileSync(join(dir, "TAP.LOG"));
-const w = VIEW.r - VIEW.l, h = VIEW.b - VIEW.t, size = 2 + w * h, view = new View(open("Z_TIE__.EXE"));
+const w = 160, h = VIEW.b - VIEW.t, left = VIEW.l >> 4 << 4, size = 2 + w * h, view = new View(open("Z_TIE__.EXE"));
 const canvas = new Uint8Array(64000), seen = new Set();
-let n = 0, bad = 0;
+let n = 0, bad = 0, here = 0;
 for (; (n + 1) * size <= log.length && 6 * n < views.length; n += 1) {
   const [ship, a, b] = [0, 2, 4].map(o => views.readUInt16BE(6 * n + o)), good = log.readUInt16BE(n * size);
   if (!seen.has(ship)) { seen.add(ship); view.load(open, list[ship]); }
   view.draw(canvas.fill(0), a, b);
   let d = 0, at = 0;
   for (let i = w * h - 1; i >= 0; i -= 1) {
-    if (canvas[(VIEW.t + (i / w | 0)) * 320 + VIEW.l + i % w] !== log[n * size + 2 + i]) { d += 1; at = i; }
+    const group = n * size + 2 + (i >> 4 << 4), x = i & 15;
+    let c = 0;
+    for (let p = 0; p < 8; p += 1) { c |= (log[group + 2 * p + (x >> 3)] >> 7 - (x & 7) & 1) << p; }
+    if (canvas[(VIEW.t + (i / w | 0)) * 320 + left + i % w] !== c) { d += 1; at = i; }
   }
-  if (d || good !== 1) {
+  here += good === 0xFF;
+  if (d || good !== 1 && good !== 0xFF) {
     bad += 1;
     if (bad <= 12) {
       console.log(`view ${n}: ${list[ship].name}, ${a.toString(16)} ${b.toString(16)}: ` +
-        (good === 1 ? `${d} pixels from ${at % w},${at / w | 0}` : `it was not drawn: ${good.toString(16)}`));
+        (d ? `${d} pixels from ${at % w},${at / w | 0}` : `it was not drawn: ${good.toString(16)}`));
     }
   }
 }
 if (6 * n !== views.length) { console.log(`${n} views of ${views.length / 6}`); bad += 1; }
-console.log(bad ? `${bad} of ${n} views differ` : `${seen.size} ships: all ${n} views are those of the reference`);
+console.log(bad ? `${bad} of ${n} views differ` : `${seen.size} ships: all ${n} views are those of the reference; ` +
+  (here ? `${here} of them drawn by the 68030` : "the DSP has drawn them"));
 process.exit(bad ? 1 : 0);

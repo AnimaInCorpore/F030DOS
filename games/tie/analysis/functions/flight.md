@@ -6,7 +6,7 @@ overview is [renderer.md](../renderer.md).
 | | Source | Checked by |
 |---|---|---|
 | Reference | [`browser/tie-flight.js`](../../browser/tie-flight.js) | `node work/flight_check.mjs` against recorded flights of DOS |
-| Falcon | not begun; the Tech Room draws single ships with [`ship.s` and `scan.s`](../../src/target/falcon/film/), [tech.md](tech.md#falcon) | |
+| Falcon | not begun; the Tech Room draws single ships with [`ship.asm`](../../src/target/falcon/film/ship.asm) on the DSP or `ship.s` and `scan.s` on the 68030, [tech.md](tech.md#dsp) | |
 
 **Slice:** `0x56574`, the main view of a frame at 320×200, from the camera to the stars: the cockpit's front view
 and the view from outside. **Status:** in every frame that was recorded with its memory the reference takes the same steps as DOS

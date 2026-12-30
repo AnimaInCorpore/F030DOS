@@ -59,7 +59,13 @@ title_box       dc.w    98,153,257,161          ; 0x6E768 ff.
 rotate_box      dc.w    98,167,257,175
 data_box        dc.w    VIEW_LEFT,0,VIEW_LEFT+VIEW_W,0
 lamp            dc.w    LAMP,LAMP,LAMP
+dsp_no_edge     dc.l    0,D_NO_POINT,$7fffff,0,0,0,0,0,D_FLAT,0 ; the same for the DSP
+dsp_silent      dc.w    $100,0                  ; what is read if it does not answer: no line
 no_edge         dc.l    0,-1,$7fffffff,-1,-1,0,0,0      ; a record: the scan is over
+
+dsp_program     incbin  "ship.bin"              ; ship.asm, by work/ship_dsp.py
+dsp_program_end
+                even
 
 LIST            equ     (GROUPS+2)*2
 PICTURES_MOST   equ     256
@@ -187,7 +193,7 @@ canvas_space    ds.b    4*WIDTH*HEIGHT+16
                 ifd     VIEWS_ON
 views           ds.l    2
 view_result     ds.w    1
-view_picture    ds.b    VIEW_W*VIEW_H
+view_picture    ds.b    160*VIEW_H              ; the ten groups of each line
                 endc
                 even
                 ifd     TAP_ON
@@ -201,7 +207,7 @@ pace_log        ds.b    98304
                 endc
                 even
 room_state      ds.b    1                       ; 0 it is not loaded yet, -1 it cannot be
-ship_good       ds.b    1                       ; there is a ship to be drawn
+ship_good       ds.b    1                       ; there is a ship: 1 the DSP has it, -1 it has not
 under_made      ds.b    1
 behind_new      ds.b    1                       ; behind_map has marks
 room_ship       ds.w    1                       ; [FB3FE], from visit to visit
@@ -229,6 +235,16 @@ ship_texts_end
 rmap            ds.b    RMAP_MOST
 room_under      ds.b    WIDTH*HEIGHT
 room_behind     ds.b    WIDTH*HEIGHT
+dsp_locked      ds.b    1
+dsp_on          ds.b    1                       ; it has the program and its tables, and it answers
+steps_made      ds.b    1
+                even
+ship_words      ds.l    4
+model_meshes    ds.w    1                       ; these five are counted while a model is compiled
+model_faces     ds.w    1
+model_marked    ds.w    1
+model_marks     ds.w    1
+model_depth     ds.w    1
 sines           ds.w    513+1                   ; [CD200]
 colour_add      ds.b    64                      ; [C1C50]
 ramp_space      ds.b    2560                    ; [C181C]

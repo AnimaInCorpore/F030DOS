@@ -1659,6 +1659,15 @@ disagree by construction. *(CMN, 2026-10-07.)*
   91 of 80. Keep the background as a page, copy the 16-pixel groups under a changed box from it and draw what
   lies above them again: 22.0 ms, 56.1 at most. With two pages the change before this one has to be drawn again
   as well. Hatari only. Evidence: TIE `src/target/falcon/film/menu.s`, `draw.s`.
+- **Keep the 68030's renderer when the DSP takes over, and try the DSP program without the machine first.** TIE's ships were drawn by the 68030, pixel for
+  pixel like DOS, before the DSP had a line of code. The DSP program is the same routines, so each one had an answer to be compared with. It was written against
+  Hatari's DSP core alone, called from a small C program with the model, the angles and the wanted pixels: 3,168 views in ten seconds, a profile and a
+  count of words that came late. In the whole machine all 66 ships were then right at the first start. The old renderer stays as the stand-in for a DSP that
+  another program has, chosen by a word that the DSP program sends when it begins. Hatari only. Evidence: TIE `work/ship_dsp.py`, `work/pc/ship56.c`, `src/target/falcon/film/dsp.s`.
+- **The DSP can fill planar pages too: a line at a time, by adding table words.** For 256 colours let each colour have two long words with one byte for
+  each plane; shift and add them for sixteen pixels and the eight plane words are there, with a ninth for the pixels that are not the background. It takes 17 percent of
+  the DSP's time for TIE's ships. The 68030 gets nine words for sixteen pixels straight onto the page and needs no buffer: 28 ms a picture instead of 95.
+  Hatari only (F030Arcade's patched build of 2026-12-28). Evidence: TIE `src/target/falcon/film/ship.asm`, `analysis/functions/tech.md` (DSP).
 - **Let the vertical blank own the mouse pointer.** Put it on the page that is shown, keep what is under it, take it off
   before the pages change. It never gets into a page that is being drawn and moves at the monitor's rate over a
   scene of 12.5 pictures a second. Evidence: TIE `src/target/falcon/film/pointer.s`.

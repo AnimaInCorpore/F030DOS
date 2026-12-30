@@ -6,7 +6,8 @@
 ;
 ;   room_under    the actors that never change, once as a page
 ;   room_behind   the same with the door and the three projectors as they are now
-;   the ship      ship.s and scan.s make it as a picture of a byte a pixel
+;   the ship      the DSP makes it, line by line: ship.asm, dsp.s; without a DSP
+;                 ship.s and scan.s as a picture of a byte a pixel
 ;   labels        the data, a colour each, that fade in and out
 ;   actors        the panel, and the arrows and the sign of the door over it
 ;
@@ -129,6 +130,7 @@ room_load:
         bsr     tables_load
         tst.w   d0
         beq     .no
+        bsr     dsp_open
         bsr     ships_load
         tst.w   d0
         beq     .no
@@ -166,7 +168,6 @@ room_load:
         dbra    d3,.projector
         move.l  room_exit,a1
         move.l  #exit_paint,A_PAINT(a1)
-        bsr     steps_make
         lea     big_font,a0
         bsr     font_use
         moveq   #$21,d0                 ; "Rotate Craft"
@@ -414,8 +415,7 @@ ship_take:
         tst.l   d0
         beq.s   .texts
         bsr     ship_compile
-        tst.w   d0
-        sne     ship_good
+        move.b  d0,ship_good
 .texts  lea     labels+LABEL_TITLE*L_SIZE,a0
         bsr     label_mark              ; the one that goes
         lea     big_font,a0
@@ -793,19 +793,10 @@ exit_paint:
 ; The page that is not shown.
 room_draw:
         movem.l d3-d7/a3-a6,-(sp)
-        tst.b   ship_good
-        beq.s   .no_ship
         move.w  room_angle,d0
         move.w  room_round,d1
-        bsr     ship_draw
+        bsr     room_ship_begin
         PART    part
-        bra.s   .shown
-.no_ship
-        lea     covers,a0
-        move.w  #VIEW_H-1,d0
-.empty  move.w  #-1,(a0)
-        lea     COVER_SIZE(a0),a0
-        dbra    d0,.empty
 .shown  tst.b   base_new
         bne.s   .shown
         tst.b   under_made
@@ -840,7 +831,7 @@ room_draw:
         bsr     groups_copy
         PART    part
         lea     room_behind,a5
-        bsr     view_show
+        bsr     room_ship_show
         PART    part
         lea     labels+LABEL_NAME*L_SIZE,a0
         moveq   #LABELS-LABEL_NAME-1,d6
@@ -862,6 +853,24 @@ room_draw:
         st      page_ready
         movem.l (sp)+,d3-d7/a3-a6
         rts
+
+; The ship at the angles d0.w and d1.w: the DSP begins with it, or it is drawn.
+room_ship_begin:
+        tst.b   ship_good
+        bgt     dsp_draw
+        blt     ship_draw
+        lea     covers,a0               ; there is none
+        move.w  #VIEW_H-1,d0
+.empty  move.w  #-1,(a0)
+        lea     COVER_SIZE(a0),a0
+        dbra    d0,.empty
+        rts
+
+; Onto a page, as view_show in scan.s.
+room_ship_show:
+        tst.b   ship_good
+        bgt     dsp_show
+        bra     view_show
 
 ; The actors of the layers d3 to d7 that can change, from the back to the front;
 ; a4 = page.
