@@ -1622,6 +1622,17 @@ disagree by construction. *(CMN, 2026-10-07.)*
   run on. Jump instead to a short wait routine in the unused tail of the code object that puts
   the clock back when it goes on. TIE's logo, 105 pictures with palettes, took 25 s. Evidence: TIE
   `work/dos_oracle.py`, `work/dos_capture.py`, `analysis/qemu-boot.md`.
+- **Let the original write its own log, then draw from it.** Hooks at the routines for meshes, edges and runs of pixels append 32 bytes
+  each to memory above the game's (DOSBox with 32 MB, checked to be empty) and go on; one stop a frame fetches them, 20 frames a second.
+  Then prove that nothing is missing: draw each frame from its runs over the screen before and demand that every other change has a named cause.
+  In TIE that found sprites whose corners were noted upside down, and ended with 0 unexplained pixels in 11,289 frames. Any count can be made later
+  from the log; a counter answers one question. Evidence: TIE `work/dos_flight.py`, `analysis/renderer.md`.
+- **Look for the developers' own way in.** TIE takes a mission as an argument and clears the switch in the instruction after it
+  sets it; one byte in a copy starts any flight in half a second, without menus. Search the code that reads the command line. Evidence: TIE
+  `analysis/qemu-boot.md`.
+- **Count what a frame holds before you choose who draws it, and leave out what is not play.** TIE's fights turned out to have 210 vertices and
+  440 pixels of ships in the median, so geometry decides and not the fill. The first figures near large ships were nearly double, because
+  they held the outside view after the ship was lost. Evidence: TIE `analysis/dsp-3d.md`.
 - **A record layout that fills every record can still be one word off.** TIE's film scripts were
   read as time, length, operation; all 149 films tiled without a rest. The reader in the
   program takes length, operation, arguments, and the time is an operation of its own. A census

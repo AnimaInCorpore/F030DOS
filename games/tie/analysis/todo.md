@@ -242,13 +242,14 @@ reassembles byte-identically (`reassembly.md`).
   pointer and click as in DOS on all 130 pictures; `functions/menu.md`.
 - [ ] **P5.4 Behind the doors.** The registration (state 101, door 5) gives the menu its pilot, and
   the menu's other texts need one with a tour. Then the rooms that lead to a flight.
-- [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. First a trace of a real
-  flight, then the steps in `dsp-3d.md` §Order of work.
+- [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. **Recorded 2026-12-30:** 20 flights of
+  the original, every pixel of the view explained (`work/dos_flight.py`, `renderer.md` §In flight). Next
+  the steps in `dsp-3d.md` §Order of work, from the reference in JavaScript on.
 
 ## Suggested order (updated 2026-12-30)
 
-The trace of a flight (P5.5) and P5.4 → P5.2, with the static work below beside it. The trace decides
-how the DSP is used, so it should not wait. The CD driver decision is
+The flight's reference in JavaScript against the recordings (P5.5) and P5.4 → P5.2, with the static work below
+beside it. ~~The trace of a flight~~ is done and confirms the DSP plan. The CD driver decision is
 no longer needed for DOSBox Staging; it would only open QEMU and 86Box.
 
 ### As of 2026-08-26

@@ -18,6 +18,7 @@ Needs DOSBox Staging 0.83 or later (DOSBOX=<path of dosbox.exe>).
 """
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -25,8 +26,6 @@ import struct
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,7 +39,7 @@ output = texture
 fullscreen = false
 [dosbox]
 machine = svga_s3
-memsize = 16
+memsize = {memory}
 [cpu]
 core = normal
 cpu_cycles = {cycles}
@@ -194,14 +193,27 @@ class Guest:
     """The machine inside a running DOSBox."""
 
     def __init__(self, port=PORT):
-        self.base = f"http://127.0.0.1:{port}/api/v1"
+        self.port, self.line = port, None
 
     def _call(self, path, data=None, method="GET", kind="application/octet-stream"):
-        q = urllib.request.Request(self.base + path, data=data, method=method)
-        if data is not None:
-            q.add_header("Content-Type", kind)
-        with urllib.request.urlopen(q, timeout=10) as r:
-            return r.read()
+        """One request.  The connection stays open: 2 ms a call instead of 11."""
+        for again in (True, False):
+            kept = self.line is not None
+            try:
+                if not kept:
+                    self.line = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+                self.line.request(method, "/api/v1" + path, data, {"Content-Type": kind} if data is not None else {})
+                r = self.line.getresponse()
+                body = r.read()
+                break
+            except (OSError, http.client.HTTPException) as e:
+                self.line.close()
+                self.line = None
+                if not (again and kept):
+                    raise OSError(f"{method} {path}: {e}") from e
+        if r.status >= 300:
+            raise OSError(f"{method} {path}: HTTP {r.status}")
+        return body
 
     def cpu(self):
         r = json.loads(self._call("/cpu/state"))
@@ -252,10 +264,10 @@ def prepare(name, sound="none"):
     return work
 
 
-def start(work, cycles=25000, command="TIE.EXE", keys="", port=PORT, window=False, sound="none"):
+def start(work, cycles=25000, command="TIE.EXE", keys="", port=PORT, window=False, sound="none", memory=16):
     conf = work / "dosbox.conf"
     conf.write_text(CONF.format(c=(work / "C").as_posix(), cd=(GAME / "cd/SWTIECD.cue").as_posix(),
-                                cycles=cycles, command=command, port=port, sound=SOUND[sound],
+                                cycles=cycles, command=command, port=port, sound=SOUND[sound], memory=memory,
                                 keys=f"autotype {keys}" if keys else ""))
     env = dict(os.environ, SDL_AUDIODRIVER="dummy")
     if not window:
@@ -269,7 +281,7 @@ def start(work, cycles=25000, command="TIE.EXE", keys="", port=PORT, window=Fals
         try:
             g.cpu()
             return p, g
-        except (urllib.error.URLError, OSError):
+        except OSError:
             if p.poll() is not None or time.time() > end:
                 p.poll() is None and p.terminate()
                 sys.exit(f"DOSBox did not answer; see {work / 'dosbox.log'}")
@@ -320,7 +332,7 @@ def main():
                 print("the game returned to DOS")
                 break
             time.sleep(a.every)
-    except (urllib.error.URLError, OSError) as e:
+    except OSError as e:
         print("the interface closed:", e)
     if p.poll() is not None:
         print("DOSBox ended by itself, exit", p.returncode)

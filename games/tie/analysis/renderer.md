@@ -1,7 +1,8 @@
 # The 3D flight renderer
 
-2026-12-30. **PARTIALLY RESOLVED: read from the code, never run or traced.** Exceptions are marked:
-the [`SHIP`](#ship) layout is checked against every record. Link addresses in `Z_TIE__.EXE`.
+2026-12-30. **PARTIALLY RESOLVED.** Read from the code, and since the same day [recorded in flight](#in-flight):
+what a frame draws, run by run, is proven against the screen. The [`SHIP`](#ship) layout is checked against every
+record. The visibility test between meshes is only read. Link addresses in `Z_TIE__.EXE`.
 
 It is an **active-edge scan-line renderer**: no depth buffer, no painter's order, no texture mapping
 in the code that was read. Every visible polygon pixel is written once.
@@ -48,9 +49,61 @@ ticks of the game's timer have gone by, input, render `0x56574`, simulation. Ins
   checked in the listing).
 - The result goes straight to `0xA0000`; only what the last frame covered is erased. The view has 189
   lines at 320×200, 455 at 640×480.
-- Lines are thin polygons. Sprites are turned and scaled into a buffer (`0x48530`) and then go through the
-  same edges and spans. The cockpit is drawn once; its mask (`0x44008`) keeps the 3D view off it.
+- Lines are thin polygons. ~~Sprites are turned and scaled into a buffer (`0x48530`) and then go through the
+  same edges and spans.~~ Corrected 2026-12-30 by the recording: only some do. Galaxies and nebulae behind the scene are set on the
+  screen directly, where no run goes. Which sprite takes which way is not read. The cockpit is drawn once; its mask (`0x44008`) keeps the 3D view off it.
 - A star is a dot, set only where the picture still has a background colour.
+
+## In flight
+
+**RESOLVED: what a frame draws.** `work/dos_flight.py` starts a mission in DOSBox Staging, steers it with a simple
+pilot and logs every mesh, polygon, edge, sprite and run of pixels from inside the game. 20 flights in seven campaign
+missions and `HD3M`, one outside the campaign, at 320×200, 11,289 frames.
+
+- **Proof that the log is complete** (`check`): each frame is drawn again from its runs alone, over DOS's screen of the frame
+  before. In all 20 flights **no pixel of a run is wrong**, except where a star was set on it afterwards. Where no run went, the view
+  changes only by stars and inside the box around a sprite's corners: 0 pixels unexplained. That confirms the ramps, the carried error
+  and the erasing described above.
+- **Proof that the meshes are the files'**: the 75,886 transforms of the twelve close flights have 154 different sizes
+  (vertices, edges, faces), and each of them exists in `SHIP`.
+- The game does not limit a run's shade. In 12 of 1,332,709 Gouraud runs it reads past the 16 shades into the next
+  colour's.
+- **A second picture:** the target's display in the cockpit is drawn by the same code. It is small, 524 pixels in
+  the median near fighters, but has 32 of the 48 faces that show, 60 at most, and 92 of the 210 vertices.
+
+Three kinds of flight: from the mission's start (8), set down near enemy fighters (6), near a large ship (6). In
+the last two the recorder moves the player's ship; the drawing is the game's own. `python work/dos_flight.py stats …`,
+median / 95 % / most of a frame, both pictures together (columns do not add up, each figure is its own median):
+
+| | from the start | fighters | large ships |
+|---|---:|---:|---:|
+| Frames flown | 7,330 | 2,704 | 841 |
+| Craft drawn in the view | 1 / 7 / 14 | 2 / 6 / 13 | 2 / 5 / 11 |
+| Meshes transformed | 9 / 42 / 132 | 17 / 47 / 111 | 28 / 55 / 97 |
+| Vertices | 138 / 396 / 1,357 | 210 / 594 / 1,158 | 243 / 582 / 1,046 |
+| Faces tested | 95 / 250 / 837 | 139 / 323 / 745 | 150 / 356 / 657 |
+| Faces that show | 41 / 114 / 242 | 48 / 162 / 265 | 51 / 126 / 256 |
+| Edges | 75 / 193 / 489 | 93 / 254 / 564 | 110 / 286 / 505 |
+| Sprites | 7 / 13 / 29 | 7 / 12 / 17 | 7 / 12 / 14 |
+| Stars | 78 / 135 / 166 | 74 / 140 / 163 | 83 / 134 / 164 |
+| Runs | 297 / 705 / 1,947 | 357 / 769 / 2,074 | 492 / 1,401 / 2,367 |
+| Pixels | 3,052 / 10,751 / 35,652 | 3,492 / 11,895 / 35,652 | 6,138 / 34,049 / 36,905 |
+| of them space, erasing | 2,008 / 8,137 / 34,141 | 2,533 / 10,207 / 34,018 | 2,902 / 13,777 / 34,703 |
+| ships and their parts | 390 / 2,059 / 35,124 | 440 / 1,574 / 33,338 | 449 / 32,259 / 36,726 |
+| Gouraud among these | 265 / 1,338 / 35,124 | 294 / 933 / 10,508 | 286 / 27,329 / 35,394 |
+
+- **Runs are short.** Near fighters 46 % of the models' runs are one pixel long and 84 % at most four. Near large ships 36 % of the
+  pixels are in runs of more than 64.
+- The window of the cockpits recorded is 33,000 to 35,000 pixels. The 414 frames after the ship was lost, seen from outside
+  on all 60,480 pixels, are checked but not counted.
+- **The timer runs at 250 Hz** (249.87 measured, the counter `0xFB650` read while the game was held). The game
+  converts with 236 ticks a second (`0x562B8`), so its clock is 6 % fast.
+- The frame rates in the recordings (19 to 59 a second) are those of DOSBox at 25,000 cycles with the hooks in place, not of a PC.
+
+**Objects:** 120 records of 0x58 bytes at `0xE38BC`: +3 kind (0 fighter, 4 large ship), +4 type (0 free), +6 position, three i32,
++0x1E angles, +0x33 side, +0x54 pointer to the rest, there at +0xE the place in the view. Player `0xEB160`, target
+`0xEB16A`, camera's object `0xE2D98` (0xFFFF outside). Input is taken in `0x5C440`, right after `0x22DF0`:
+stick x `0xEB6D2`, y `0xEB6CE`, buttons `0xEB6DE`, key `0xEB6E8`.
 
 ## SHIP
 
@@ -96,6 +149,5 @@ space". They are, for each mesh. The scan had missed them because of the `0x7Fxx
 ## Open
 
 - `0x1BBF4`; the use of the shift; the marks; moving parts; `0x5A050` for objects from 0x5000 on.
-- How many objects, faces and pixels a real frame has. That needs a trace of the running game
-  (`work/dos_oracle.py` can do it) and decides whether transform or fill costs more.
-- Which rate the game's timer has in flight. In the films it is 250 a second.
+- ~~How many objects, faces and pixels a real frame has; the timer's rate in flight~~ **RESOLVED 2026-12-30**, [In flight](#in-flight).
+- 640×480 was not recorded, nor were the views other than the cockpit's front and the one from outside.

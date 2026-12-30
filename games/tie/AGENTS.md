@@ -278,7 +278,7 @@ Falcon implementation must still pass the shared Port gate.
 Derived-artifact index + regeneration commands: **`work/README.md`**. Keep this section
 thin — detail lives in those docs (avoid drift between the two).
 
-**Done:** LFD container + 8 record types + SHIP header + PANL structure (P2.1–d, `analysis/LFD.md`);
+**Done:** LFD container + 8 record types + PANL structure (P2.1–d, `analysis/LFD.md`);
 **source-module map + (file,line) anchors** — 38 C modules from the image's assert
 strings (0 overlapping spans, 787 of 3,529 functions attributed) and **1,286 (file,
 line) pairs** from the trace logger at 0x9F20C, validated by 0.2 % out-of-order pairs
@@ -289,13 +289,16 @@ DETVESA LE audit (P1.7); `C:` drive fix (P3.1) + DOS/32A retest (P3.3) — boot 
 works end to end in QEMU up to the game's own (fully traced) CD check, and the game itself
 runs in DOSBox Staging (P3.2, 2026-12-29); **the LucasArts logo, first port slice**
 (P5.1, `analysis/functions/film.md`: recording of DOS, `browser/tie-film.js` and
-`src/target/falcon/film/` agree on every picture and palette); Ghidra
+`src/target/falcon/film/` agree on every picture and palette); **the main menu** with its mouse
+(P5.3, `analysis/functions/menu.md`); `SHIP` geometry and `FONT`; **recorded flights** with every
+pixel of the view explained (`work/dos_flight.py`, `analysis/renderer.md` §In flight); Ghidra
 per-object import pipeline + naming: **804 of 3,528 functions (22.8 %)** — 786 from the
 source-module map, 18 hand-verified (P1.3 partial, `analysis/functions.md` §4b).
 
-**Next (suggested order):** **P5.2** the rest of the opening ∥ **P1.3 continuation** (semantic naming from string-xref
+**Next (suggested order):** **P5.5** the flight: its reference in JavaScript against the recordings
+(`analysis/dsp-3d.md` §Order of work) ∥ **P5.4** behind the doors → **P5.2** the title ∥ **P1.3 continuation** (semantic naming from string-xref
 anchors + FILM-opcode module reads + obj2 typing, `analysis/functions.md` §6) ∥ **P2.1d** LFD record
-types still open — `SHIP` geometry (via the image's renderer) → `MASK` → `XACT`/`BMAP`/`FONT`/`MTRX`
+types still open — `MASK` → `XACT`/`BMAP`/`MTRX`
 (`analysis/LFD.md` §9; P2.1 and P2.1b are done). The ATAPI-driver route is not needed
 for DOSBox Staging and still needs sign-off for QEMU. P1.4/P1.6 and P4.2 (byte-exact harness) can slot in anytime;
 P4.1 (CD image check) gates 86Box testing.

@@ -69,6 +69,8 @@ All output goes to `build/` (gitignored): recordings and listings of the origina
 | `build/dos/capture/logo.bin`, `.json`: every picture the logo presents | `python work/dos_capture.py logo` | `analysis/functions/film.md` |
 | `build/dos/capture/menu.bin`, `.json`: the menu's pictures, the input it took and the pilot, with a tour of the doors and a click | `python work/dos_capture.py menu --seconds 100` | `analysis/functions/menu.md` |
 | `build/dos/capture/logo.times.json` | `python work/dos_capture.py logo --times` | same |
+| `build/dos/flight/<mission>.bin`, `.json`: a mission flown by a simple pilot, with a log of every mesh, polygon, edge and run of pixels a frame, the camera, the objects and the screen | `python work/dos_flight.py record b8m6dm --seconds 50` (`--close fighters\|ships`: set down near them, 25 s; `--port` for several side by side) | `analysis/renderer.md` §In flight |
+| each recorded frame drawn again from its runs and compared; what a frame holds | `python work/dos_flight.py check\|stats b8m6dm b8m6dm-ships …` | same, `dsp-3d.md` |
 | listing of the 32-bit image with fixups applied and strings and modules named | `python work/lin.py dis\|fn\|xref\|calls\|str …` | its docstring |
 | the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` | `analysis/functions/film.md`, `menu.md` |
 | the Falcon program, its check, the menu with a mouse, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb]` | same |

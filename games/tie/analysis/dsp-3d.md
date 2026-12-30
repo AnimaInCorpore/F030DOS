@@ -1,12 +1,16 @@
 # What the DSP can do for the 3D view
 
-2026-12-30. An assessment before any 3D code of this port exists. Three kinds of statement are kept apart:
+2026-12-30, with the figures of [recorded flights](renderer.md#in-flight) since the same day. No 3D code of this port exists yet. Three kinds of statement are kept apart:
 **measured** (by a script here or by a sibling port, in Hatari unless a real Falcon is named), **read** (from the
 DOS code, [renderer.md](renderer.md)) and **inferred**.
 
 **Answer (inferred):** the DSP should take everything between the model and the list of spans: transform, back
-faces, light, projection, edges, hidden surfaces. The 68030 and the blitter fill the spans. That fits TIE Fighter better
+faces, light, projection, edges, hidden surfaces. The 68030 fills the spans, and the blitter helps only near large ships. That fits TIE Fighter better
 than its textured siblings, because its faces have one colour or a ramp of 16 and no texture to fetch.
+
+**What the recording changed:** the split holds, but the usual frame is not what a fill rate decides. In a fight a
+frame has about 210 vertices, 139 faces to test and 357 runs, half of them for the 440 pixels of ships. **There the geometry is the work, and
+that is the DSP's.** Only near a large ship do pixels decide, and there the Gouraud fill does.
 
 ## What the original asks for
 
@@ -26,6 +30,31 @@ one pixels.** An X-wing of 80 pixels has 130 vertices for 1,188 pixels.
 What the DSP saves there (inferred): nine multiplications a vertex, a division pair, a dot product a face or normal and
 the edge setup are what its parallel multiply-accumulate is made for. A 68030 without a coprocessor needs 28 to 44 cycles for each `muls.w`
 or `muls.l`, so 130 vertices are about 2 ms in multiplications alone, for one ship of up to 120 objects.
+
+### What a real frame has
+
+**Measured** in 10,875 frames flown in the original, median / 95 % / most ([renderer.md](renderer.md#in-flight) has the full table):
+
+| | fighters | large ships |
+|---|---:|---:|
+| Vertices | 210 / 594 / 1,158 | 243 / 582 / 1,046 |
+| Faces that show | 48 / 162 / 265 | 51 / 126 / 256 |
+| Runs | 357 / 769 / 2,074 | 492 / 1,401 / 2,367 |
+| Pixels | 3,492 / 11,895 / 35,652 | 6,138 / 34,049 / 36,905 |
+| of them erasing | 2,533 / 10,207 / 34,018 | 2,902 / 13,777 / 34,703 |
+| of them ships | 440 / 1,574 / 33,338 | 449 / 32,259 / 36,726 |
+| Gouraud among these | 294 / 933 / 10,508 | 286 / 27,329 / 35,394 |
+
+What follows (inferred):
+
+- **Short runs as pixels.** Near fighters 46 % of the models' runs are one pixel long, 84 % at most four. A span of four words costs
+  more than such a run; the DSP should send place and colour.
+- **The blitter only for long runs.** Near large ships 62 % of the models' pixels are in runs of more than 32, near fighters 10 %.
+- **Gouraud in pieces.** In runs of more than 32 pixels a shade lasts 20 pixels on average (2,636,413 pixels, 134,499 shades). Filled piece by
+  piece they cost nearly what a flat face does. That drops the error DOS carries along the line, so its look has to be judged.
+- **Erase like the original**, only what the last frame covered: 2,533 pixels in the median instead of the 33,000 of the window. With two pages it is
+  what the last two covered.
+- **The target's display is a second scene.** It is small on the screen, but near fighters it has 32 of the 48 faces that show. It must be in the budget.
 
 ## What the siblings show
 
@@ -47,17 +76,25 @@ or `muls.l`, so 130 vertices are about 2 ms in multiplications alone, for one sh
 | Stage | Where | Why |
 |---|---|---|
 | Objects: distance, pyramid, choice of mesh | 68030 | few numbers, many pointers |
-| Transform, back faces, light, projection | DSP | multiplications; the meshes of a mission can stay in its memory if they fit (to be counted) |
+| Transform, back faces, light, projection | DSP | multiplications; up to 1,357 vertices and 837 faces a frame. The meshes of a mission can stay in its memory if they fit (to be counted) |
 | Order | both: components by the 68030 with the BSP in the record, faces by the DSP with the BSP in the mesh | the exact test of the original (`0x1BBF4`) follows pointers and is not read yet |
 | Hidden surfaces, cockpit | DSP, front to back with a bit a pixel, the cockpit set first | proven in the chase, and it writes every pixel once like the original |
-| Spans to the 68030 | host port, {place, length, colour, step} | a few words a span, not the pixels |
-| Flat fill | 68030 for short runs, blitter for long ones | 5.7 against 16.6 cycles a pixel |
-| Gouraud fill | 68030, from a ramp | needs a trial: 77 % of all faces are Gouraud |
+| Spans to the 68030 | host port, {place, length, colour, step}; runs of one to four pixels as place and colours | a few words a span, not the pixels |
+| Flat fill | 68030 for short runs, blitter for the long ones of large ships | 5.7 against 16.6 cycles a pixel |
+| Gouraud fill | 68030, from a ramp; long runs in pieces of one shade | needs a trial: 77 % of all faces are Gouraud |
 | Stars, sprites, instruments | 68030 | dots and bitmaps |
 
-**Rough size (inferred, not a promise):** three ships of 80 pixels and one of 160 are about 9,000 pixels and 1,200 runs. With
-Underworld's costs, which include texels, that is 13 ms and 3 ms, plus 23.5 µs for each of about 185 faces, 4 ms. So 20 ms
-and the picture's fixed costs: clearing, stars, cockpit. A TIE at 300 pixels alone is 73 ms at those costs, where a plain fill would take 17.
+**Rough size (inferred, not a promise):** every recorded frame at the siblings' costs: 23.5 µs a face that shows, 2.2 µs a run,
+1.49 µs a Gouraud pixel (Underworld's, with a texel) and 0.36 µs any other (5.7 cycles), in ms, median / 95 % / most:
+
+| | from the start | fighters | large ships |
+|---|---:|---:|---:|
+| As above | 3 / 9 / 56 | 4 / 9 / 28 | 6 / 48 / 59 |
+| Gouraud in pieces, each at the price of a run | 3 / 8 / 23 | 4 / 8 / 20 | 6 / 19 / 24 |
+
+Not in it: stars, turning the sprites, instruments, the faces that do not show, the game itself. Hatari's costs, not a Falcon's.
+~~"Three ships of 80 pixels and one of 160 are about 9,000 pixels and 1,200 runs … So 20 ms"~~ (2026-12-30, before the recording) assumed far more
+than a fight shows: in 95 % of the frames near fighters the ships have at most 1,574 pixels, because they are mostly farther away.
 
 ## The open choice: depth of the picture
 
@@ -86,8 +123,8 @@ F030TREX or from Underworld II's `faces.asm`.
 
 ## Order of work
 
-1. **Trace a flight in DOS** with `work/dos_oracle.py`: objects, faces, runs and pixels of a frame, the camera and the object table as a recorded input.
-   This decides whether the split above is right; nothing here has seen a real frame.
+1. ~~**Trace a flight in DOS**~~ **DONE 2026-12-30**, `work/dos_flight.py`: the split holds, with the changes above. A recording has every run of
+   a frame, the camera and the object table, so it is the input and the answer for step 2.
 2. The reference in JavaScript: transform, order, light and spans against that recording.
 3. The trial of the two depths with the recorded spans, 68030 only.
 4. The DSP program for one ship, then for a scene.

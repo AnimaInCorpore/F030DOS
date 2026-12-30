@@ -420,3 +420,13 @@ mounts the copy and `game/SWTieCD/cd/SWTIECD.cue` as drive D and starts `TIE.EXE
 - ~~`jmp $` over the instruction, clock put back by the harness~~ worked for
   pictures but not for times: the clock ran on until the harness noticed the stop.
 - A command after the game in `autoexec` such as `exit` hides why it ended.
+- **Straight into a mission (2026-12-30).** `Z_TIE__.EXE` takes a mission's name as an argument without a slash,
+  `mission\b8m6dm`, adds `.TIE`, sets `[0xD3548]` = 1 at `0x101FD` and clears it with the next instruction,
+  `0x10207`: a start for the developers, switched off. With the byte at file offset `0x3DA0D` set to 1 in the working copy
+  the flight begins half a second after the start (`work/dos_flight.py`). Write 0 to `[0xD3548]` then; it also changes paths and prints
+  messages. The folder has to be in the name, or the program waits for a key.
+- `/320` alone does not give 320×200, the options file decides. At `0x55A60` write 0 to `0xCE3D0` and
+  0x13 to `0xCD180`, as the game's own option does (`0x6666C`).
+- **Memory above 16 MB is free** with `memsize = 32`; DOS/4GW's memory test leaves four bytes in each 16 KB. Hooks that only write notes there
+  let the game run on, so one stop a frame is enough.
+- **Keep the HTTP connection open:** 2 ms a call instead of 11.
