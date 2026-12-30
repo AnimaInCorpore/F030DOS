@@ -39,7 +39,7 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5).7z` | Genuine MS-DOS 6.22 install floppies (WinWorld). Extracted to `img/Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5)/`. |
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
 | `work/` | Tools: decoders, the DOS oracle, the checks of the port; modified/reassembled copies for testing. |
-| `browser/` | The headless JavaScript reference (`tie-film.js`, `tie-menu.js`); checked by `work/film_check.mjs` and `work/menu_check.mjs`. |
+| `browser/` | The headless JavaScript reference (`tie-film.js`, `tie-menu.js`, `tie-flight.js`); checked by `work/film_check.mjs`, `work/menu_check.mjs` and `work/flight_check.mjs`. |
 | `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo and the main menu); built by `work/falcon_film.py`. |
 | `C:\Users\sasch\Tools\86Box\` | 86Box 6.0 emulator; `roms\` (see its `README.md`), `86box.starter.ini`. |
 
@@ -291,12 +291,13 @@ runs in DOSBox Staging (P3.2, 2026-12-29); **the LucasArts logo, first port slic
 (P5.1, `analysis/functions/film.md`: recording of DOS, `browser/tie-film.js` and
 `src/target/falcon/film/` agree on every picture and palette); **the main menu** with its mouse
 (P5.3, `analysis/functions/menu.md`); `SHIP` geometry and `FONT`; **recorded flights** with every
-pixel of the view explained (`work/dos_flight.py`, `analysis/renderer.md` §In flight); Ghidra
+pixel of the view explained (`work/dos_flight.py`, `analysis/renderer.md` §In flight); **the flight view's reference in
+JavaScript**, the same steps and pixels as DOS in 1,315 frames (P5.5, `analysis/functions/flight.md`); Ghidra
 per-object import pipeline + naming: **804 of 3,528 functions (22.8 %)** — 786 from the
 source-module map, 18 hand-verified (P1.3 partial, `analysis/functions.md` §4b).
 
-**Next (suggested order):** **P5.5** the flight: its reference in JavaScript against the recordings
-(`analysis/dsp-3d.md` §Order of work) ∥ **P5.4** behind the doors → **P5.2** the title ∥ **P1.3 continuation** (semantic naming from string-xref
+**Next (suggested order):** **P5.5** the flight: the trial of the two picture depths on the Falcon
+(`analysis/dsp-3d.md` §Order of work, step 3) ∥ **P5.4** behind the doors → **P5.2** the title ∥ **P1.3 continuation** (semantic naming from string-xref
 anchors + FILM-opcode module reads + obj2 typing, `analysis/functions.md` §6) ∥ **P2.1d** LFD record
 types still open — `MASK` → `XACT`/`BMAP`/`MTRX`
 (`analysis/LFD.md` §9; P2.1 and P2.1b are done). The ATAPI-driver route is not needed

@@ -12906,6 +12906,15 @@
    "sha256": "0058abf771131d889751220236951e487afa198caa08fe6bb76189a556b7eb11"
   },
   {
+   "path": "games/tie/analysis/functions/flight.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2977ab1823508dfca123d7d4ce75f4a9f7970c0c",
+   "bytes": 21554,
+   "sha256": "01bbed592ad1128c0e4ffa14ab4f5fd02147bb27d6e17796f2674bfb0187bc72"
+  },
+  {
    "path": "games/tie/analysis/functions/menu.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -12967,6 +12976,15 @@
    "git_object": "4db28e03197e3e320c9cf34cff5c038bdde64935",
    "bytes": 11542,
    "sha256": "a43d15dc3af71495264e9140c75c1319ed8df21347013aac68c5336ea71a17c8"
+  },
+  {
+   "path": "games/tie/browser/tie-flight.js",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bab29f2c01e46e7b7b4952c985fd4e97ea1d8e5c",
+   "bytes": 104095,
+   "sha256": "10d8bc440fb1861dc867dbf128c3619acd9f90e03ac8a01ce4bc08ddbfcde4a8"
   },
   {
    "path": "games/tie/browser/tie-menu.js",
@@ -21319,6 +21337,15 @@
    "git_object": "73f2d3396989b821c6e1720448db0aab2b674147",
    "bytes": 2892,
    "sha256": "ade74d23405577dda2658670879bacf17b152496bfc8303f2e15d5faca3a942b"
+  },
+  {
+   "path": "games/tie/work/flight_check.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "055f54ecfc4383c224938637347827566131c9f2",
+   "bytes": 7437,
+   "sha256": "7056640b9d3627bb1fc4e1c8031c216baea441de203040e9a075bfe736363e10"
   },
   {
    "path": "games/tie/work/gdbstub_probe.py",

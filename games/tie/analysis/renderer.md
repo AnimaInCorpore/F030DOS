@@ -1,8 +1,9 @@
 # The 3D flight renderer
 
-2026-12-30. **PARTIALLY RESOLVED.** Read from the code, and since the same day [recorded in flight](#in-flight):
-what a frame draws, run by run, is proven against the screen. The [`SHIP`](#ship) layout is checked against every
-record. The visibility test between meshes is only read. Link addresses in `Z_TIE__.EXE`.
+2026-12-30. **RESOLVED for the main view at 320×200**: the reference in JavaScript,
+[`browser/tie-flight.js`](../browser/tie-flight.js), draws recorded frames with the same steps and the same pixels as DOS. This page is the
+overview; the routines, their quirks and what is not proven are in the record, [functions/flight.md](functions/flight.md). The
+[`SHIP`](#ship) layout is checked against every record. Link addresses in `Z_TIE__.EXE`.
 
 It is an **active-edge scan-line renderer**: no depth buffer, no painter's order, no texture mapping
 in the code that was read. Every visible polygon pixel is written once.
@@ -35,7 +36,8 @@ ticks of the game's timer have gone by, input, render `0x56574`, simulation. Ins
 - Components are walked front to back through a BSP (`0x1B414`), and so are the faces of a mesh (`0x1E388`).
 - Back faces `0x1E674`. Edges go into a bucket for each line (`0xEB778`); per line they are stepped and
   sorted by x (`0x627FB`), and faces are switched on and off (`0x633DC`): the lower number in the mesh wins.
-- Between meshes `0x64720` compares part, order and boxes, and last does an exact test (`0x1BBF4`, only skimmed).
+- Between meshes `0x64720` compares part, order and boxes, and last does an exact test, `0x1BBF4`: are the eye and the smaller
+  object's middle on the same side of the larger one's face?
 - Three choices of detail: a component tree by distance, a largest distance for each component, a mesh by
   distance for each component.
 - The near plane cuts edges (`0x5B090`). There is no cutting at the sides, only in y at the edge's setup and
@@ -50,8 +52,10 @@ ticks of the game's timer have gone by, input, render `0x56574`, simulation. Ins
 - The result goes straight to `0xA0000`; only what the last frame covered is erased. The view has 189
   lines at 320×200, 455 at 640×480.
 - Lines are thin polygons. ~~Sprites are turned and scaled into a buffer (`0x48530`) and then go through the
-  same edges and spans.~~ Corrected 2026-12-30 by the recording: only some do. Galaxies and nebulae behind the scene are set on the
-  screen directly, where no run goes. Which sprite takes which way is not read. The cockpit is drawn once; its mask (`0x44008`) keeps the 3D view off it.
+  same edges and spans.~~ ~~Corrected 2026-12-30 by the recording: only some do. Galaxies and nebulae behind the scene are set on the
+  screen directly, where no run goes. Which sprite takes which way is not read.~~ Corrected again the same day, now read and proven:
+  the first sentence was right, for **all** pictures. Their surface has colour 0, and a run of colour 0 copies the buffer; the recording
+  had been read as if such a run drew nothing. The cockpit is drawn once; its mask (`0x44008`) keeps the 3D view off it.
 - A star is a dot, set only where the picture still has a background colour.
 
 ## In flight
@@ -148,6 +152,7 @@ space". They are, for each mesh. The scan had missed them because of the `0x7Fxx
 
 ## Open
 
-- `0x1BBF4`; the use of the shift; the marks; moving parts; `0x5A050` for objects from 0x5000 on.
+- ~~`0x1BBF4`; the use of the shift; the marks; moving parts; `0x5A050` for objects from 0x5000 on.~~ **RESOLVED 2026-12-30**,
+  [functions/flight.md](functions/flight.md). What is left is listed there under Unproven.
 - ~~How many objects, faces and pixels a real frame has; the timer's rate in flight~~ **RESOLVED 2026-12-30**, [In flight](#in-flight).
 - 640×480 was not recorded, nor were the views other than the cockpit's front and the one from outside.

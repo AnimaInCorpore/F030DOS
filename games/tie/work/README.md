@@ -69,7 +69,9 @@ All output goes to `build/` (gitignored): recordings and listings of the origina
 | `build/dos/capture/logo.bin`, `.json`: every picture the logo presents | `python work/dos_capture.py logo` | `analysis/functions/film.md` |
 | `build/dos/capture/menu.bin`, `.json`: the menu's pictures, the input it took and the pilot, with a tour of the doors and a click | `python work/dos_capture.py menu --seconds 100` | `analysis/functions/menu.md` |
 | `build/dos/capture/logo.times.json` | `python work/dos_capture.py logo --times` | same |
-| `build/dos/flight/<mission>.bin`, `.json`: a mission flown by a simple pilot, with a log of every mesh, polygon, edge and run of pixels a frame, the camera, the objects and the screen | `python work/dos_flight.py record b8m6dm --seconds 50` (`--close fighters\|ships`: set down near them, 25 s; `--port` for several side by side) | `analysis/renderer.md` §In flight |
+| `build/dos/flight/<mission>.bin`, `.json`: a mission flown by a simple pilot, with a log of every mesh, polygon, edge and run of pixels a frame, the camera, the objects and the screen | `python work/dos_flight.py record b8m6dm --seconds 50` (`--close fighters\|ships`: set down near them, 25 s; `--missiles`: fire those too; `--port` for several side by side) | `analysis/renderer.md` §In flight |
+| `…-memN.mem`: the same with the machine's whole memory in every Nth frame, 3 to 13 MB | `python work/dos_flight.py record b8m6dm --seconds 25 --memory 10` | `analysis/functions/flight.md` §Evidence |
+| the flight view's reference against every recording that has memory, step by step and pixel by pixel (47 flights: 1 min) | `node work/flight_check.mjs [NAME [from [to]]]` | same |
 | each recorded frame drawn again from its runs and compared; what a frame holds | `python work/dos_flight.py check\|stats b8m6dm b8m6dm-ships …` | same, `dsp-3d.md` |
 | listing of the 32-bit image with fixups applied and strings and modules named | `python work/lin.py dis\|fn\|xref\|calls\|str …` | its docstring |
 | the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` | `analysis/functions/film.md`, `menu.md` |

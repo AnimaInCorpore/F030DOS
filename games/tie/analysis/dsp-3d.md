@@ -77,7 +77,7 @@ What follows (inferred):
 |---|---|---|
 | Objects: distance, pyramid, choice of mesh | 68030 | few numbers, many pointers |
 | Transform, back faces, light, projection | DSP | multiplications; up to 1,357 vertices and 837 faces a frame. The meshes of a mission can stay in its memory if they fit (to be counted) |
-| Order | both: components by the 68030 with the BSP in the record, faces by the DSP with the BSP in the mesh | the exact test of the original (`0x1BBF4`) follows pointers and is not read yet |
+| Order | both: components by the 68030 with the BSP in the record, faces by the DSP with the BSP in the mesh | the exact test of the original (`0x1BBF4`) needs the face that is open at that pixel, its plane and two points |
 | Hidden surfaces, cockpit | DSP, front to back with a bit a pixel, the cockpit set first | proven in the chase, and it writes every pixel once like the original |
 | Spans to the 68030 | host port, {place, length, colour, step}; runs of one to four pixels as place and colours | a few words a span, not the pixels |
 | Flat fill | 68030 for short runs, blitter for the long ones of large ships | 5.7 against 16.6 cycles a pixel |
@@ -125,6 +125,9 @@ F030TREX or from Underworld II's `faces.asm`.
 
 1. ~~**Trace a flight in DOS**~~ **DONE 2026-12-30**, `work/dos_flight.py`: the split holds, with the changes above. A recording has every run of
    a frame, the camera and the object table, so it is the input and the answer for step 2.
-2. The reference in JavaScript: transform, order, light and spans against that recording.
+2. ~~The reference in JavaScript: transform, order, light and spans against that recording.~~ **DONE 2026-12-30**, `browser/tie-flight.js`,
+   [functions/flight.md](functions/flight.md). Two things matter for the split: the original decides between two meshes by the faces that are
+   **open at that pixel** (`0x1BBF4`), so an order made once a frame can differ from it; and pictures (glows, explosions, planets)
+   go through the same hidden surfaces, as holes that show a second buffer.
 3. The trial of the two depths with the recorded spans, 68030 only.
 4. The DSP program for one ship, then for a scene.

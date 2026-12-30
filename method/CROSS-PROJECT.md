@@ -1627,6 +1627,17 @@ disagree by construction. *(CMN, 2026-10-07.)*
   Then prove that nothing is missing: draw each frame from its runs over the screen before and demand that every other change has a named cause.
   In TIE that found sprites whose corners were noted upside down, and ended with 0 unexplained pixels in 11,289 frames. Any count can be made later
   from the log; a counter answers one question. Evidence: TIE `work/dos_flight.py`, `analysis/renderer.md`.
+- **Keep the original's whole memory for some frames, and let the reference draw in it.** It then starts from
+  what the original really had, stale tables included, and every step can be compared with its values up to the first
+  difference. When all steps and pixels of 23 frames of TIE's flight were right, 16 more flights still showed two faults,
+  one of them the swapped ends of a line, which only its light gives away. Frames that
+  got just the known variables kept differing here and there and could not tell a fault from a missing variable:
+  record a few flights with the memory of every frame before you explain such a rest away.
+- **A hook must not write below the original's stack pointer.** Compilers of the time let a variable be read before it is
+  set. TIE turns an engine's glow by such a word, and the recorder's own `pushad` had changed it: the original behaved
+  differently under observation, and the reference that followed the code was the one that was right. Give the hooks a stack of
+  their own. The same is true for a port: what depends on such a word is an accident, name it and choose. Evidence: TIE
+  `work/dos_flight.py`, `analysis/functions/flight.md` (Models).
 - **Look for the developers' own way in.** TIE takes a mission as an argument and clears the switch in the instruction after it
   sets it; one byte in a copy starts any flight in half a second, without menus. Search the code that reads the command line. Evidence: TIE
   `analysis/qemu-boot.md`.

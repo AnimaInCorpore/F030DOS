@@ -3,6 +3,8 @@
 
     python work/dos_flight.py record b8m6dm --seconds 40    fly a mission and record it
     python work/dos_flight.py record b8m6dm --close ships   start near a large ship, or near "fighters"
+    python work/dos_flight.py record b8m6dm --memory 40     and keep the memory of every 40th frame
+    python work/dos_flight.py record b1m3bm --missiles      fire the ship's other weapon as well
     python work/dos_flight.py check b8m6dm b8m6dm-ships     redraw every frame from its record
     python work/dos_flight.py stats b8m6dm b8m6dm-ships     what a frame holds
 
@@ -22,10 +24,14 @@ has read the stick (0x5C63D).
 `check` proves that the log is complete: it draws the frame again from the runs
 alone and compares every pixel of the view with DOS's screen.
 
+With --memory N the whole memory of the machine is kept as it is when the main
+view of every Nth frame begins (0x5657A): all that the renderer reads, and the
+screen it draws over.  work/flight_check.mjs draws from it.
+
 Recordings go to build/dos/flight/.  They are captures of the original:
 local evidence, never committed.
 """
-import argparse, json, shutil, struct, sys, time, zlib
+import argparse, hashlib, json, shutil, struct, sys, time, zlib
 from pathlib import Path
 import numpy as np
 import dos_oracle as dos
@@ -33,10 +39,11 @@ import lin
 
 OUT = dos.ROOT / "build/dos/flight"
 SWITCH = 0x3D800 + 0x1020D - 0x10000    # file offset of the value that turns the direct start off
-SESSION, STEERED, DRAWN = 0x55A60, 0x5C63D, 0x57114
+SESSION, STEERED, BEGIN, DRAWN = 0x55A60, 0x5C63D, 0x5657A, 0x57114
 DIRECT, RESOLUTION, MODE = 0xD3548, 0xCE3D0, 0xCD180
 HIGH, LOG, LOG_SIZE = 0x1C00000, 0x1C10000, 0x2F0000     # linear addresses, 28 MB up
 HEAD = LOG - 16                         # where the log ends, then the pilot's x, y, buttons, key
+STACK = LOG - 32                        # of the hooks, downwards; the game's ESP is kept there
 RECORD = 32
 VIEW_H = 189                            # lines of the 3D view
 
@@ -81,7 +88,9 @@ def targets(link):
 
 class Hooks:
     """Notes in high memory.  A hook is a jump over whole instructions, five
-    bytes at least, that no jump of the program leads into."""
+    bytes at least, that no jump of the program leads into.  It works on a stack
+    of its own: the game reads words of its stack that it never set (0x1B690,
+    [esp+0xC]), so nothing may be written below its ESP."""
 
     def __init__(self, b):
         self.b, self.g, self.at, self.code = b, b.g, HIGH + 16, {}
@@ -105,7 +114,8 @@ class Hooks:
         inside = [t for t in targets(link) if link < t < link + n]
         if inside:
             raise ValueError(f"{link:#x}: a jump leads to {inside[0]:#x}")
-        c = b"\x9c\x60" + c + b"\x61\x9d" + self.b.read(link, n)         # pushfd pushad ... popad popfd
+        c = (b"\x89\x25" + d32(STACK) + b"\xbc" + d32(STACK) + b"\x9c\x60" + c       # mov [STACK], esp; mov esp, STACK
+             + b"\x61\x9d\x8b\x25" + d32(STACK) + self.b.read(link, n))              # pushfd pushad ... popad popfd
         c += b"\xe9" + d32(self.b.host(link + n) - (self.at + len(c) + 5))
         self.g.write(self.at, c)
         self.code[self.at] = c
@@ -120,8 +130,10 @@ class Hooks:
                 c += {"w": b"\x0f\xb7\x05", "b": b"\x0f\xb6\x05", "d": b"\xa1"}[kind] + d32(self.b.host(int(v, 16)))
             elif kind == "p":
                 c += b"\x8b\x44\x24\x1c\x8b\x40" + bytes([int(v, 16)])
+            elif kind == "s":
+                c += b"\xa1" + d32(STACK) + b"\x8b\x80" + d32(int(v, 16))
             else:
-                c += b"\x8b\x84\x24" + d32(REGS[v] if kind == "r" else int(v, 16) + 36)
+                c += b"\x8b\x84\x24" + d32(REGS[v])
             c += b"\x89\x47" + bytes([4 + 4 * k])
         self.place(link, c + b"\x83\x05" + d32(HEAD) + bytes([RECORD]))
 
@@ -183,8 +195,11 @@ class Pilot:
     NEAR = {"fighters": 0x800, "ships": 0x3000}
     JUMP = {"fighters": 0x2000, "ships": 0xA000}
 
-    def __init__(self, b, close=None):
+    def __init__(self, b, close=None, missiles=False):
         self.b, self.n, self.away, self.seen, self.close = b, 0, 0, None, close
+        self.keys = {5: 0x72, 10: 8}                        # R: nearest enemy; backspace: full throttle
+        if missiles:
+            self.keys[15] = 0x77                            # W: the ship's other weapon
 
     def choose(self, st):
         """The number of the object to fly to, or None."""
@@ -196,7 +211,7 @@ class Pilot:
 
     def __call__(self, st):
         self.n += 1
-        key = {5: 0x72, 10: 8}.get(self.n % 150, 0)         # R: nearest enemy; backspace: full throttle
+        key = self.keys.get(self.n % 150, 0)
         x = y = fire = 0
         t, self.seen = self.choose(st), None
         if t is not None:
@@ -226,8 +241,31 @@ class Pilot:
 TURN_X, TURN_Y = 1, -1
 
 
-def record(mission, port, seconds, close=None):
-    name = f"{mission}-{close}" if close else mission
+class Memory:
+    """What the machine held at chosen times.  A page of 64 KB that did not
+    change, or is met again, is stored once."""
+
+    PAGE = 0x10000
+
+    def __init__(self, path):
+        self.f, self.at, self.have, self.shots = path.open("wb"), 0, {}, []
+
+    def take(self, g, frame):
+        pages = []
+        for at in range(0, HIGH, self.PAGE * 4):
+            block = g.read(at, self.PAGE * 4)
+            for p in (block[i:i + self.PAGE] for i in range(0, len(block), self.PAGE)):
+                h = hashlib.sha256(p).digest()
+                if h not in self.have:
+                    z = zlib.compress(p, 1)
+                    self.have[h] = [self.at, len(z)]
+                    self.at += self.f.write(z)
+                pages.append(self.have[h])
+        self.shots.append(dict(frame=frame, pages=pages))
+
+
+def record(mission, port, seconds, close=None, every=0, missiles=False):
+    name = "-".join(x for x in (mission, close, "missiles" * missiles, f"mem{every}" if every else None) if x)
     work = dos.prepare(f"flight-{name}")
     exe = work / "C/TIECD/Z_TIE__.EXE"
     b = bytearray(exe.read_bytes())
@@ -236,22 +274,29 @@ def record(mission, port, seconds, close=None):
     exe.write_bytes(b)
     _, g = dos.start(work, port=port, command=f"dos4gw z_tie__.exe /trebla /320 mission\\{mission}", memory=32)
     OUT.mkdir(parents=True, exist_ok=True)
-    index, at, ramps = [], 0, ""
+    index, at, ramps, memory = [], 0, "", Memory(OUT / f"{name}.mem") if every else None
     try:
         code, dat = dos.loaded(g, lin.MEM)
         b = dos.Stops(g, code, dat, lin.MEM)
         b.set(SESSION)
         b.set(DRAWN)
+        if every:
+            b.set(BEGIN)
         if b.wait(20) != SESSION:
             raise RuntimeError("the flight did not begin")
         g.write(b.host(RESOLUTION), bytes(4))
         g.write(b.host(MODE), b"\x13\0")
-        hooks, pilot = Hooks(b), Pilot(b, close)
+        hooks, pilot = Hooks(b), Pilot(b, close, missiles)
         hooks.stick(STEERED)
         b.go()
         end = time.time() + seconds
         with (OUT / f"{name}.bin").open("wb") as f:
-            while time.time() < end and b.wait(8):
+            while time.time() < end and (where := b.wait(8)):
+                if where == BEGIN:
+                    if index and len(index) % every == 0:
+                        memory.take(g, len(index))
+                    b.go()
+                    continue
                 if not index:
                     g.write(b.host(DIRECT), bytes(4))       # only the start needs it
                 log, state, screen = hooks.take(), b.read(STATE, STATE_END - STATE), g.read(0xA0000, 64000)
@@ -269,7 +314,8 @@ def record(mission, port, seconds, close=None):
             raise RuntimeError("the game wrote over the hooks")
     finally:
         dos.stop(work)
-        (OUT / f"{name}.json").write_text(json.dumps(dict(data=dat, ramps=ramps, frames=index)))
+        (OUT / f"{name}.json").write_text(json.dumps(dict(data=dat, code=code, ramps=ramps, frames=index,
+                                                           memory=memory.shots if memory else [])))
     shutil.rmtree(work, ignore_errors=True)     # 100 MB; after an error it stays, with DOSBox's log
     return index
 
@@ -462,11 +508,14 @@ def main():
     a.add_argument("mission", nargs="+")
     a.add_argument("--seconds", type=float, default=40)
     a.add_argument("--close", choices=("fighters", "ships"), help="start near them, recorded as MISSION-fighters")
+    a.add_argument("--memory", type=int, default=0, metavar="N",
+                   help="keep the memory of every Nth frame, recorded as MISSION-memN")
+    a.add_argument("--missiles", action="store_true", help="fire those as well, recorded as MISSION-missiles")
     a.add_argument("--port", type=int, default=8110)
     a = a.parse_args()
     if a.what == "record":
         t = time.time()
-        r = record(a.mission[0], a.port, a.seconds, a.close)
+        r = record(a.mission[0], a.port, a.seconds, a.close, a.memory, a.missiles)
         print(f"{a.mission[0]}: {len(r)} frames, {time.time() - t:.0f} s")
         return not r
     if a.what == "check":
