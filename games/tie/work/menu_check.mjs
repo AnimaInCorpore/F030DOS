@@ -3,7 +3,8 @@
  *
  *     python work/dos_capture.py menu      records them (build/dos/capture)
  *     node work/menu_check.mjs
- *     node work/menu_check.mjs --play TAKEN.json OUT   the logo and a menu for
+ *     node work/menu_check.mjs --play TAKEN.json OUT   the logo, then a menu or
+ *                                          the Tech Room behind its third door for
  *                                          each list of input, for falcon_film.py
  *
  * The recording also has the input that the game took for each frame; the
@@ -12,14 +13,14 @@
  * one.  The menu fades from what was on the display before it, which is the
  * first record.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-for (const f of ["tie-film.js", "tie-menu.js"]) {
+for (const f of ["tie-film.js", "tie-menu.js", "tie-flight.js", "tie-tech.js"]) {
   vm.runInThisContext(readFileSync(join(root, "browser", f), "utf8"), f);
 }
 const disc = join(root, "game/SWTieCD/TIECD/RESOURCE");
@@ -28,8 +29,12 @@ const find = globalThis.TIEFilm.resources(["LOGO.LFD", "MAINMENU.LFD", "EMPIRE.L
 
 if (process.argv[2] === "--play") {
   const film = new globalThis.TIEFilm.Film(find, "logo_f", find("PLTT", "standard"));
-  const out = [], list = [];
-  let before;
+  const out = [], list = [], kept = {}, files = {};
+  const open = name => {
+    const path = join(disc, "..", name);
+    return files[name] ??= existsSync(path) ? new Uint8Array(readFileSync(path)) : null;
+  };
+  let before, next = 0;
   const add = (scene, p) => {
     out.push(Buffer.from(p.screen), Buffer.from(p.colours));
     list.push({ scene, frame: p.frame, step: p.step });
@@ -38,12 +43,15 @@ if (process.argv[2] === "--play") {
   for (const p of film.play()) { add("logo", p); }
   before.screen = Uint8Array.from(film.canvas);
   for (const frames of JSON.parse(readFileSync(process.argv[3]))) {
-    const menu = new globalThis.TIEMenu.Menu(find, null, before, f => frames[Math.min(f, frames.length - 1)]);
+    const input = f => frames[Math.min(f, frames.length - 1)], room = next === 150;
+    const menu = room ? new globalThis.TIETech.Room(open, false, before, input, kept)
+      : new globalThis.TIEMenu.Menu(find, null, before, input);
     for (const p of menu.play()) {
-      add("menu", p);
+      add(room ? "room" : "menu", p);
       if (p.frame === frames.length - 1) { break; }     // Escape
     }
     before.screen = Uint8Array.from(menu.film.canvas);
+    next = menu.next();
   }
   writeFileSync(process.argv[4] + ".ref", Buffer.concat(out));
   writeFileSync(process.argv[4] + ".ref.json", JSON.stringify(list));

@@ -1,23 +1,28 @@
 ; TIE Fighter on the Falcon: the LucasArts logo (LOGO.LFD, FILM logo_f), then
-; the main menu (MAINMENU.LFD).  What the original has in between, the title and
-; the pilot's registration, and what is behind the menu's doors is not ported:
-; a click there comes back to the menu.
+; the main menu (MAINMENU.LFD), and behind its third door the Tech Room
+; (BLUEPRNT.LFD) with the game's ships.  What the original has before the menu,
+; the title and the pilot's registration, and what is behind its other doors is
+; not ported: a click there comes back to the menu.
 ;
 ; Target: Atari Falcon030, MC68030 (supervisor mode, flat ST-RAM), assembled by
 ; vasm (Motorola syntax, -m68030, ELF) and linked by vlink to a TOS program.
 ; It runs in the TIECD folder of the player's own game and reads everything
-; from its RESOURCE folder.  Any key ends the logo, Escape the menu.
+; from its RESOURCE folder, and the tables of the 3D view from Z_TIE__.EXE.  Any
+; key ends the logo, Escape the menu and a room.
 ;
 ; Each routine is one or more recovered DOS functions.  The records are
-; analysis/functions/film.md and menu.md, the references browser/tie-film.js
-; and tie-menu.js.
+; analysis/functions/film.md, menu.md and tech.md, the references
+; browser/tie-film.js, tie-menu.js, tie-flight.js and tie-tech.js.
 ;
 ; Calls: arguments in d0-d5/a0-a1, a result in d0; d0-d2/a0-a2 are scratch,
 ; everything else is kept.
 ;
 ;   TAP_ON      write every picture to TAP.LOG: tap.s
 ;   PACE_ON     write the time of every picture to PACE.LOG: tap.s
-;   LIVE_ON     with TAP_ON: the menu's mouse is a script, LIVE.RAW
+;   LIVE_ON     with TAP_ON: the mouse is a script, LIVE.RAW
+;   ROOM_ON     with TAP_ON or PACE_ON: no logo, INPUT.RAW goes to the third door
+;               and the room gets ROOM.RAW; only the room is recorded
+;   VIEWS_ON    with TAP_ON: the ships of VIEWS.RAW to TAP.LOG, and nothing else
 
         ifd     TAP_ON
         ifnd    LIVE_ON
@@ -69,6 +74,11 @@ _main:
         lea     replay,a1
         bsr     file_load
         endc
+        ifd     ROOM_ON
+        lea     room_input_name,a0
+        lea     room_replay,a1
+        bsr     file_load
+        endc
         ifd     LIVE_ON
         lea     live_name,a0
         lea     live,a1
@@ -81,23 +91,42 @@ _main:
         bsr     pointer_init
         bsr     standard_load
         tst.w   d0
-        beq.s   .bad
+        beq     .bad
+        ifnd    ROOM_ON
         lea     film_name,a0
         bsr     film_load
         tst.w   d0
-        beq.s   .bad
+        beq     .bad
+        endc
         ifd     TAP_ON
         bsr     tap_open
         endc
+        ifd     VIEWS_ON
+        bsr     menu_load
+        bsr     room_load
+        bsr     tap_views
+        bra     .done
+        endc
         bsr     hw_open
+        ifnd    ROOM_ON
         bsr     film_play
+        endc
         bsr     menu_load
         tst.w   d0
         beq.s   .unknown
 .menu   bsr     menu_play
+        ifd     ROOM_ON
+        bsr     room_visit
+        else
         ifnd    REPLAY
-        tst.w   d0                      ; a place: there is nothing behind it yet
-        beq.s   .menu
+        tst.w   d0
+        bne.s   .end
+        cmp.w   #150,menu_next          ; [D2F48]: the other doors have nothing
+        bne.s   .menu                   ; behind them yet
+        bsr     room_visit
+        bra.s   .menu
+.end
+        endc
         endc
         bsr     hw_close
         ifd     TAP_ON
@@ -172,6 +201,9 @@ file_load:
         include "draw.s"
         include "pointer.s"
         include "menu.s"
+        include "ship.s"
+        include "scan.s"
+        include "room.s"
         ifd     TAP_ON
         include "tap.s"
         else

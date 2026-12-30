@@ -13,6 +13,7 @@
  *
  *   var flight = new TIEFlight.Flight(memory, data, log);
  *   flight.draw();      // paints the view into the VGA's 64000 bytes at 0xA0000
+ *   flight.room(ship, a, b);     // the Tech Room's one ship: tie-tech.js
  *
  * log(name, a, b, ...) is called where work/dos_flight.py has its hooks, with
  * the same values, so that a frame can be compared step by step.
@@ -2370,7 +2371,63 @@
       }
     }
 
+    /* ------------------------------------------------------------- one ship */
+
+    /* DOS: 0x7975C, 0x7A438, 0x79DEC; record: tech.md#view
+     * The Tech Room's picture: one model, turned by a and b, before a camera
+     * that stands still; every component as it is from near by.  The room has
+     * its own colours for the ramps and puts them in the flight's place while
+     * it draws.  What is not the ship stays as it is. */
+    function room(ship, a, b) {
+      var RAMPS = 0xC191C + data, ramps = memory.slice(RAMPS, RAMPS + 0x2D0), d, far, count = -1, eye, q;
+      memory.copyWithin(RAMPS, 0xD0E1E + data, 0xD0E1E + data + 0x2D0);
+      log("view");
+      radius = g16(0xEB6AE);
+      surfaceOf = surface = single = 1; used = 0; marks = 0; track = g32(0xEBF0C); records = []; rows = new Array(H).fill(null);
+      look(0, 0x4000, 0, 0, 0, 0, 0);
+      cam.x = 0; cam.y = -0x800; cam.z = 0;
+      orient(0, a, b, 0);
+      head = ship + 2;
+      comps = head + 0x20 + 6 * u8(head + 0x1D);
+      wx = 0; wy = floor((u16(head + 0xA) << 8) / 200); wz = 0;
+      px = across(VX, wx, wy, wz); py = across(VY, wx, wy, wz); pz = across(VZ, wx, wy, wz);
+      d = [cam.x - wx << 1, cam.y - wy << 1, cam.z - wz << 1];   // w is seen from the camera already; the original takes it off again
+      far = d.map(function (v) { v >>= 16; return (v & 0x8000 ? -v : v) * 2 & 0xFFFF; });
+      do {
+        far = far.map(function (v) { return v >> 1; });
+        d = d.map(function (v) { return v >> 1; });
+        count += 1;
+      } while (far[0] || far[1] || far[2]);
+      d = d.map(s16);
+      eye = [s16(dot(R0[0], R0[1], R0[2], d[0], d[1], d[2])), s16(-dot(R1[0], R1[1], R1[2], d[0], d[1], d[2])),
+             s16(dot(R2[0], R2[1], R2[2], d[0], d[1], d[2]))];
+      q = comps - 6;                                          // the last and finest of its levels
+      parts(q + i16(q) + 2, eye, count - u8(head + 0x1E) & 31);
+      scan();
+      memory.set(ramps, RAMPS);
+    }
+    /* DOS: 0x79FD4; record: tech.md#view
+     * The components from the nearest to the farthest, as in `tree`, but each
+     * is drawn when it is reached, and the planes' normals are scaled too. */
+    function parts(node, eye, shift) {
+      var a, c, w, k;
+      for (;;) {
+        if (!i16(node + 0xC)) {
+          log("part");
+          c = comps + 64 * i16(node + 0xE);
+          mesh(meshFor(c + u16(c + 0x2C), pz), px, py, pz);
+          return;
+        }
+        w = [];
+        for (k = 0; k < 6; k += 1) { w[k] = i16(node + 2 * k) >> shift; }
+        a = s16(dot(w[0], w[1], w[2], s16(eye[0] - w[3]), s16(eye[1] - w[4]), s16(eye[2] - w[5]))) >= 0;
+        parts(node + i16(node + (a ? 0xC : 0xE)), eye, shift);
+        node += i16(node + (a ? 0xE : 0xC));
+      }
+    }
+
     this.draw = draw;
+    this.room = room;
   }
 
   global.TIEFlight = { Flight: Flight };

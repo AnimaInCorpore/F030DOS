@@ -20,18 +20,9 @@ find_resource:
         bne.s   .other
         lea     4(a0),a2
         move.l  a3,a1
-        moveq   #7,d0
-.letter move.b  (a2)+,d1
-        move.b  (a1)+,d2
-        bsr.s   .lower
-        exg     d1,d2
-        bsr.s   .lower
-        cmp.b   d1,d2
+        bsr.s   name_same
         bne.s   .other
-        tst.b   d1
-        beq.s   .found
-        dbra    d0,.letter
-.found  lea     16(a0),a0
+        lea     16(a0),a0
         move.l  d4,d0
         bra.s   .done
 .other  lea     16(a0,d4.l),a0
@@ -40,6 +31,22 @@ find_resource:
         sub.l   a0,a0
 .done   movem.l (sp)+,d3-d5/a3-a5
         rts
+
+; Whether two names of up to eight characters, a1 and a2, are the same: the Z flag.
+name_same:
+        moveq   #8-1,d0
+.letter move.b  (a2)+,d1
+        move.b  (a1)+,d2
+        bsr.s   .lower
+        exg     d1,d2
+        bsr.s   .lower
+        cmp.b   d1,d2
+        bne.s   .done
+        tst.b   d1
+        beq.s   .done
+        dbra    d0,.letter
+        cmp.b   d0,d0
+.done   rts
 .lower  cmp.b   #"A",d1
         blo.s   .same
         cmp.b   #"Z",d1
@@ -65,11 +72,10 @@ standard_load:
 
 ; DOS: 0xA5A00 ff.; record: film.md#load
 ; a0 = the film's name.  Returns 0 if something is missing or not supported.
-; It takes the place of the film before.
+; It takes the place of the film before, which can be kept: film_keep.
 film_load:
         movem.l d3-d5/a3-a6,-(sp)
         clr.w   actor_count
-        move.l  #pictures,picture_free
         move.l  #"FILM",d0
         bsr     find_resource
         move.l  a0,d0
@@ -196,6 +202,20 @@ film_rewind:
 .block  move.l  B_START(a0),B_AT(a0)
         lea     B_SIZE(a0),a0
 .next   dbra    d0,.block
+        rts
+
+; Target artefact: the film that is loaded, with its actors as they are, to a0;
+; and one that was kept there back again.  Each file is loaded once only.
+film_keep:
+        lea     film_now,a1
+        exg     a0,a1
+        bra.s   film_copy
+film_take:
+        lea     film_now,a1
+film_copy:
+        move.w  #FILM_SIZE/4-1,d0
+.copy   move.l  (a0)+,(a1)+
+        dbra    d0,.copy
         rts
 
 ; Target artefact: note a picture and prepare it, once if it is used twice.
@@ -365,7 +385,7 @@ operation:
         jmp     .table(pc,d2.w)
 .table  dc.w    .none-.table,.none-.table,.none-.table,.none-.table
         dc.w    .place-.table,.speed-.table,.layer-.table,.state-.table
-        dc.w    .rate-.table,.flag-.table,.none-.table,.clip-.table
+        dc.w    .rate-.table,.flag-.table,.second-.table,.clip-.table
         dc.w    .none-.table,.shown-.table
 .place  move.w  d1,A_X(a3)
         LE      6(a4),d1
@@ -406,6 +426,8 @@ operation:
         rts
 .flag   move.w  d1,A_FLAG(a3)
         rts
+.second move.w  d1,A_SECOND(a3)
+        rts
 
 ; DOS: 0x924BC; record: film.md#draw
 ; The highest layer first, at the back; equal ones keep their order.
@@ -433,8 +455,8 @@ actor_sort:
         rts
 
 ; DOS: 0x9F3C0, and 0x9FDC0 for the steps of a transition; record: film.md#frame
-; Returns whether a key ended it.  With `menu_on` the menu goes on after its
-; film's last frame until a place is chosen: menu.md#frame.
+; Returns whether a key ended it.  With `menu_on` the `scene`, the menu or a room,
+; goes on after its film's last frame until a place is chosen: menu.md#frame.
 film_play:
         movem.l d3-d4,-(sp)
         clr.w   frame
@@ -447,25 +469,34 @@ film_play:
         endc
         tst.b   menu_on
         beq.s   .film
-        bsr     menu_input
+        move.l  scene,a0
+        move.l  S_INPUT(a0),a0
+        jsr     (a0)
         move.w  frame,d0
         cmp.w   film_frames,d0
         bhs.s   .over
 .film   bsr     film_step
 .over   tst.b   menu_on
         beq.s   .sort
-        bsr     menu_update
+        move.l  scene,a0
+        move.l  S_UPDATE(a0),a0
+        jsr     (a0)
         tst.w   d0
         beq.s   .drawn                  ; the page is as it was
-        cmp.w   #2,frame
-        blo.s   .sort                   ; each page has all of it once
-        bsr     menu_draw
-        bra.s   .drawn
 .sort   tst.b   sort_new
         beq.s   .sorted
         sf      sort_new
         bsr     actor_sort
-.sorted bsr     draw_actors
+.sorted tst.b   menu_on
+        beq.s   .all
+        move.l  scene,a0
+        move.w  frame,d0
+        cmp.w   S_WHOLE(a0),d0
+        blo.s   .all                    ; each page has all of it once
+        move.l  S_DRAW(a0),a0
+        jsr     (a0)
+        bra.s   .drawn
+.all    bsr     draw_actors
 .drawn
         ifd     PACE_ON
         bsr     pace_ready
@@ -533,7 +564,17 @@ film_play:
         st      pointer_new
 .shown_before
         tst.w   menu_next
-        beq     .frame
+        bne.s   .done
+        subq.w  #1,late
+        bmi     .frame
+        move.l  scene,a0                ; a frame that goes by without a picture
+        move.l  S_INPUT(a0),a0
+        jsr     (a0)
+        move.l  scene,a0
+        move.l  S_UPDATE(a0),a0
+        jsr     (a0)
+        addq.w  #1,frame
+        bra.s   .shown_before
 .done   moveq   #0,d0
         bra.s   .end
 .key    moveq   #1,d0

@@ -1,7 +1,8 @@
 /*
  * TIE Fighter's film player as Z_TIE__.EXE runs it: the LucasArts logo
  * (LOGO.LFD, FILM logo_f) and what stands under the main menu (MAINMENU.LFD,
- * FILM mainmenu; the menu itself is tie-menu.js).
+ * FILM mainmenu; the menu itself is tie-menu.js) and in the Tech Room
+ * (BLUEPRNT.LFD, FILM blueprnt; the room is tie-tech.js).
  *
  * Every function here is one or more recovered DOS functions; the record is
  * analysis/functions/film.md.  Addresses are link addresses in Z_TIE__.EXE.
@@ -114,7 +115,7 @@
   function makeActor(find, type, title) {
     return {
       name: title, x: 0, y: 0, xf: 0, yf: 0, vx: 0, vy: 0, vxf: 0, vyf: 0,
-      state: 0, statef: 0, speed: 0, speedf: 0, layer: 0, shown: false, flag: 0,
+      state: 0, statef: 0, speed: 0, speedf: 0, layer: 0, shown: false, flag: 0, second: 0,
       clip: { l: 0, t: 0, r: WIDTH, b: HEIGHT },
       frames: type === "ANIM" ? animFrames(find(type, title)) : [find(type, title)],
       anim: type === "ANIM",
@@ -185,6 +186,7 @@
       case 7: o.state = a(0); o.statef = a(1); break;
       case 8: o.speed = a(0); o.speedf = a(1); break;
       case 9: o.flag = a(0); break;             // +5A, for callbacks only
+      case 10: o.second = a(0); break;          // +5C, the same
       case 11: o.clip = { l: a(0), t: a(1), r: a(2), b: a(3) }; break;
       case 13: o.shown = a(0) !== 0; break;
       default: refuse(b.type + " operation " + op);
@@ -281,7 +283,7 @@
     function draw() {
       canvas.fill(0);
       actors.forEach(function (o) {
-        if (o.shown) {
+        if (o.shown && !(o.hidden && o.hidden(o))) {
           drawDelt(canvas, o.frames[o.state], o.x, o.y, {
             l: Math.max(0, o.clip.l), t: Math.max(0, o.clip.t),
             r: Math.min(WIDTH, o.clip.r), b: Math.min(HEIGHT, o.clip.b)
@@ -301,7 +303,7 @@
         if (host) { host.input(frame); }
         if (frame < frames) { filmStep(frame); }
         if (host) { host.update(); }
-        actors.forEach(function (o) { if (o.step) { o.step(o); } });
+        actors.forEach(function (o) { if (o.step) { o.step(o, frame); } });
         if (sort) {                             // the highest layer is at the back
           actors.sort(function (a, b) { return b.layer - a.layer; });
           sort = false;
@@ -324,10 +326,17 @@
     };
     this.frames = frames;
     this.canvas = canvas;                       // the picture without the pointer
-    this.actor = function (title) {
-      return actors.filter(function (o) { return o.name.toLowerCase() === title; })[0];
+    this.actors = function (title) {
+      return actors.filter(function (o) { return o.name.toLowerCase() === title; });
     };
-    this.add = function (o) { actors.push(o); };
+    this.actor = function (title) { return this.actors(title)[0]; };
+    /* DOS: 0x910A8; record: film.md#load
+     * Before the first one that does not lie further back. */
+    this.add = function (o) {
+      var i = 0;
+      while (i < actors.length && o.layer < actors[i].layer) { i += 1; }
+      actors.splice(i, 0, o);
+    };
   }
 
   global.TIEFilm = { Film: Film, resources: resources, makeActor: makeActor, WIDTH: WIDTH, HEIGHT: HEIGHT,

@@ -1,6 +1,6 @@
 # The film player, for the LucasArts logo
 
-Updated 2026-12-30. The main menu plays on it: [menu.md](menu.md). DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE`, SHA-256
+Updated 2026-12-30. The main menu and the Tech Room play on it: [menu.md](menu.md), [tech.md](tech.md). DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE`, SHA-256
 `3ed63f4c40513e1a23a847359a3c8b8c6370ba956d49f2fa28147fa8d58f847f`.
 Addresses are link addresses: code from `0x10000`, data from `0xC0000`
 ([ztie.md](../ztie.md) §4). In DOSBox Staging DOS/4GW put the code `0x1EA000` and the data
@@ -47,8 +47,10 @@ The film's blocks become film objects with a type, the place of the next operati
 an actor or palette. New actors go into the actor list before those of the same layer
 (`0x910A8`), so **the later block is further back**. All are created hidden.
 
+An actor that a scene adds later (`0x910A8`) goes the same way: before the first one that does not lie further back.
+
 **Falcon:** `film.s` `film_load`. **Difference:** none that can be seen; a film with other block
-types is refused.
+types is refused. DOS loads a film each time; here the menu's and the room's stay in memory, `film_keep` and `film_take` exchange them.
 
 ## Frame
 
@@ -83,10 +85,11 @@ Dispatch `0xA8490` (VIEW), `0xA865C` (PLTT), `0xA8760` → `0xA8858` (actors), `
 The whole table is in [LFD.md](../LFD.md) §6b. The logo uses 4, 5, 6, 7, 8, 11, 13, 15 and 18, and
 sound operations.
 
-9 and 10 set two words of the actor that only a scene's callbacks read; the menu's film has a 9 without one.
+9 and 10 set two words of the actor, `+0x5A` and `+0x5C`, that only a scene's callbacks read. The menu's film has a 9 without one; the Tech Room
+knows its actors by 9 and numbers its three projectors with 10.
 
 **Falcon:** `film.s` `operation`. **Difference:** the sound operations do nothing (user decision: no
-sound in the first implementation); 10 is refused.
+sound in the first implementation).
 
 ## Motion
 
@@ -166,7 +169,7 @@ registration are not ported.
 ## Falcon
 
 Target: MC68030, supervisor mode, flat ST-RAM; vasm (Motorola syntax, `-m68030`, ELF) and vlink to a TOS
-program, `TIE.TOS`, 11,962 bytes with the menu, tested with 4 MB. It runs in the player's `TIECD` folder and
+program, `TIE.TOS`, 31,826 bytes with the menu and the Tech Room, tested with 4 MB. It runs in the player's `TIECD` folder and
 reads the logo from `RESOURCE\LOGO.LFD` and `RESOURCE\EMPIRE.LFD`.
 
 | Difference | Why | Kind |
@@ -182,18 +185,18 @@ compares it with the recording of DOS.
 
 | Hatari, 16 MHz, 4 MB | Pictures like DOS | Work for a film frame, mean / most | Frames 1 to 72 |
 |---|---|---|---|
-| VGA monitor | 105 of 105 | 42.8 ms / 60.4 ms | 1,481 ticks, DOS 1,479 |
-| RGB monitor | 105 of 105 | 43.8 ms / 66.0 ms | 1,480 ticks, DOS 1,479 |
+| VGA monitor | 105 of 105 | 43.0 ms / 57.7 ms | 1,480 ticks, DOS 1,479 |
+| RGB monitor | 105 of 105 | 43.6 ms / 62.3 ms | 1,480 ticks, DOS 1,479 |
 
 - Hatari: the patched one of F030Arcade, binary of 2026-12-28, SHA-256 `c01bdebf1a372a2a…`
   (sources at `bb1c5b80`), CPU and Videl contention cycle-exact. These are emulator times, not a Falcon's.
-- The first frame takes 165 to 171 ms, before anything is shown: both starfields are converted.
+- The first frame takes 160 to 166 ms, before anything is shown: both starfields are converted.
 - The closing fade takes 76 ticks, in DOS 77.
 
 ## Unproven
 
 - A real Falcon.
-- All films but `logo_f` and `mainmenu`. Operations 10, 12, 14, 16 and 17, flips, scale, transitions other than
+- All films but `logo_f`, `mainmenu` and `blueprnt`. Operations 12, 14, 16 and 17, flips, scale, transitions other than
   `(2, 2)` and `(2, 5)`, CUST blocks and sound: from the code only.
 - 524 of the 9,775 times lie at or beyond their film's frame count. They are never reached if a film
   ends at its count; not checked in DOS.

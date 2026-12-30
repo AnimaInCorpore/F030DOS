@@ -240,7 +240,9 @@ reassembles byte-identically (`reassembly.md`).
   `0x78520` replaces state 7 by 8, and the file is not on the CD (corrected 2026-12-30).
 - [x] **P5.3 The main menu** (state 110) **DONE 2026-12-30** for a new pilot: doors, sign,
   pointer and click as in DOS on all 130 pictures; `functions/menu.md`.
-- [ ] **P5.4 Behind the doors.** The registration (state 101, door 5) gives the menu its pilot, and
+- [ ] **P5.4 Behind the doors.** **The Tech Room** (state 150, door 3) **DONE 2026-12-30**: 1,129 pictures with all 66 ships as in
+  DOS, `functions/tech.md`. Heavy ships have no picture in every frame yet (95 of 80 ms in the mean, 269 at most): the DSP's first task.
+  Next: the registration (state 101, door 5) gives the menu its pilot, and
   the menu's other texts need one with a tour. Then the rooms that lead to a flight.
 - [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. **Recorded 2026-12-30:** 20 flights of
   the original, every pixel of the view explained (`work/dos_flight.py`, `renderer.md` §In flight).
@@ -251,7 +253,8 @@ reassembles byte-identically (`reassembly.md`).
 
 ## Suggested order (updated 2026-12-30)
 
-The trial of the two picture depths (P5.5) and P5.4 → P5.2, with the static work below
+The DSP program for the Tech Room's ship (`dsp-3d.md` §Order of work, step 4; it is also the flight's first step), the trial of the two
+picture depths (P5.5) and the rest of P5.4 → P5.2, with the static work below
 beside it. ~~The trace of a flight~~ is done and confirms the DSP plan; so is ~~the flight's reference in JavaScript~~. The CD driver decision is
 no longer needed for DOSBox Staging; it would only open QEMU and 86Box.
 

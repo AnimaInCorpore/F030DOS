@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The menu that is played, with a mouse that comes through the keyboard processor.
 
-    python work/falcon_mouse.py          about 45 s; Windows only
+    python work/falcon_mouse.py          about 75 s; Windows only
 
 work/falcon_film.py live hands its packets to TOS's mouse vector.  Here moves and
 a click are posted to the window of an own Hatari, without taking the focus or the
 real pointer (as UW2's translate/storm.py does), so they arrive as bytes at the
 ACIA.  Hatari's debugger writes the program's memory to a file every half second.
 The pointer has to stop at the upper edge and then reach door 3, whose sign and door
-follow, and the click has to bring the menu again.  Target artefact: no DOS
-counterpart.
+follow; the click has to bring the Tech Room, a click on its button the next ship, and
+one on its door the menu again.  Target artefact: no DOS counterpart.
 """
 import ctypes
 import os
@@ -21,8 +21,8 @@ import time
 
 import falcon_film as f
 
-FIRST, EVERY, SHOTS = 1260, 30, 26              # vertical blanks
-NAMES = "mouse_x", "menu_on", "sign_place", "frame", "menu_next", "sign"
+FIRST, EVERY, SHOTS = 1260, 30, 44              # vertical blanks
+NAMES = "mouse_x", "menu_on", "sign_place", "frame", "menu_next", "sign", "scene", "room_scene", "room_ship"
 
 
 def symbols(d):
@@ -71,12 +71,12 @@ def main():
         try:
             post = ctypes.windll.user32.PostMessageW
             post.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
-            x, y, h, end = 400, 400, None, time.time() + 80
+            x, y, h, end = 400, 400, None, time.time() + 100
 
             def move(dx, dy, times, keys=0):
                 nonlocal x, y
                 for _ in range(times):
-                    x, y = x + dx, y + dy
+                    x, y = min(max(x + dx, 2), size[2] - 3), min(max(y + dy, 2), size[3] - 3)   # in the window
                     post(h, 0x200, keys, (y & 0xFFFF) << 16 | x & 0xFFFF)
                     time.sleep(.008)
 
@@ -97,6 +97,7 @@ def main():
                 row = dict(x=get("mouse_x", ">h"), y=struct.unpack_from(">h", ram, start + at["mouse_x"] + 2)[0],
                            menu=get("menu_on", ">B") != 0, frame=get("frame", ">H"),
                            door=0 if not place else struct.unpack_from(">H", ram, place + 8)[0] // 4,
+                           room=get("scene", ">I") == start + at["room_scene"], ship=get("room_ship", ">H"),
                            sign=struct.unpack_from(">H", ram, get("sign", ">I") + 26)[0] if get("sign", ">I") else 0)
                 rows.append(row)
                 print(i, row, flush=True)
@@ -104,29 +105,44 @@ def main():
 
             shot(0)
             h = window(p.pid)
+            size = (ctypes.c_long * 4)()
+            ctypes.windll.user32.GetClientRect(ctypes.c_void_p(h), size)
             move(0, 0, 1)
             shot(1)
             move(-6, -6, 90)                    # against the edge
             edge = shot(3)["y"]
-            for i in range(5, SHOTS - 6, 2):    # towards door 3 at 240,77, by what the snapshot says
-                r = shot(i)
-                dx, dy = 240 - r["x"], 77 - r["y"]
-                if abs(dx) < 12 and abs(dy) < 8:
-                    break
-                n = max(1, max(abs(dx), abs(dy)) // 8)
-                move(round(dx / n), round(dy / n), n)
-            over = shot(i + 1)
-            post(h, 0x201, 1, y << 16 | x)
-            time.sleep(.15)
-            post(h, 0x202, 0, y << 16 | x)
-            after = [shot(k) for k in range(i + 2, i + 5)]
+            i = 5
+
+            def click(to_x, to_y, near=(12, 6)):    # there by what the snapshots say; the one before and those after
+                nonlocal i
+                while True:
+                    r = shot(i)
+                    i += 2
+                    dx, dy = to_x - r["x"], to_y - r["y"]
+                    if abs(dx) < near[0] and abs(dy) < near[1]:
+                        break
+                    n = max(1, max(abs(dx), abs(dy)) // 8)
+                    move(round(dx / n), round(dy / n), n)
+                there = shot(i - 1)
+                post(h, 0x201, 1, y << 16 | x)
+                time.sleep(.15)
+                post(h, 0x202, 0, y << 16 | x)
+                i += 3
+                return there, [shot(k) for k in range(i - 3, i)]
+
+            over, room = click(240, 77)
+            _, ship = click(279, 157)
+            move(6, 0, 90)                      # to the right edge: then there is a way to the left
+            _, after = click(40, 72, (40, 40))    # the door is large
         finally:
             p.terminate()
             p.wait()
             for old in d.glob("m*.bin"):
                 old.unlink()
-    good = edge == 0 and over["door"] == 3 and over["sign"] == 1 and any(a["frame"] < over["frame"] and a["menu"] for a in after)
-    print("the mouse of the played menu:", "the edge, door 3 with its sign, the click and the menu again" if good else "NOT as expected")
+    good = (edge == 0 and over["door"] == 3 and over["sign"] == 1 and room[-1]["room"] and room[-1]["ship"] == 0
+            and ship[-1]["ship"] == 1 and after[-1]["menu"] and not after[-1]["room"])
+    print("the mouse of the program that is played:", "the edge, door 3 with its sign, the room, its next ship, its door "
+          "and the menu again" if good else "NOT as expected")
     sys.exit(not good)
 
 

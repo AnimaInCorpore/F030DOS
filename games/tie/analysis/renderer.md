@@ -135,8 +135,10 @@ Offsets in the payload:
 - **Mesh:** u8 kind (0x83 with a face BSP, 0x81 without), reference flag, vertices, edges, faces; a colour for
   each face; box; vertices, then their normals, three i16 each; faces {normal, i16 offset of its data from here};
   face data; face BSP, 3 bytes a face; marks, a count and 3 bytes each.
-- **Face data**, 2n + 4 bytes: flags (bits 0 to 5 n, 0x40 Gouraud, 0x80 two-sided), two bytes, then vertex and
-  edge in turn, and the first vertex again. A line (n = 2) is {flags, u16 width, vertex, vertex, edge}.
+- **Face data**, 2n + 4 bytes: flags (bits 0 to 5 n, 0x40 Gouraud, 0x80 two-sided), n times vertex and edge, the first vertex again,
+  a byte, the second vertex again, which marks at that corner need ([flight.md](functions/flight.md#marks); in every face of all
+  records, `ship.py audit`). ~~"two bytes, then vertex and edge in turn, and the first vertex again"~~ (before 2026-12-30) cut the same bytes
+  so that the polygon began at its second vertex. A line (n = 2) is {flags, u16 width, vertex, vertex, edge}.
 
 Corrected 2026-12-30: `LFD.md` §6c said vertices "are **not** stored as one flat `i16` triple array in model
 space". They are, for each mesh. The scan had missed them because of the `0x7Fxx` words.

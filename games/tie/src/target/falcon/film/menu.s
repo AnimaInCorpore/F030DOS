@@ -26,28 +26,23 @@ places: PLACE   82,64,128,90,2,160,$2a
         PLACE   130,86,168,106,7,130,$29
 places_end:
 
+menu_scene:
+        dc.l    menu_input,menu_update,menu_draw
+        dc.w    2,$1000
+
 ; DOS: 0x70820; record: menu.md#setup
 ; Returns 0 if something is missing or not supported.
 menu_load:
         movem.l d3-d4/a3-a4,-(sp)
-        move.l  #"FONT",d0
         lea     font_name,a0
-        bsr     find_resource
-        move.l  a0,d0
+        lea     big_font,a1
+        bsr     font_load
+        tst.w   d0
         beq     .no
-        LE      (a0)+,d0                ; 0x9CB9C; record: menu.md#font
-        move.w  d0,font_first
-        LE      (a0)+,d3
-        move.w  d3,font_count
-        LE      (a0)+,d0
-        cmp.w   #16,d0                  ; a word for each line of a letter
-        bne     .no
-        LE      (a0)+,d0
-        move.w  d0,font_height
-        addq.l  #4,a0
-        move.l  a0,font
-        add.w   d3,a0
-        move.l  a0,font_glyphs
+        lea     big_font,a0
+        bsr     font_use
+        tst.w   font_wide
+        beq     .no                     ; text_draw needs a word for each line
         move.l  #"TEXT",d0
         lea     text_name,a0
         bsr     find_resource
@@ -60,20 +55,11 @@ menu_load:
         lea     door_names,a3
         lea     doors,a4
         moveq   #DOORS-1,d3
-.door   lea     actors,a1               ; 0x91680: an actor by its name
-        move.w  actor_count,d4
-.find   subq.w  #1,d4
-        bmi.s   .no
-        move.l  A_NAME(a1),a0
-        move.l  (a0)+,d0
-        cmp.l   (a3),d0
-        bne.s   .other
-        move.l  (a0),d0
-        cmp.l   4(a3),d0
-        beq.s   .found
-.other  lea     A_SIZE(a1),a1
-        bra.s   .find
-.found  move.l  a1,(a4)+
+.door   move.l  a3,a0
+        lea     actors,a1
+        bsr.s   actor_find
+        beq.s   .no
+        move.l  a1,(a4)+
         addq.l  #8,a3
         dbra    d3,.door
         lea     sign_name,a0
@@ -83,10 +69,35 @@ menu_load:
         move.l  d0,a0
         move.l  #sign_paint,A_PAINT(a0)
         bsr.s   under_make
+        lea     menu_film,a0
+        bsr     film_keep
         moveq   #1,d0
         bra.s   .end
 .no     moveq   #0,d0
 .end    movem.l (sp)+,d3-d4/a3-a4
+        rts
+
+; DOS: 0x91680; record: menu.md#setup
+; a0 = eight characters, a1 = the actor to begin with: the first of that name in
+; a1, or the Z flag if there is none.
+actor_find:
+        move.w  actor_count,d0
+        mulu.w  #A_SIZE,d0
+        add.l   #actors,d0
+        cmp.l   d0,a1
+        bhs.s   .none
+        move.l  A_NAME(a1),a2
+        move.l  (a2)+,d0
+        cmp.l   (a0),d0
+        bne.s   .other
+        move.l  (a2),d0
+        cmp.l   4(a0),d0
+        beq.s   .found
+.other  lea     A_SIZE(a1),a1
+        bra.s   actor_find
+.found  moveq   #1,d0
+        rts
+.none   moveq   #0,d0
         rts
 
 ; Target artefact: main-1 and main-2, the first two actors, as a page.
@@ -125,6 +136,7 @@ menu_draw:
         sub.w   page,d0
         lea     pages,a0
         move.l  (a0,d0.w*4),a4
+        move.l  #dirty,map_now
         bsr.s   dirty_clear
         move.w  menu_changed,d7
         move.w  menu_before,d0
@@ -191,15 +203,16 @@ box_restore:
         movem.l (sp)+,d6/a3
         rts
 
-; What an actor has in the groups that are made again.  a0 = its picture,
-; a1 = actor, a4 = page
+; What an actor has in the groups that are made again: `map_now` has a mark for
+; each.  a0 = its picture, a1 = actor, a4 = page, which is kept
 delt_over:
         move.w  A_CACHED(a1),d4
         moveq   #0,d5
         move.w  2(a0),d5
+        add.w   A_Y(a1),d5
         mulu.w  #WIDTH,d5
         move.l  A_CACHE(a1),a0
-        lea     dirty,a5
+        move.l  map_now,a5
         bra.s   .next
 .group  moveq   #0,d0
         move.w  (a0)+,d0
@@ -236,7 +249,12 @@ delt_over:
 ; DOS: 0x70820 after the loading; record: menu.md#setup
 ; Returns whether a key ended it; otherwise menu_next is the state to go to.
 menu_play:
+        lea     menu_film,a0
+        bsr     film_take
         bsr     film_rewind
+        lea     big_font,a0
+        bsr     font_use
+        move.l  #menu_scene,scene
         lea     doors,a0
         moveq   #DOORS-1,d0
 .door   move.l  (a0)+,a1
@@ -254,12 +272,17 @@ menu_play:
         move.l  #190<<16+100,mouse_x    ; 0x7082A
         ifd     REPLAY
         move.l  replay,replay_at
+        move.l  replay+4,replay_end
         endc
         st      menu_on
         bsr     film_play
         sf      menu_on
         sf      pointer_on
         st      pointer_new
+        move.w  d0,-(sp)
+        lea     menu_film,a0
+        bsr     film_keep
+        move.w  (sp)+,d0
         rts
 
 ; DOS: 0x8F5A8; record: menu.md#input
@@ -271,7 +294,7 @@ mouse_take:
         move.l  (a0)+,d0
         move.b  1(a0),d1
         addq.l  #2,a0
-        cmp.l   replay+4,a0
+        cmp.l   replay_end,a0
         bhs.s   .last
         move.l  a0,replay_at
 .last   move.l  d0,mouse_x
@@ -301,15 +324,19 @@ mouse_take:
         rts
         endc
 
-; DOS: 0xAB5A8, 0xABC00, and 0x70CC0 for the place; record: menu.md#input, #places
-; A place where the button went down keeps the pointer until it is up again.
-menu_input:
-        movem.l d3-d4,-(sp)
+; DOS: 0xAB5A8, 0xABC00; record: menu.md#input
+; a0 = places, a1 = their end.  Returns the one that has the pointer in a0, or 0,
+; and in d0 what happens to it: 1 the button went down, 2 it is held, 3 it is up
+; again.  A place where the button went down keeps the pointer until then.
+place_take:
+        movem.l d3-d4/a3-a4,-(sp)
+        move.l  a0,a3
+        move.l  a1,a4
         ifd     LIVE_ON
         bsr     live_send
         endc
         bsr     mouse_take
-        moveq   #0,d4                   ; the event: 1 down, 2 held, 3 up
+        moveq   #0,d4
         tst.b   d1
         beq.s   .open
         moveq   #1,d4
@@ -328,7 +355,7 @@ menu_input:
         moveq   #0,d4                   ; not over what was pressed
 .search move.w  d0,d1                   ; y
         swap    d0                      ; x
-        lea     places,a0
+        move.l  a3,a0
 .place  cmp.w   (a0),d0
         blt.s   .next
         cmp.w   2(a0),d1
@@ -338,18 +365,32 @@ menu_input:
         cmp.w   6(a0),d1
         blt.s   .over
 .next   lea     PLACE_SIZE(a0),a0
-        cmp.l   #places_end,a0
+        cmp.l   a4,a0
         blo.s   .place
+        sub.l   a0,a0
         bra.s   .done
 .held   move.l  d3,a0
 .over   cmp.w   #1,d4
         bne.s   .kept
         move.l  a0,place_held
 .kept   cmp.w   #3,d4
-        bne.s   .show
+        bne.s   .done
         clr.l   place_held
+.done   move.w  d4,d0
+        movem.l (sp)+,d3-d4/a3-a4
+        rts
+
+; DOS: 0x70CC0; record: menu.md#places
+menu_input:
+        lea     places,a0
+        lea     places_end,a1
+        bsr     place_take
+        move.l  a0,d1
+        beq.s   .done
+        cmp.w   #3,d0
+        bne.s   .show
         move.w  10(a0),menu_chosen
-.show   move.w  8(a0),d0                ; 0x70CC0: the door opens, the sign shows
+.show   move.w  8(a0),d0                ; the door opens, the sign shows
         lea     doors,a1
         move.l  (a1,d0.w),a1
         move.w  #1,A_FLAG(a1)
@@ -360,8 +401,7 @@ menu_input:
         move.l  a0,sign_place
         clr.l   A_KEY(a1)               ; its picture is another
         st      sign_new
-.done   movem.l (sp)+,d3-d4
-        rts
+.done   rts
 
 ; DOS: 0x70DD4 (the chosen place), 0x70FF8 (a door), 0x70E14 (the sign);
 ; record: menu.md#places, #doors, #sign
@@ -410,22 +450,45 @@ menu_update:
         movem.l (sp)+,d3-d4
         rts
 
-; DOS: 0x70E78, 0x9D874, 0x9ADFC; record: menu.md#sign
+; DOS: 0xA2570; record: menu.md#text
+; Line d0 of the first block of TIETEXT0's texts, in a0.
+text_line:
+        move.l  texts,a0
+        addq.l  #4,a0
+        bra.s   .count
+.line   tst.b   (a0)+
+        bne.s   .line
+.count  dbra    d0,.line
+        rts
+
+; DOS: 0x70E78, 0x9ADFC; record: menu.md#sign
 ; a1 = the sign, a4 = the canvas with its picture, which covers its box: the
 ; text into the middle of it, twice.
 sign_paint:
-        movem.l d3-d5/a2-a3,-(sp)
-        move.l  A_PICTURES(a1),a0
-        move.l  (a0),a2                 ; the box: left, top, right, bottom
+        move.l  a3,-(sp)
         move.l  sign_place,a0
         move.w  12(a0),d0
-        move.l  texts,a3                ; 0xA2570: its first block of lines
-        addq.l  #4,a3
-        bra.s   .count
-.line   tst.b   (a3)+
-        bne.s   .line
-.count  dbra    d0,.line
+        bsr.s   text_line
+        move.l  a0,a3
+        bsr.s   sign_middle
+        lea     WIDTH+1(a1),a1
+        moveq   #16,d0
         move.l  a3,a0
+        bsr     text_draw
+        lea     -WIDTH-1(a1),a1
+        moveq   #15,d0
+        move.l  a3,a0
+        bsr     text_draw
+        move.l  (sp)+,a3
+        rts
+
+; DOS: 0x9D874; record: menu.md#text
+; a0 = a text, a1 = actor, a4 = the canvas with its picture: returns in a1 the
+; place in the canvas where the text is in the middle of the picture's box.
+sign_middle:
+        movem.l d3-d4/a2,-(sp)
+        move.l  A_PICTURES(a1),a2
+        move.l  (a2),a2                 ; left, top, right, bottom
         bsr     text_width
         move.w  4(a2),d3
         addq.w  #1,d3
@@ -442,15 +505,46 @@ sign_paint:
         mulu.w  #WIDTH,d4
         lea     (a4,d4.l),a1
         add.w   d3,a1
-        lea     WIDTH+1(a1),a1
-        moveq   #16,d0
-        move.l  a3,a0
-        bsr.s   text_draw
-        lea     -WIDTH-1(a1),a1
-        moveq   #15,d0
-        move.l  a3,a0
-        bsr.s   text_draw
-        movem.l (sp)+,d3-d5/a2-a3
+        movem.l (sp)+,d3-d4/a2
+        rts
+
+; DOS: 0x9CB9C; record: menu.md#font
+; a0 = a font's name, a1 = where it is noted; returns 0 if it is not there or not
+; supported.
+font_load:
+        move.l  a1,-(sp)
+        move.l  #"FONT",d0
+        bsr     find_resource
+        move.l  (sp)+,a1
+        move.l  a0,d0
+        beq.s   .no
+        LE      (a0)+,d0
+        move.w  d0,FONT_FIRST(a1)
+        LE      (a0)+,d1
+        move.w  d1,FONT_COUNT(a1)
+        LE      (a0)+,d0                ; the bits of a line of a letter
+        lsr.w   #4,d0
+        move.w  d0,FONT_WIDE(a1)
+        subq.w  #1,d0
+        bhi.s   .no
+        LE      (a0)+,d0
+        move.w  d0,FONT_HEIGHT(a1)
+        addq.l  #4,a0
+        move.l  a0,(a1)
+        add.w   d1,a0
+        move.l  a0,FONT_GLYPHS(a1)
+        moveq   #1,d0
+        rts
+.no     moveq   #0,d0
+        rts
+
+; Target artefact: a0 = the font for the next texts.
+font_use:
+        lea     font,a1
+        move.l  (a0)+,(a1)+
+        move.l  (a0)+,(a1)+
+        move.l  (a0)+,(a1)+
+        move.l  (a0)+,(a1)+
         rts
 
 ; DOS: 0x9D4D0; record: menu.md#font

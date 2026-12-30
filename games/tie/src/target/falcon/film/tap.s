@@ -1,5 +1,6 @@
 ; The recorders of a test build; work/falcon_film.py reads what they write.
-; Its menu gets the input that DOS had: INPUT.RAW, x, y and button of each frame.
+; Its menu gets the input that DOS had: INPUT.RAW, x, y and button of each frame,
+; and so does the Tech Room: ROOM.RAW.
 ; Target artefact: nothing of this is in the program that is played.
 
         ifd     TAP_ON
@@ -25,6 +26,12 @@ tap_close:
         rts
 
 tap:
+        ifd     ROOM_ON
+        cmp.l   #room_scene,scene
+        beq.s   .wanted
+        rts
+.wanted
+        endc
         movem.l d0-d4/a0-a3,-(sp)
         move.l  ticks,d4
 .wait   move.b  base_new,d0
@@ -63,6 +70,61 @@ tap:
         move.l  d4,ticks
         movem.l (sp)+,d0-d4/a0-a3
         rts
+
+        ifd     VIEWS_ON
+; The ships of VIEWS.RAW, each three words: its number and the two angles.  For
+; each a word, 1 if it could be drawn, and the window's pixels, 0 where it is not.
+tap_views:
+        movem.l d3-d5/a3-a4,-(sp)
+        lea     views_name,a0
+        lea     views,a1
+        bsr     file_load
+        move.l  views,a4
+        bra     .next
+.view   move.w  (a4)+,room_ship
+        bsr     ship_take
+        moveq   #1,d0
+        and.b   ship_good,d0
+        move.w  d0,view_result
+        movem.w (a4)+,d0-d1
+        bsr     ship_draw
+        lea     view_picture,a2
+        move.w  #VIEW_W*VIEW_H/2-1,d0
+.clear  clr.w   (a2)+
+        dbra    d0,.clear
+        lea     covers,a0
+        lea     chunky+CHUNKY_X,a1
+        lea     view_picture,a2
+        move.w  #VIEW_H-1,d5
+.line   move.l  a0,a3
+.run    move.w  (a3)+,d0
+        bmi.s   .covered
+        move.w  (a3)+,d1
+        cmp.w   d0,d1
+        ble.s   .bad                    ; a part of the line that is none
+        cmp.w   #VIEW_W,d1
+        bhi.s   .bad
+.pixel  move.b  (a1,d0.w),(a2,d0.w)
+        addq.w  #1,d0
+        cmp.w   d1,d0
+        blo.s   .pixel
+        bra.s   .run
+.bad    move.w  #$bad,view_result
+.covered
+        lea     COVER_SIZE(a0),a0
+        lea     CHUNKY_W(a1),a1
+        lea     VIEW_W(a2),a2
+        dbra    d5,.line
+        pea     view_result
+        move.l  #2+VIEW_W*VIEW_H,-(sp)
+        move.w  tap_file,-(sp)
+        GEMDOS  $40,12
+.next   cmp.l   views+4,a4
+        blo     .view
+        bsr     tap_close
+        movem.l (sp)+,d3-d5/a3-a4
+        rts
+        endc
 
         ifd     LIVE_ON
 ; The mouse packets of this frame, handed to TOS's mouse vector as its keyboard
@@ -119,17 +181,26 @@ pace_begin:
 pace_ready:
         moveq   #1,d0
         bra.s   pace_note
+        ifd     ROOM_ON
+pace_part:
+        moveq   #3,d0
+        bra.s   pace_note
+pace_load:
+        moveq   #4,d0
+        bra.s   pace_note
+        endc
 pace_shown:
         moveq   #2,d0
 pace_note:
-        movem.l d1-d2/a0,-(sp)
+        movem.l d1-d2/a0-a1,-(sp)
         lea     pace_log,a0
         add.l   pace_at,a0
         move.w  d0,(a0)+
         move.w  frame,d1
         tst.b   menu_on
         beq.s   .film
-        add.w   #$1000,d1
+        move.l  scene,a1
+        add.w   S_PACE(a1),d1
 .film   move.w  d1,(a0)+
         move.l  ticks,(a0)+
 .again  move.l  raw_ticks,d1
@@ -140,7 +211,7 @@ pace_note:
         move.l  d1,(a0)+
         move.l  d2,(a0)+
         add.l   #16,pace_at
-        movem.l (sp)+,d1-d2/a0
+        movem.l (sp)+,d1-d2/a0-a1
         rts
 
 pace_write:
