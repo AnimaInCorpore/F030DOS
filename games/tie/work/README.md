@@ -67,10 +67,13 @@ All output goes to `build/` (gitignored): recordings and listings of the origina
 |---|---|---|
 | the game running in DOSBox Staging, screens sampled | `python work/dos_oracle.py boot --seconds 60` (`--sound none` or `sb16`, `--keep`; `stop boot`) | `analysis/qemu-boot.md` §DOSBox Staging |
 | `build/dos/capture/logo.bin`, `.json`: every picture the logo presents | `python work/dos_capture.py logo` | `analysis/functions/film.md` |
+| `build/dos/capture/menu.bin`, `.json`: the menu's pictures, the input it took and the pilot, with a tour of the doors and a click | `python work/dos_capture.py menu --seconds 100` | `analysis/functions/menu.md` |
 | `build/dos/capture/logo.times.json` | `python work/dos_capture.py logo --times` | same |
 | listing of the 32-bit image with fixups applied and strings and modules named | `python work/lin.py dis\|fn\|xref\|calls\|str …` | its docstring |
-| the reference against the recording | `node work/film_check.mjs` | `analysis/functions/film.md` |
-| the Falcon program, its check and its times | `python work/falcon_film.py build\|check\|pace\|play [--monitor rgb]` | same |
+| the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` | `analysis/functions/film.md`, `menu.md` |
+| the Falcon program, its check, the menu with a mouse, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb]` | same |
+| the program that is played, moves and a click through Hatari's window (Windows, about 45 s) | `python work/falcon_mouse.py` | `analysis/functions/menu.md` |
+| `SHIP`: check of every record, sizes, and what a ship covers on the screen | `python work/ship.py audit\|count\|cover` | `analysis/renderer.md`, `dsp-3d.md` |
 
 ## Reassembly ratchet (P4.2)
 

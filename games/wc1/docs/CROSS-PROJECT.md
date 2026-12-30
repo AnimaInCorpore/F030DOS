@@ -1632,6 +1632,23 @@ disagree by construction. *(CMN, 2026-10-07.)*
   pixels with a mask, and again only when picture, x or side clipping changes, a frame takes 42.4 ms
   on average and 62.1 at most, of 80. Hatari only (F030Arcade's patched build of 2026-12-28).
   Evidence: TIE `src/target/falcon/film/draw.s`.
+- **Redraw a still scene from a finished background, for two changes at a time.** TIE's menu fills the
+  screen from two pictures and changes a door or a sign. Drawing all of it took 71.3 ms and at most
+  91 of 80. Keep the background as a page, copy the 16-pixel groups under a changed box from it and draw what
+  lies above them again: 22.0 ms, 56.1 at most. With two pages the change before this one has to be drawn again
+  as well. Hatari only. Evidence: TIE `src/target/falcon/film/menu.s`, `draw.s`.
+- **Let the vertical blank own the mouse pointer.** Put it on the page that is shown, keep what is under it, take it off
+  before the pages change. It never gets into a page that is being drawn and moves at the monitor's rate over a
+  scene of 12.5 pictures a second. Evidence: TIE `src/target/falcon/film/pointer.s`.
+- **Record the input that the game took, beside its pictures.** Not what was sent: what its mouse routine
+  handed to the frame. The reference and the port replay exactly that and must show the same pictures, so
+  an animation that depends on the pointer becomes a test. Prove the port's own mouse code separately, first with packets
+  at TOS's mouse vector, then with moves posted to the emulator's window. Evidence: TIE `work/dos_capture.py`,
+  `work/menu_check.mjs`, `work/falcon_film.py`, `work/falcon_mouse.py`.
+- **A value outside the box can be a code.** A scan for vertices inside each model's bounding box found only fragments in TIE's
+  ships, and the note said they were not flat arrays. They are; `0x7Fxx` repeats an earlier coordinate. The routine that
+  multiplies them showed it in minutes, and then all 7,995 meshes and every box agreed. Evidence: TIE
+  `analysis/renderer.md`, `work/ship.py`.
 - **One log format for the original and the port.** The Falcon test build writes the same records,
   and one checker runs the reference against either. Let the reference take its clock from the
   recording, and let it decide only deadlines that both reached within a few ticks. Read the
@@ -2956,6 +2973,8 @@ place where any function can be watched on the target. Hatari only. Evidence: UW
 - **Test input through the real device's path, while everything else is busy.** All of UW2's scripts put their keys and moves behind the keyboard's interrupt handler, and none could show that a mouse moved while the music played left keys held down for good.
   The sound's next 16 ms went to the DSP with all interrupts shut out, now and then for longer than the 1.3 ms that a byte of the keyboard processor waits. One of a mouse packet's three was lost and its way read as a key.
   Send while the keyboard may interrupt, with a flag that keeps the timer's other work out. In the handler look at the overrun bit, wait for a pause and release every key. Test with a flood of moves posted to the emulator's window, and compare the scan codes that arrive with those sent. Count the bytes the chip reports as lost, and the program counter then, in every situation of the game: that found a second such place, a single register write of the music, that walking alone had not shown. *(UW2 `translate/rt/falcon/host.s`, `translate/storm.py`, 2026-12-29.)*
+- **Measure speed at places chosen at random, not only at your own six.** UW2's record said "6 to 12 views a second in most places, 3 in one cave". 132 random places on all levels gave a median of 7.2 and a quarter below 6. Then look at each odd figure: some were a change of level or a creature's blow, not a slow view.
+  Fix the clock the game's random numbers begin with, or two runs of the same place are two different walks. *(UW2 `translate/survey.py`, 2026-12-30.)*
 - **Let a script play with a player's means as well.** Carried from place to place it proves the story's code; on foot, with clicks at what the screen shows, it meets doors, fights, sleep, death and the way back from the main menu. The fault above came out there, and only there.
 - **A lockstep test does not see waiting time, so look at every odd picture until it is explained.** One black picture among 55 of a UW2 session on the Falcon turned out to be 3.4 s of copying byte by byte after each conversation, 0.3 s in DOS, in a program that agreed with DOS in every write. A first profile, taken a moment too early, had shown only waiting.
 - **Locals the program never sets have a usual value.** Mark them unset in the harness, count what the original finds

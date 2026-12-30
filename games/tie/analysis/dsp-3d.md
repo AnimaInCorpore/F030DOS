@@ -1,0 +1,93 @@
+# What the DSP can do for the 3D view
+
+2026-12-30. An assessment before any 3D code of this port exists. Three kinds of statement are kept apart:
+**measured** (by a script here or by a sibling port, in Hatari unless a real Falcon is named), **read** (from the
+DOS code, [renderer.md](renderer.md)) and **inferred**.
+
+**Answer (inferred):** the DSP should take everything between the model and the list of spans: transform, back
+faces, light, projection, edges, hidden surfaces. The 68030 and the blitter fill the spans. That fits TIE Fighter better
+than its textured siblings, because its faces have one colour or a ramp of 16 and no texture to fetch.
+
+## What the original asks for
+
+Read: each visible pixel once, faces flat or Gouraud, no textures, stars as dots, sprites for effects, a cockpit
+as a mask. Measured, `python work/ship.py cover` (mean of twelve directions, 320×200, box of the ship so many
+pixels long):
+
+| Front faces / pixels / runs | 30 | 80 | 160 | 300 |
+|---|---|---|---|---|
+| XWING | 46 / 164 / 71 | 46 / 1,188 / 229 | 47 / 5,110 / 508 | 47 / 18,549 / 857 |
+| TIEFTR | 22 / 731 / 117 | 23 / 5,296 / 365 | 23 / 21,704 / 769 | 25 / 48,960 / 902 |
+| ISD | 118 / 145 / 65 | 120 / 1,049 / 250 | 122 / 4,464 / 594 | 125 / 16,282 / 1,097 |
+
+These are the finest meshes; the game takes coarser ones far away. **A distant ship costs vertices and faces, a near
+one pixels.** An X-wing of 80 pixels has 130 vertices for 1,188 pixels.
+
+What the DSP saves there (inferred): nine multiplications a vertex, a division pair, a dot product a face or normal and
+the edge setup are what its parallel multiply-accumulate is made for. A 68030 without a coprocessor needs 28 to 44 cycles for each `muls.w`
+or `muls.l`, so 130 vertices are about 2 ms in multiplications alone, for one ship of up to 120 objects.
+
+## What the siblings show
+
+| Port | Work of the DSP | Measured |
+|---|---|---|
+| F030TREX `chase`, a space battle | transform, back faces, order by depth, hidden pixels with a bit a pixel, spans | 256×136, 16-bit: 48.7 ms mean, 165 most; 16.3 pictures a second shown. From a seat, with the cockpit as a mask: 53.5 and 55.3 ms |
+| F29 | matrices, transform, near plane, projection, BSP, edge table; the 68030 starts the blitter for each line | 320×240, 16-bit: 25 a second with sixteen small objects, 11.6 with one large one |
+| Underworld | the same as the chase, for textured walls | 176×112: 1.49 µs a pixel, 2.2 µs a span, 23.5 µs a triangle that shows |
+| Underworld II | spans | 16.6 cycles a 16-bit pixel through the host port, 5.7 for filling |
+| Comanche | the terrain's columns | 415 to 177 ms a picture |
+
+- All of these are Hatari figures of the ports' own documents. On a real Falcon only an older F030TREX renderer was timed: 952 ms where
+  the emulator of that time said 461.7.
+- F29's conclusion is the one to remember: "Fill cost dominates, not object count."
+- The chase is the nearest relative: ships in front of stars, seen from a cockpit. Its textures are what costs most; TIE has none.
+
+## Proposed split
+
+| Stage | Where | Why |
+|---|---|---|
+| Objects: distance, pyramid, choice of mesh | 68030 | few numbers, many pointers |
+| Transform, back faces, light, projection | DSP | multiplications; the meshes of a mission can stay in its memory if they fit (to be counted) |
+| Order | both: components by the 68030 with the BSP in the record, faces by the DSP with the BSP in the mesh | the exact test of the original (`0x1BBF4`) follows pointers and is not read yet |
+| Hidden surfaces, cockpit | DSP, front to back with a bit a pixel, the cockpit set first | proven in the chase, and it writes every pixel once like the original |
+| Spans to the 68030 | host port, {place, length, colour, step} | a few words a span, not the pixels |
+| Flat fill | 68030 for short runs, blitter for long ones | 5.7 against 16.6 cycles a pixel |
+| Gouraud fill | 68030, from a ramp | needs a trial: 77 % of all faces are Gouraud |
+| Stars, sprites, instruments | 68030 | dots and bitmaps |
+
+**Rough size (inferred, not a promise):** three ships of 80 pixels and one of 160 are about 9,000 pixels and 1,200 runs. With
+Underworld's costs, which include texels, that is 13 ms and 3 ms, plus 23.5 µs for each of about 185 faces, 4 ms. So 20 ms
+and the picture's fixed costs: clearing, stars, cockpit. A TIE at 300 pixels alone is 73 ms at those costs, where a plain fill would take 17.
+
+## The open choice: depth of the picture
+
+| | 256 colours, planar | 16-bit |
+|---|---|---|
+| Like the original | exact, and the palette effects work | colours like it, palette effects must be made again |
+| Bytes at 320×200 | 64,000 | 128,000 |
+| A pixel | shared by eight planes, so short runs and Gouraud need a chunky buffer and a conversion | one word |
+| In the siblings | no port fills polygons like this | all of the ports above |
+
+Recommended (inferred): **16-bit for the flight view**, 256 colours for films and menus as now. A short trial of both with the same
+span list should decide it; the reference in JavaScript stays at 256 colours in both cases.
+
+## Traps the siblings found
+
+- TOS keeps its DSP loader at `P:$7EA9` to `$7F40`; clear the BCR after `Dsp_ExecBoot`, or external memory has wait states.
+- Unmodified Hatari runs the DSP at twice its speed. Only the patched one counts here.
+- The route over SSI and DMA takes the sound hardware's matrix, and it does not save the copy.
+- The chase keeps x of a span in a byte: 320 columns need another format.
+- The word-by-word host port without a ready test is not proven on a real Falcon; an untested read lost words in Underworld II.
+
+## Before reuse
+
+The chase's ship models are commercial content and stay out. The licence of a source file has to be checked before it is copied from
+F030TREX or from Underworld II's `faces.asm`.
+
+## Order of work
+
+1. **Trace a flight in DOS** with `work/dos_oracle.py`: objects, faces, runs and pixels of a frame, the camera and the object table as a recorded input.
+   This decides whether the split above is right; nothing here has seen a real frame.
+2. The reference in JavaScript: transform, order, light and spans against that recording.
+3. The trial of the two depths with the recorded spans, 68030 only.
+4. The DSP program for one ship, then for a scene.

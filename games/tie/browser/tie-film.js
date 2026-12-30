@@ -1,6 +1,7 @@
 /*
- * TIE Fighter's film player as Z_TIE__.EXE runs it, for the opening's first
- * film: LOGO.LFD, FILM logo_f, the LucasArts logo.
+ * TIE Fighter's film player as Z_TIE__.EXE runs it: the LucasArts logo
+ * (LOGO.LFD, FILM logo_f) and what stands under the main menu (MAINMENU.LFD,
+ * FILM mainmenu; the menu itself is tie-menu.js).
  *
  * Every function here is one or more recovered DOS functions; the record is
  * analysis/functions/film.md.  Addresses are link addresses in Z_TIE__.EXE.
@@ -108,7 +109,22 @@
     o[part] = f - carry * 256;
   }
 
-  function Film(find, name, standard) {
+  /* An actor of one DELT or of the pictures of an ANIM, as it is made.
+   * DOS: 0xA2770, 0x9C0C0; record: film.md#load */
+  function makeActor(find, type, title) {
+    return {
+      name: title, x: 0, y: 0, xf: 0, yf: 0, vx: 0, vy: 0, vxf: 0, vyf: 0,
+      state: 0, statef: 0, speed: 0, speedf: 0, layer: 0, shown: false, flag: 0,
+      clip: { l: 0, t: 0, r: WIDTH, b: HEIGHT },
+      frames: type === "ANIM" ? animFrames(find(type, title)) : [find(type, title)],
+      anim: type === "ANIM",
+      step: null, paint: null                   // callbacks of the scene: 0x939F4, 0x93874
+    };
+  }
+
+  /* `before` is what the display has when the film begins: { screen, colours },
+   * nothing and the standard palette without it. */
+  function Film(find, name, standard, before) {
     var data = find("FILM", name);
     var frames = u16(data, 2), count = u16(data, 4);
     var blocks = [], actors = [];
@@ -127,6 +143,7 @@
     (function () {
       var o = 6, i, type, title, size, b;
       if (standard) { load(pltt(standard), current); }
+      if (before) { screen.set(before.screen); current.set(before.colours); }
       dac.set(current);
       for (i = 0; i < count; i += 1) {
         type = text(data, o, 4);
@@ -136,13 +153,7 @@
         if (type === "PLTT") {
           b.object = pltt(find(type, title));
         } else if (type === "DELT" || type === "ANIM") {
-          b.object = {
-            name: title, x: 0, y: 0, xf: 0, yf: 0, vx: 0, vy: 0, vxf: 0, vyf: 0,
-            state: 0, statef: 0, speed: 0, speedf: 0, layer: 0, shown: false,
-            clip: { l: 0, t: 0, r: WIDTH, b: HEIGHT },
-            frames: type === "ANIM" ? animFrames(find(type, title)) : [find(type, title)],
-            anim: type === "ANIM"
-          };
+          b.object = makeActor(find, type, title);
           actors.unshift(b.object);             // 0x910A8: before those of its layer
         } else if (type !== "VIEW" && type !== "VOIC") {
           refuse("a block of type " + type);
@@ -173,6 +184,7 @@
       case 6: o.layer = a(0); sort = true; break;
       case 7: o.state = a(0); o.statef = a(1); break;
       case 8: o.speed = a(0); o.speedf = a(1); break;
+      case 9: o.flag = a(0); break;             // +5A, for callbacks only
       case 11: o.clip = { l: a(0), t: a(1), r: a(2), b: a(3) }; break;
       case 13: o.shown = a(0) !== 0; break;
       default: refuse(b.type + " operation " + op);
@@ -274,15 +286,22 @@
             l: Math.max(0, o.clip.l), t: Math.max(0, o.clip.t),
             r: Math.min(WIDTH, o.clip.r), b: Math.min(HEIGHT, o.clip.b)
           });
+          if (o.paint) { o.paint(o, canvas); }
         }
       });
     }
 
-    /* DOS: 0x9F3C0 and 0x9FDC0; record: film.md#frame */
-    this.play = function* () {
+    /* DOS: 0x9F3C0 and 0x9FDC0; record: film.md#frame
+     * A scene with a `host` goes on after the film's last frame until the host
+     * says so: input(frame) and update() are its input areas, pointer(screen)
+     * draws the pointer into what is presented. */
+    this.play = function* (host) {
       var frame, step, last, changed;
-      for (frame = 0; frame < frames; frame += 1) {
-        filmStep(frame);
+      for (frame = 0; host ? !host.over() : frame < frames; frame += 1) {
+        if (host) { host.input(frame); }
+        if (frame < frames) { filmStep(frame); }
+        if (host) { host.update(); }
+        actors.forEach(function (o) { if (o.step) { o.step(o); } });
         if (sort) {                             // the highest layer is at the back
           actors.sort(function (a, b) { return b.layer - a.layer; });
           sort = false;
@@ -291,7 +310,10 @@
         last = image && image.inside ? image.steps : 0;
         for (step = 0; step <= last; step += 1) {
           changed = colourStep();
-          if (!last || step === last || image.n === image.steps >> 1) { screen.set(canvas); }
+          if (!last || step === last || image.n === image.steps >> 1) {
+            screen.set(canvas);
+            if (host) { host.pointer(screen); }
+          }
           if (image) {
             image.n += 1;
             if (image.n > image.steps) { image = null; }
@@ -301,8 +323,13 @@
       }
     };
     this.frames = frames;
+    this.canvas = canvas;                       // the picture without the pointer
+    this.actor = function (title) {
+      return actors.filter(function (o) { return o.name.toLowerCase() === title; })[0];
+    };
+    this.add = function (o) { actors.push(o); };
   }
 
-  global.TIEFilm = { Film: Film, resources: resources, WIDTH: WIDTH, HEIGHT: HEIGHT,
+  global.TIEFilm = { Film: Film, resources: resources, makeActor: makeActor, WIDTH: WIDTH, HEIGHT: HEIGHT,
     FRAME_TICKS: FRAME_TICKS, TICKS_A_SECOND: TICKS_A_SECOND };
 }(typeof globalThis !== "undefined" ? globalThis : this));

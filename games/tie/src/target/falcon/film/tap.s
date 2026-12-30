@@ -1,4 +1,5 @@
 ; The recorders of a test build; work/falcon_film.py reads what they write.
+; Its menu gets the input that DOS had: INPUT.RAW, x, y and button of each frame.
 ; Target artefact: nothing of this is in the program that is played.
 
         ifd     TAP_ON
@@ -28,6 +29,7 @@ tap:
         move.l  ticks,d4
 .wait   move.b  base_new,d0
         or.b    colours_new,d0
+        or.b    pointer_new,d0
         bne.s   .wait
         lea     PALETTE.w,a1
         lea     tap_colours,a0
@@ -62,6 +64,50 @@ tap:
         movem.l (sp)+,d0-d4/a0-a3
         rts
 
+        ifd     LIVE_ON
+; The mouse packets of this frame, handed to TOS's mouse vector as its keyboard
+; interrupt does it; then an Escape key into TOS's buffer.  LIVE.RAW has six
+; bytes for each: menu and frame, $F8 and the buttons (0: Escape), x, y, 0.
+live_send:
+        movem.l d3/a3,-(sp)
+        tst.w   frame
+        bne.s   .again
+        addq.w  #1,live_menu
+.again  move.l  live,a3
+        cmp.l   live+4,a3
+        bhs.s   .done
+        move.w  live_menu,d0
+        lsl.w   #8,d0
+        add.w   frame,d0
+        cmp.w   (a3),d0
+        bne.s   .done
+        addq.l  #6,live
+        tst.b   2(a3)
+        beq.s   .key
+        XBIOS   34,2                    ; Kbdvbase
+        move.l  d0,a0
+        move.l  16(a0),a1
+        lea     2(a3),a0
+        move.w  sr,d3
+        or.w    #$600,sr
+        jsr     (a1)
+        move.w  d3,sr
+        bra.s   .again
+.key    move.w  #1,-(sp)
+        XBIOS   14,4                    ; Iorec: buffer, size, head, tail
+        move.l  d0,a0
+        move.w  8(a0),d0
+        addq.w  #4,d0
+        cmp.w   4(a0),d0
+        blo.s   .room
+        moveq   #0,d0
+.room   move.l  (a0),a1
+        move.l  #$0001001b,(a1,d0.w)
+        move.w  d0,8(a0)
+.done   movem.l (sp)+,d3/a3
+        rts
+        endc
+
         else
 
 ; When the work for a film frame began, when it was done, and when each of its
@@ -80,7 +126,11 @@ pace_note:
         lea     pace_log,a0
         add.l   pace_at,a0
         move.w  d0,(a0)+
-        move.w  frame,(a0)+
+        move.w  frame,d1
+        tst.b   menu_on
+        beq.s   .film
+        add.w   #$1000,d1
+.film   move.w  d1,(a0)+
         move.l  ticks,(a0)+
 .again  move.l  raw_ticks,d1
         moveq   #0,d2

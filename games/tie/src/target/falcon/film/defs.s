@@ -12,7 +12,8 @@ ACTORS_MOST     equ     16
 B_AT            equ     0               ; its next operation
 B_OBJECT        equ     4               ; an actor or a PLTT record
 B_KIND          equ     8               ; as in the file: 2 VIEW, 3 actor, 4 PLTT, 5 VOIC
-B_SIZE          equ     10
+B_START         equ     10              ; its first operation
+B_SIZE          equ     14
 
 ; An actor.  In the comments: the place in the DOS structure
 A_X             equ     0               ; +30
@@ -38,7 +39,13 @@ A_PICTURES      equ     38              ; their addresses
 A_CACHE         equ     42              ; the list of its groups: draw.s
 A_CACHED        equ     46              ; how many
 A_KEY           equ     48              ; what they were made of: picture, x, left, right
-A_SIZE          equ     58
+A_NAME          equ     58              ; its eight letters in the file
+A_FLAG          equ     62              ; +5A, for the scene
+A_PAINT         equ     64              ; what else belongs into its picture
+A_UNDER         equ     68              ; it is a part of the background, `under`
+A_SIZE          equ     70
+
+FILES           equ     4
 
         macro   GEMDOS                  ; number, bytes on the stack with it
         move.w  #\1,-(sp)

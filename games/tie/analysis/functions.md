@@ -517,9 +517,9 @@ bulk corpus decompile, and the provenance pass has named 804.)*
 - **`MASK` format** — characterize the row-span contract consumed by
   `decode_cockpit_mask_rle` (`FUN_00044008`) and its dimension/mode inputs
   (`LFD.md` §9 item 1).
-- **`SHIP` renderer** (`LFD.md` §9 item 3) — lives in the 2,742 functions
-  outside every module span (the 38 named modules are the presentation
-  library only).
+- ~~**`SHIP` renderer** — lives in the 2,742 functions outside every module
+  span~~ **FOUND 2026-12-30**: `renderer.md` names its functions, from the frame `0x56574`
+  to the scan-line pass `0x626C0`. They have not been named in the Ghidra project.
 - **obj2 data typing** — label the known string pools and the structured
   unknowns `type_obj2.py` lists (a 3,086 B `01 00` array, a powers-of-two
   run, a `0x16D`-delta ramp — `reassembly.md` §obj2); feeds P2.x and the

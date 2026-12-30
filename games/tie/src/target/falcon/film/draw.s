@@ -93,6 +93,18 @@ draw_actors:
 .actor  move.l  (a3)+,a1
         tst.w   A_SHOWN(a1)
         beq.s   .next
+        bsr.s   actor_convert
+        bsr     delt_draw
+.next   dbra    d3,.actor
+        move.l  list_at,a0
+        move.w  #-1,(a0)
+        st      page_ready
+        movem.l (sp)+,d3/a3
+        rts
+
+; Target artefact: the list of an actor's groups, made again if it is another
+; picture or place.  a1 = actor, which is kept; returns the picture in a0.
+actor_convert:
         move.l  A_PICTURES(a1),a0
         move.w  A_STATE(a1),d0
         move.l  (a0,d0.w*4),a0
@@ -106,20 +118,14 @@ draw_actors:
         cmp.w   A_KEY+6(a1),d1
         bne.s   .convert
         cmp.w   A_KEY+8(a1),d2
-        beq.s   .draw
+        beq.s   .same
 .convert
         move.l  a0,A_KEY(a1)
         movem.w d0-d2,A_KEY+4(a1)
         movem.l a0-a1,-(sp)
         bsr.s   delt_convert
         movem.l (sp)+,a0-a1
-.draw   bsr     delt_draw
-.next   dbra    d3,.actor
-        move.l  list_at,a0
-        move.w  #-1,(a0)
-        st      page_ready
-        movem.l (sp)+,d3/a3
-        rts
+.same   rts
 
 ; DOS: 0xA2B08, 0xB3584, 0xB3605 for what is drawn; record: film.md#delt
 ; a0 = prepared DELT, a1 = actor: make the list of its groups.
@@ -278,6 +284,12 @@ delt_convert:
 .planes move.w  #-1,(a6)
         move.l  (sp)+,a1
         move.l  a1,-(sp)
+        move.l  A_PAINT(a1),d0
+        beq.s   .painted
+        move.l  d0,a0                   ; a1 = actor, a4 = canvas
+        jsr     (a0)
+        move.l  (sp),a1
+.painted
         move.l  A_CACHE(a1),a1
         move.l  a1,-(sp)
         lea     touched,a6
@@ -406,7 +418,12 @@ page_clear:
         lea     LIST(a2),a2
 .first  move.l  a3,map_back
         move.l  a2,list_at
-        bra.s   .next
+        tst.b   menu_on
+        beq.s   .next
+        move.w  #GROUPS/4-1,d0          ; the hangar covers all of it
+.map    clr.l   (a3)+
+        dbra    d0,.map
+        bra.s   .cleared
 .clear  clr.b   (a3,d0.w)
         lsl.l   #4,d0
         lea     (a4,d0.l),a1
@@ -418,6 +435,7 @@ page_clear:
         move.w  (a2)+,d0
         cmp.w   #-1,d0
         bne.s   .clear
+.cleared
         movem.l (sp)+,a3-a4
         rts
 
@@ -440,10 +458,10 @@ page_show:
 video_init:
         lea     canvas_space+15,a0
         lea     canvas,a1
-        moveq   #2,d1
+        moveq   #3,d1
 .space  move.l  a0,d0
         and.w   #$fff0,d0
-        move.l  d0,(a1)+                ; canvas, pages, pages+4
+        move.l  d0,(a1)+                ; canvas, pages, pages+4, page_space
         add.l   #WIDTH*HEIGHT,a0
         dbra    d1,.space
         lea     lines,a0

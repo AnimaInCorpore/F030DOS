@@ -120,8 +120,8 @@ reassembles byte-identically (`reassembly.md`).
     2026-12-29** except sound → `LFD.md` §6b.
   - **P2.1c `SHIP` header DONE 2026-08-22** (`LFD.md` §6c): 234/234, 78
     unique models; spans are **unsigned** u16 (load-bearing for the 7
-    capital ships); geometry past 0x24 deliberately undecoded — needs the
-    renderer in `Z_TIE__.EXE` (`LFD.md` §9 item 3).
+    capital ships). **Geometry DONE 2026-12-30** from the renderer in
+    `Z_TIE__.EXE` (`renderer.md`, `work/ship.py audit`).
   - **P2.1d `PANL` CORRECTED 2026-08-22** — the old pixel model was
     plausible-but-wrong (desynchronised on 29,070 `0xFC` opcodes); the real
     opcode set came from the blitter `panl_blit_lfd`. Structure now exact
@@ -134,7 +134,7 @@ reassembles byte-identically (`reassembly.md`).
     read and excluded. **The consumer is `FUN_00044008`** —
     `FUN_00043710` passes the second record pointer written by
     `FUN_00043B6C`; the row-span transform is recorded in `LFD.md` §9.
-  - Still TBD: `MASK` encoding (70), `SHIP` geometry, `XACT` 56, `BMAP` 26, `FONT` 5,
+  - Still TBD: `MASK` encoding (70), `XACT` 56, `BMAP` 26,
     `MTRX` 5, and the `FILM` sound operations (`LFD.md` §9).
 - [ ] **P2.2 `.PNL` + `.INT`** (CP320/CP640 cockpit UI) — `.PNL` object
   tree (tags `PL8`/`L8`; uses PANL-like opcode bytes but is **not** that
@@ -234,21 +234,28 @@ reassembles byte-identically (`reassembly.md`).
 - [x] **P5.1 The LucasArts logo** (`logo_f`) **DONE 2026-12-29**: recording of
   DOS, headless JavaScript reference and Falcon program agree on all 105
   pictures and palettes; `functions/film.md`.
-- [ ] **P5.2 The rest of the opening**: `perelogo.lfd` (scene 7 of `0x77CE0`),
-  the Star Wars logo and the title text (`TITLE.LFD`). Needs what these films
-  use beyond `logo_f`: record them first with `work/dos_capture.py`.
-- [ ] **P5.3 The main menu**, then flight: `SHIP` geometry and the renderer.
+- [ ] **P5.2 The title** (state 8, `0x668A0`, `TITLE.LFD`): the Star Wars logo and the text.
+  Recording it with `work/dos_capture.py title` failed twice (HTTP 500 from DOSBox in
+  `Stops.wait`), cause unknown; that comes first. `perelogo.lfd` is **not** part of the opening:
+  `0x78520` replaces state 7 by 8, and the file is not on the CD (corrected 2026-12-30).
+- [x] **P5.3 The main menu** (state 110) **DONE 2026-12-30** for a new pilot: doors, sign,
+  pointer and click as in DOS on all 130 pictures; `functions/menu.md`.
+- [ ] **P5.4 Behind the doors.** The registration (state 101, door 5) gives the menu its pilot, and
+  the menu's other texts need one with a tour. Then the rooms that lead to a flight.
+- [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. First a trace of a real
+  flight, then the steps in `dsp-3d.md` §Order of work.
 
-## Suggested order (updated 2026-12-29)
+## Suggested order (updated 2026-12-30)
 
-P5.2 → P5.3, with the static work below beside it. The CD driver decision is
+The trace of a flight (P5.5) and P5.4 → P5.2, with the static work below beside it. The trace decides
+how the DSP is used, so it should not wait. The CD driver decision is
 no longer needed for DOSBox Staging; it would only open QEMU and 86Box.
 
 ### As of 2026-08-26
 
 **P1.3 continuation** (`functions.md` §6: semantic naming → FILM-opcode
-module reads → obj2 typing) ∥ **P2.1 leftovers** (`SHIP` geometry via the
-renderer → `MASK` format via `FUN_00044008` → `XACT`/`BMAP`/`FONT`/`MTRX`,
+module reads → obj2 typing) ∥ **P2.1 leftovers** (~~`SHIP` geometry~~, `MASK` format via
+`FUN_00044008` → `XACT`/`BMAP`/`MTRX`,
 `LFD.md` §9) — **CD driver decision** (user sign-off on an ATAPI-driver
 source; the single P3.2 blocker) → **P3.2** boot + runtime observation
 (also unblocks PANL pixels and the MASK consumer) → P4.1 + P4.2 remainder

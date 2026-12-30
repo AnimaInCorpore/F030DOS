@@ -30,7 +30,7 @@ repository was screened is in [docs/PUBLICATION.md](docs/PUBLICATION.md).
 | Ultima Underworld II (1993) | [games/uw2](games/uw2/README.md) | whole game on the Falcon in Hatari with music and effects, translated from the DOS program and compared with it in lockstep, its 3D view textured by the DSP; opening also ported by hand; no run on a real Falcon yet |
 | Panzer General (1994) | [games/pg](games/pg/README.md) | DOS/JS/native loader, geometry, RNG and drawing contracts; static Poland screen; no playable route |
 | Ultima Underworld (1992) | [games/uw](games/uw/README.md) | byte-exact executable rebuild, asset recovery, DOS gameplay route; no port slice yet |
-| TIE Fighter CD (1995) | [games/tie](games/tie/README.md) | the LucasArts logo on the Falcon, every picture as in DOS; byte-exact executable rebuild, LFD and film decoding |
+| TIE Fighter CD (1995) | [games/tie](games/tie/README.md) | the LucasArts logo and the main menu with its mouse on the Falcon in Hatari, every picture as in DOS; title, rooms behind the menu, flight and sound open; byte-exact executable rebuild, ship models decoded |
 | Falcon 3.0 (1995) | [games/falcon3](games/falcon3/README.md) | DOS overlay loader, dispatch, reload and eviction recovered; no runtime |
 | Links 386 CD (1995) | [games/links386](games/links386/README.md) | P3/EXP recovery and startup loader; DOS execution blocked by an emulator defect |
 | Lands of Lore (1994) | [games/lol](games/lol/README.md) | startup/resource analysis, EMC2 script framing, palette blend; no port slice yet |

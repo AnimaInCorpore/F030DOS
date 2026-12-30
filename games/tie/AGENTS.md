@@ -39,8 +39,8 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5).7z` | Genuine MS-DOS 6.22 install floppies (WinWorld). Extracted to `img/Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5)/`. |
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
 | `work/` | Tools: decoders, the DOS oracle, the checks of the port; modified/reassembled copies for testing. |
-| `browser/` | The headless JavaScript reference (`tie-film.js`); checked by `work/film_check.mjs`. |
-| `src/target/falcon/` | The Falcon programs (`film/`: the LucasArts logo); built by `work/falcon_film.py`. |
+| `browser/` | The headless JavaScript reference (`tie-film.js`, `tie-menu.js`); checked by `work/film_check.mjs` and `work/menu_check.mjs`. |
+| `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo and the main menu); built by `work/falcon_film.py`. |
 | `C:\Users\sasch\Tools\86Box\` | 86Box 6.0 emulator; `roms\` (see its `README.md`), `86box.starter.ini`. |
 
 ## Conventions
@@ -143,7 +143,7 @@ One-line status per area (detail, verified bytes, invariants, and open questions
 live in the status board — keep this list in sync with it):
 
 - **Resolved:** `STRINGS.DAT` (695 strings; `analysis/STRINGS.DAT.md` + `.txt` +
-  `decode_strings.py`), `.PAL` (raw RGB triplets), **`.LFD`/`.LFB` container + 8 of its
+  `decode_strings.py`), `.PAL` (raw RGB triplets), **`.LFD`/`.LFB` container + 10 of its
   15 record types** (P2.1, 2026-08-22 — master doc `analysis/LFD.md`, tools
   `work/lfd*.py`): records are `{char type[4]; char name[8]; u32le length;}` + payload,
   105 files carry an `RMAP` index record and the 70 in `CP320/`+`CP640/` do not; verified
@@ -157,11 +157,11 @@ live in the status board — keep this list in sync with it):
   the image, palette and view operations mean is resolved, `LFD.md` §6b; the sound ones
   are TBD). `.LFB` = same container
   (depth hypothesis refuted); RES320 vs RES640 differ only in 10 `XACT` sprites.
-  `SHIP` **header** 234/234 (78 unique models; spans must be read unsigned; geometry
-  past 0x24 deliberately undecoded — it wants the renderer in `Z_TIE__.EXE`).
+  `SHIP` 234/234 with its geometry (78 unique models; spans must be read unsigned;
+  `analysis/renderer.md`, `work/ship.py`), `FONT` 5/5 (`analysis/functions/menu.md`).
   `RESOURCE/SPECIES*.LFD` is a third model variant, not a copy (26 of 78 `SHIP` records
   differ from `RES320`/`RES640`, which agree on all 78).
-  Still TBD there: `SHIP` geometry, `MASK`, `XACT`, `BMAP`, `FONT`, `MTRX` and the
+  Still TBD there: `MASK`, `XACT`, `BMAP`, `MTRX` and the
   `FILM` sound operations (`LFD.md` §9).
 - **Identified (container verified, records TBD):** `.TIE` missions (76×; briefing text
   @ ~0x15), `.WRK` audio (IMA-ADPCM-like), `.FNT` 8×8 fonts.

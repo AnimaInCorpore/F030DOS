@@ -1,18 +1,32 @@
-; TIE Fighter's LucasArts logo on the Falcon: LOGO.LFD, FILM logo_f.
+; TIE Fighter on the Falcon: the LucasArts logo (LOGO.LFD, FILM logo_f), then
+; the main menu (MAINMENU.LFD).  What the original has in between, the title and
+; the pilot's registration, and what is behind the menu's doors is not ported:
+; a click there comes back to the menu.
 ;
 ; Target: Atari Falcon030, MC68030 (supervisor mode, flat ST-RAM), assembled by
 ; vasm (Motorola syntax, -m68030, ELF) and linked by vlink to a TOS program.
 ; It runs in the TIECD folder of the player's own game and reads everything
-; from its RESOURCE folder.  Any key ends it.
+; from its RESOURCE folder.  Any key ends the logo, Escape the menu.
 ;
-; Each routine is one or more recovered DOS functions; the record of all of
-; them is analysis/functions/film.md, the reference browser/tie-film.js.
+; Each routine is one or more recovered DOS functions.  The records are
+; analysis/functions/film.md and menu.md, the references browser/tie-film.js
+; and tie-menu.js.
 ;
 ; Calls: arguments in d0-d5/a0-a1, a result in d0; d0-d2/a0-a2 are scratch,
 ; everything else is kept.
 ;
 ;   TAP_ON      write every picture to TAP.LOG: tap.s
 ;   PACE_ON     write the time of every picture to PACE.LOG: tap.s
+;   LIVE_ON     with TAP_ON: the menu's mouse is a script, LIVE.RAW
+
+        ifd     TAP_ON
+        ifnd    LIVE_ON
+REPLAY          equ     1               ; the menu's input is DOS's, INPUT.RAW
+        endc
+        endc
+        ifd     PACE_ON
+REPLAY          equ     1
+        endc
 
         include "defs.s"
 
@@ -34,16 +48,40 @@ _main:
         lea     files,a1
         bsr     file_load
         tst.l   d0
-        beq.s   no_game
+        beq     no_game
         lea     empire_name,a0
         lea     files+8,a1
         bsr     file_load
         tst.l   d0
-        beq.s   no_game
+        beq     no_game
+        lea     menu_file,a0
+        lea     files+16,a1
+        bsr     file_load
+        tst.l   d0
+        beq     no_game
+        lea     text_file,a0
+        lea     files+24,a1
+        bsr     file_load
+        tst.l   d0
+        beq     no_game
+        ifd     REPLAY
+        lea     replay_name,a0
+        lea     replay,a1
+        bsr     file_load
+        endc
+        ifd     LIVE_ON
+        lea     live_name,a0
+        lea     live,a1
+        bsr     file_load
+        endc
         clr.l   -(sp)
         GEMDOS  $20,6                   ; Super
         move.l  d0,old_ssp
         bsr     video_init
+        bsr     pointer_init
+        bsr     standard_load
+        tst.w   d0
+        beq.s   .bad
         lea     film_name,a0
         bsr     film_load
         tst.w   d0
@@ -53,6 +91,14 @@ _main:
         endc
         bsr     hw_open
         bsr     film_play
+        bsr     menu_load
+        tst.w   d0
+        beq.s   .unknown
+.menu   bsr     menu_play
+        ifnd    REPLAY
+        tst.w   d0                      ; a place: there is nothing behind it yet
+        beq.s   .menu
+        endc
         bsr     hw_close
         ifd     TAP_ON
         bsr     tap_close
@@ -60,6 +106,10 @@ _main:
         ifd     PACE_ON
         bsr     pace_write
         endc
+        bra.s   .done
+.unknown
+        bsr     hw_close
+        bra.s   .bad
 .done   move.l  old_ssp,-(sp)
         GEMDOS  $20,6
         clr.w   -(sp)
@@ -120,6 +170,8 @@ file_load:
         include "film.s"
         include "palette.s"
         include "draw.s"
+        include "pointer.s"
+        include "menu.s"
         ifd     TAP_ON
         include "tap.s"
         else

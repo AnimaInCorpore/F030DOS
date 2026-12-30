@@ -9,7 +9,7 @@ find_resource:
         move.l  d0,d3
         move.l  a0,a3
         lea     files,a4
-        moveq   #1,d5                   ; two files
+        moveq   #FILES-1,d5
 .file   move.l  (a4)+,a0
         move.l  (a4)+,a5                ; its end
 .record lea     16(a0),a1
@@ -47,23 +47,30 @@ find_resource:
         or.b    #$20,d1
 .same   rts
 
-; DOS: 0xA5A00 ff.; record: film.md#load
-; a0 = the film's name.  Returns 0 if something is missing or not supported.
-film_load:
-        movem.l d3-d5/a3-a6,-(sp)
-        move.l  a0,a3
-        move.l  #"PLTT",d0              ; the colours before the film
+; Target artefact: the colours before the first film; returns 0 if they are missing.
+; The original has loaded them when it starts, 0x65D4E.
+standard_load:
+        move.l  #"PLTT",d0
         lea     standard_name,a0
         bsr     find_resource
         move.l  a0,d0
-        beq     .no
+        beq.s   .none
         lea     current,a1
         bsr     palette_load
         lea     current,a0
         lea     dac,a1
         bsr     palette_copy
+        moveq   #1,d0
+.none   rts
+
+; DOS: 0xA5A00 ff.; record: film.md#load
+; a0 = the film's name.  Returns 0 if something is missing or not supported.
+; It takes the place of the film before.
+film_load:
+        movem.l d3-d5/a3-a6,-(sp)
+        clr.w   actor_count
+        move.l  #pictures,picture_free
         move.l  #"FILM",d0
-        move.l  a3,a0
         bsr     find_resource
         move.l  a0,d0
         beq     .no
@@ -75,12 +82,12 @@ film_load:
         move.w  d3,film_blocks
         lea     6(a0),a4                ; the block in the file
         lea     blocks,a5
-        lea     actors,a6
         bra     .next
 .block  LE      16(a4),d4
         move.w  d4,B_KIND(a5)
         lea     22(a4),a0
         move.l  a0,B_AT(a5)
+        move.l  a0,B_START(a5)
         clr.l   B_OBJECT(a5)
         cmp.w   #4,d4
         beq.s   .palette
@@ -98,11 +105,38 @@ film_load:
         move.l  a0,B_OBJECT(a5)
         beq     .no
         bra     .done
-.actor  move.w  actor_count,d0
+.actor  move.l  a4,a0
+        bsr.s   actor_make
+        move.l  d0,B_OBJECT(a5)
+        beq     .no
+.done   LEL     12(a4),d0
+        add.l   d0,a4
+        lea     B_SIZE(a5),a5
+.next   dbra    d3,.block
+        moveq   #1,d0
+        bra.s   .end
+.no     moveq   #0,d0
+.end    movem.l (sp)+,d3-d5/a3-a6
+        rts
+
+; DOS: 0xA2770, 0x9C0C0, and 0x910A8 for its place; record: film.md#load
+; a0 = its type and its name of eight letters.  Returns the actor, or 0 if
+; something is missing or not supported.
+actor_make:
+        movem.l d3-d5/a4-a6,-(sp)
+        move.l  a0,a4
+        move.w  actor_count,d0
         cmp.w   #ACTORS_MOST,d0
         bhs     .no
         addq.w  #1,actor_count
-        move.l  a6,B_OBJECT(a5)
+        move.w  d0,d1
+        mulu.w  #A_SIZE,d1
+        lea     actors,a6
+        add.l   d1,a6
+        move.l  a6,a0
+        moveq   #A_SIZE/2-1,d1
+.clear  clr.w   (a0)+
+        dbra    d1,.clear
         lea     order,a0                ; 0x910A8: a new one before the others
         lea     (a0,d0.w*4),a1
         bra.s   .shift
@@ -114,6 +148,7 @@ film_load:
         move.w  #HEIGHT,A_BOTTOM(a6)
         move.l  (a4),d0
         lea     4(a4),a0
+        move.l  a0,A_NAME(a6)
         bsr     find_resource
         move.l  a0,d0
         beq     .no
@@ -140,22 +175,27 @@ film_load:
         bra.s   .noted
 .single bsr     picture_note
         tst.l   d0
-        beq     .no
+        beq.s   .no
 .noted  move.l  d4,d0
         mulu.w  #G_SIZE,d0
         move.l  d0,-(sp)
         GEMDOS  $48,6                   ; Malloc
         move.l  d0,A_CACHE(a6)
-        beq     .no
-        lea     A_SIZE(a6),a6
-.done   LEL     12(a4),d0
-        add.l   d0,a4
-        lea     B_SIZE(a5),a5
-.next   dbra    d3,.block
-        moveq   #1,d0
+        beq.s   .no
+        move.l  a6,d0
         bra.s   .end
 .no     moveq   #0,d0
-.end    movem.l (sp)+,d3-d5/a3-a6
+.end    movem.l (sp)+,d3-d5/a4-a6
+        rts
+
+; Target artefact: a film that has been shown, from its beginning again.
+film_rewind:
+        lea     blocks,a0
+        move.w  film_blocks,d0
+        bra.s   .next
+.block  move.l  B_START(a0),B_AT(a0)
+        lea     B_SIZE(a0),a0
+.next   dbra    d0,.block
         rts
 
 ; Target artefact: note a picture and prepare it, once if it is used twice.
@@ -320,12 +360,12 @@ operation:
         bra     palette_load
 .actor  LE      4(a4),d1
         cmp.w   #14,d0
-        bhs.s   .none
+        bhs     .none
         move.w  .table(pc,d0.w*2),d2
         jmp     .table(pc,d2.w)
 .table  dc.w    .none-.table,.none-.table,.none-.table,.none-.table
         dc.w    .place-.table,.speed-.table,.layer-.table,.state-.table
-        dc.w    .rate-.table,.none-.table,.none-.table,.clip-.table
+        dc.w    .rate-.table,.flag-.table,.none-.table,.clip-.table
         dc.w    .none-.table,.shown-.table
 .place  move.w  d1,A_X(a3)
         LE      6(a4),d1
@@ -364,6 +404,8 @@ operation:
         rts
 .shown  move.w  d1,A_SHOWN(a3)
         rts
+.flag   move.w  d1,A_FLAG(a3)
+        rts
 
 ; DOS: 0x924BC; record: film.md#draw
 ; The highest layer first, at the back; equal ones keep their order.
@@ -391,6 +433,8 @@ actor_sort:
         rts
 
 ; DOS: 0x9F3C0, and 0x9FDC0 for the steps of a transition; record: film.md#frame
+; Returns whether a key ended it.  With `menu_on` the menu goes on after its
+; film's last frame until a place is chosen: menu.md#frame.
 film_play:
         movem.l d3-d4,-(sp)
         clr.w   frame
@@ -401,12 +445,28 @@ film_play:
         ifd     PACE_ON
         bsr     pace_begin
         endc
-        bsr     film_step
-        tst.b   sort_new
+        tst.b   menu_on
+        beq.s   .film
+        bsr     menu_input
+        move.w  frame,d0
+        cmp.w   film_frames,d0
+        bhs.s   .over
+.film   bsr     film_step
+.over   tst.b   menu_on
+        beq.s   .sort
+        bsr     menu_update
+        tst.w   d0
+        beq.s   .drawn                  ; the page is as it was
+        cmp.w   #2,frame
+        blo.s   .sort                   ; each page has all of it once
+        bsr     menu_draw
+        bra.s   .drawn
+.sort   tst.b   sort_new
         beq.s   .sorted
         sf      sort_new
         bsr     actor_sort
 .sorted bsr     draw_actors
+.drawn
         ifd     PACE_ON
         bsr     pace_ready
         endc
@@ -447,18 +507,35 @@ film_play:
         addq.w  #1,d3
         cmp.w   d4,d3
         ble.s   .step
-        ifnd    TAP_ON
+        ifnd    REPLAY
         move.w  #$b,-(sp)               ; Cconis
         trap    #1
         addq.l  #2,sp
         tst.w   d0
-        bne.s   .key
+        beq.s   .no_key
+        GEMDOS  7,2                     ; Crawcin
+        tst.b   menu_on                 ; a film ends with any key
+        beq.s   .key
+        cmp.b   #27,d0
+        beq.s   .key
+.no_key
         endc
         addq.w  #1,frame
+        tst.b   menu_on
+        bne.s   .menu
         move.w  film_frames,d0
         cmp.w   frame,d0
         bhi     .frame
         bra.s   .done
-.key    GEMDOS  7,2                     ; Crawcin: the desktop shall not have it
-.done   movem.l (sp)+,d3-d4
+.menu   cmp.w   #1,frame                ; 0x70C8C
+        bne.s   .shown_before
+        st      pointer_on
+        st      pointer_new
+.shown_before
+        tst.w   menu_next
+        beq     .frame
+.done   moveq   #0,d0
+        bra.s   .end
+.key    moveq   #1,d0
+.end    movem.l (sp)+,d3-d4
         rts

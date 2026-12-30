@@ -41,7 +41,7 @@ list:
 	@echo "por       make por        -> games/por/release/por.tos            (PORCACHE: make -C games/por data falcon-data)"
 	@echo "wc1       make wc1        -> games/wc1/release/wc1.tos            (WC1DATA: make -C games/wc1 data)"
 	@echo "uw2       make uw2        -> games/uw2/build/falcon/uw2-falcon-smoke.tos (presenter smoke harness)"
-	@echo "tie       cd games/tie && python work/falcon_film.py build -> build/falcon/build-vga/C/FILM.TOS (the LucasArts logo)"
+	@echo "tie       cd games/tie && python work/falcon_film.py build -> build/falcon/build-vga/C/TIE.TOS (the LucasArts logo and the main menu)"
 	@echo "pg uw falcon3 links386 lol magiccarpet icr: analysis and tools; no Falcon program yet"
 
 pybin:

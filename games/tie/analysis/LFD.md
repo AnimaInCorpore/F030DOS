@@ -1,7 +1,7 @@
 # `.LFD` / `.LFB` — the LucasArts resource container (todo P2.1)
 
-**Status: RESOLVED (container) + RESOLVED for 8 of 15 record types;
-`PANL` structure-only, `SHIP` header-only.**
+**Status: RESOLVED (container) + RESOLVED for 10 of 15 record types
+(`FONT` and `SHIP` since 2026-12-30); `PANL` structure-only.**
 Decoded 2026-08-22 from the bytes alone; every model below was validated over
 **every record of that type in the whole tree** (`game/SWTieCD/TIECD`, 175
 files, 2,184 records), not on samples. Regression check:
@@ -10,15 +10,15 @@ files, 2,184 records), not on samples. Regression check:
 python3 work/lfd_audit.py game/SWTieCD/TIECD      # exit 0 == every invariant holds
 ```
 
-Current output (2026-08-22):
+Current output (2026-12-30):
 
 ```
 files: 175   with RMAP index: 105   without: 70
-DELT 370 decoded 370/370      SHIP 234  header only (234/234)
+DELT 370 decoded 370/370      SHIP 234  header 234/234, rest: work/ship.py audit
 ANIM 355 decoded 355/355      MASK  70  consumer identified; encoding TBD
 PLTT 296 decoded 296/296      XACT  56  (TBD)
 VOIC 239 decoded 239/239      BMAP  26  (TBD)
-GMID 179 decoded 179/179      FONT   5  (TBD)
+GMID 179 decoded 179/179      FONT   5  decoded 5/5
 FILM 149 decoded 149/149      MTRX   5  (TBD)
 BLAS 103 decoded 103/103
 PANL  70 structure 70/70
@@ -276,7 +276,7 @@ Meanings are from the handlers; "proven" is what a recording of DOS confirmed
 | 6 | 1,406 | 1 | ANIM DELT | layer; the highest is at the back | `+0x44`, `0x92C2C` | proven |
 | 7 | 1,176 | 2 | ANIM DELT | state, 256ths: the picture of an ANIM | `+0x4A/4C`, `0x92DE0` | proven |
 | 8 | 1,629 | 2 | ANIM DELT | speed of the state | `+0x4E/50`, `0x92EEC` | proven |
-| 9 / 10 | 183 / 115 | 1 | ANIM CUST DELT | two variables | `+0x5A` / `+0x5C` | code only |
+| 9 / 10 | 183 / 115 | 1 | ANIM CUST DELT | two variables that only the scene's callbacks read | `+0x5A` / `+0x5C` | 9 proven by the menu, 10 code only |
 | 11 | 131 | 4 | ANIM DELT | clip window: left, top, right, bottom | `+0x18`, `0x9ABB0` | proven |
 | 12 | 2 | 4 | DELT | speed of the clip window's sides | `+0x20`, `0x9ABB0` | code only |
 | 13 | 3,857 | 1 | ANIM CUST DELT | show (not 0) or hide | `+0x46` bit 0, `0x91710` / `0x91770` | proven |
@@ -321,7 +321,7 @@ palette in its file merged, which renders wrong where a file holds many —
 the tree references it). Pairing it with `PLTT:trnshps` on the strength of the
 similar name would be a guess, so it is left visibly wrong.
 
-## 6c. `SHIP` — 3-D models — **HEADER RESOLVED, geometry TBD** (2026-08-22)
+## 6c. `SHIP` — 3-D models — **RESOLVED** (header 2026-08-22, geometry 2026-12-30)
 
 234 records in `RESOURCE/`, `RES320/` and `RES640/` `SPECIES*.LFD`, but only
 **78 unique models** (§8). Sizes 509 B (`ASTROID1`) to 32,577 B.
@@ -337,11 +337,11 @@ Header, every field verified across all 78 unique records:
 0x0A u16  spanY
 0x0C u16  spanZ
 0x0E u16  spanMax     // == max(spanX, spanY, spanZ), all 78
-0x10 u32  ?           // semantics unknown -- see below
+0x10 i32  distance    // the largest at which it is drawn
 0x14 i16  minX, minY, minZ, maxX, maxY, maxZ    // bounding box
-0x20 u8   ?           // observed 1..39
-0x21 u8   ?           // observed 1..5
-0x22 u16  ?           // 0 in 72 records, 2 in 6
+0x20 u8   components  // 1..39
+0x21 u8   levels      // 1..5
+0x22 u16  shift       // of the scale; 0 in 72 records, 2 in 6
 ```
 
 The spans are **unsigned**: `spanX == (maxX - minX) & 0xFFFF` holds in all 78,
@@ -352,32 +352,27 @@ and the `& 0xFFFF` is load-bearing — the seven capital ships (`ESCRT`, `INTERD
 **A rejected reading, recorded so it is not re-derived:** `u32@0x10` is exactly
 `128 * spanMax` in **49 of 78** records, which looks like a scale or radius —
 but across the other 29 the ratio runs from 35.0 to 512.0, so it is *not* that
-relation. The field is left unnamed.
+relation. ~~The field is left unnamed.~~ It is a distance, see below.
 
 `0x20`/`0x21` look like counts (part count and level-of-detail count would fit
 the ranges, and `TIEFTR` has 3/2 against `ASTROID1`'s 1/1) — **not recorded as
-fact**, since nothing in the data pins them.
+fact**, since nothing in the data pins them. *(2026-12-30: the renderer does; both are right.)*
 
-### Geometry: not decoded, deliberately
+### Geometry: RESOLVED 2026-12-30
 
-Past 0x24 this is a real 3-D model format and none of the cheap structural
-probes closed it. What was tried and what it showed:
+Levels, components, meshes, vertices, normals, faces and the face order are in
+[renderer.md](renderer.md#ship), read from the renderer in `Z_TIE__.EXE` and checked by
+`python work/ship.py audit`: 234/234 records, 7,995 meshes, 45,213 faces. `0x10` is
+the largest distance at which the model is drawn, `0x20` the number of components, `0x21` the
+number of levels, `0x22` a shift of the scale. Residual: the marks at the end of a mesh.
 
-- Scanning for runs of `i16` triples inside the model bounding box (i.e. a flat
-  vertex array) finds only fragments — 5 triples in all of `XWING` (8,986 B),
-  41 across `TIEFTR` in six short runs. So vertices are **not** stored as one
-  flat `i16` triple array in model space; they are per-part, or in a local
-  space, or not `i16` triples at all.
-- The 24-byte block at 0x08 (spans + `0x10` + bbox) **recurs** later in the
-  record — in `ASTROID1` at 0x2E, with 8 extra bytes before the repeated bbox —
-  so parts carry their own bounds in the same shape as the header.
-- No plausible offset table sits right after the header (the u16s at 0x24 are
-  not increasing in-range offsets).
-
-Decoding this faithfully wants the model renderer in `Z_TIE__.EXE` — now
-reachable, since the Ghidra pipeline works (`analysis/functions.md`). Guessing a
-vertex/face layout that merely produces plausible-looking geometry is exactly
-what `F030Method/METHOD.md` forbids.
+**Corrected 2026-12-30.** This section said "vertices are **not** stored as one flat
+`i16` triple array in model space; they are per-part, or in a local space, or not
+`i16` triples at all". They are flat `i16` triples in model space, one array for each mesh.
+The scan for runs inside the bounding box had found only fragments because a
+coordinate `0x7Fxx` is not a value: it repeats the one of the vertex xx / 2 before. The
+note "no plausible offset table sits right after the header" was wrong too: the
+levels are there, 6 bytes each, with offsets from their own place.
 
 ## 7. `.LFB` — the twins question — ANSWERED
 
@@ -537,16 +532,10 @@ being **multi-image containers** rather than a single stream. Still P2.2.
    and view operations (§6b, [functions/film.md](functions/film.md)); a
    recording of DOS proves the ones that `logo_f` uses. Residual: the sound
    operations 19–28, and the ones marked "code only".
-3. **`SHIP` geometry** — header resolved (§6c), the model data past 0x24 is
-   not. Needs the renderer in `Z_TIE__.EXE` — and note the module map
-   (`functions.md` §5c) does **not** help here: all 38 named modules are the
-   "X" presentation library, so the 3-D engine is somewhere in the 2,742
-   functions with no source-name anchor. Feeds any port that draws ships.
+3. ~~**`SHIP` geometry**~~ — **RESOLVED 2026-12-30** (§6c, [renderer.md](renderer.md)).
 4. **`XACT` (56)** — resolution-dependent effect sprites (§8).
-5. **`BMAP` (26)**, **`FONT` (5)**, **`MTRX` (5)** — `FONT:font6` of
-   `RESOURCE/EMPIRE.LFD` starts `20 00 60 00 08 00 06 00 04 00 00 00` then a
-   run of small values that look like per-glyph widths, consistent with first
-   char 0x20 and 0x60 glyphs — **unverified**, listed as a starting point only.
+5. **`BMAP` (26)**, **`MTRX` (5)**. ~~**`FONT` (5)**~~ — **RESOLVED 2026-12-30**, 5/5 in the audit;
+   layout and drawing in [functions/menu.md](functions/menu.md#font).
 6. **PLTT component range** — **resolved for the cockpit path.** The source
    components are full `0x00..0xFF` values, while the loader converts them for
    the 6-bit VGA DAC.

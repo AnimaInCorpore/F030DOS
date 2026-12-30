@@ -47,6 +47,7 @@ hw_open:
         sub.w   #80,$ffff82aa.w
 .size   move.l  pages+4,base
         st      base_new
+        bsr     mouse_open
         bsr     colours_set
         move.w  sr,d4
         or.w    #$700,sr
@@ -68,6 +69,7 @@ hw_open:
 ; Target artefact: give it back.
 hw_close:
         move.l  d4,-(sp)
+        bsr     mouse_close
         move.w  sr,d4
         or.w    #$700,sr
         clr.b   $fffffa19.w
@@ -102,16 +104,25 @@ timer:
         move.b  #$df,$fffffa0f.w
         rte
 
-; Target artefact: a new page and new colours only while nothing is shown.
+; Target artefact: a new page, new colours and the pointer only while nothing is
+; shown.
 vbl:
-        movem.l d0/a0-a1,-(sp)
-        tst.b   base_new
+        movem.l d0-d7/a0-a2,-(sp)
+        move.b  base_new,d0
+        or.b    pointer_new,d0
         beq.s   .colours
+        sf      pointer_new
+        bsr     pointer_erase
+        tst.b   base_new
+        beq.s   .same
         lea     base,a0
         move.b  1(a0),$ffff8201.w
         move.b  2(a0),$ffff8203.w
         move.b  3(a0),$ffff820d.w
         clr.b   base_new
+.same   tst.b   pointer_on
+        beq.s   .colours
+        bsr     pointer_draw
 .colours
         tst.b   colours_new
         beq.s   .done
@@ -123,7 +134,7 @@ vbl:
         move.l  (a0)+,(a1)+
         endr
         dbra    d0,.eight
-.done   movem.l (sp)+,d0/a0-a1
+.done   movem.l (sp)+,d0-d7/a0-a2
         move.l  old_vbl,-(sp)
         rts
 

@@ -1,6 +1,6 @@
 # The film player, for the LucasArts logo
 
-Updated 2026-12-29. DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE`, SHA-256
+Updated 2026-12-30. The main menu plays on it: [menu.md](menu.md). DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE`, SHA-256
 `3ed63f4c40513e1a23a847359a3c8b8c6370ba956d49f2fa28147fa8d58f847f`.
 Addresses are link addresses: code from `0x10000`, data from `0xC0000`
 ([ztie.md](../ztie.md) §4). In DOSBox Staging DOS/4GW put the code `0x1EA000` and the data
@@ -83,8 +83,10 @@ Dispatch `0xA8490` (VIEW), `0xA865C` (PLTT), `0xA8760` → `0xA8858` (actors), `
 The whole table is in [LFD.md](../LFD.md) §6b. The logo uses 4, 5, 6, 7, 8, 11, 13, 15 and 18, and
 sound operations.
 
+9 and 10 set two words of the actor that only a scene's callbacks read; the menu's film has a 9 without one.
+
 **Falcon:** `film.s` `operation`. **Difference:** the sound operations do nothing (user decision: no
-sound in the first implementation).
+sound in the first implementation); 10 is refused.
 
 ## Motion
 
@@ -151,11 +153,21 @@ Steps of a transition wait for a retrace each, 70.086 a second.
 **Falcon:** `hw.s`. MFP timer A at 250.98 a second, of which 65,276 in 65,536 count. Retraces are
 counted on the same clock, so a fade is as long on every monitor.
 
+## Leaving
+
+`0x66338`, called by the view's callback `0x78500`. **Enter or the right button** go to the state in
+`0xD0D5C`; **Space, the left button or the film's end** to the one in `0xD0CB0`. After the logo that is
+state 7, `perelogo`, which `0x78520` replaces by 8, the title: `perelogo` is never shown, and its file is not
+on the CD.
+
+**Falcon:** `main.s`. **Difference:** any key ends the logo, a mouse button does not, and the main menu follows; title and
+registration are not ported.
+
 ## Falcon
 
 Target: MC68030, supervisor mode, flat ST-RAM; vasm (Motorola syntax, `-m68030`, ELF) and vlink to a TOS
-program of 7,352 bytes, tested with 4 MB. It runs in the player's `TIECD` folder and reads `RESOURCE\LOGO.LFD`
-and `RESOURCE\EMPIRE.LFD`. A key ends it.
+program, `TIE.TOS`, 11,962 bytes with the menu, tested with 4 MB. It runs in the player's `TIECD` folder and
+reads the logo from `RESOURCE\LOGO.LFD` and `RESOURCE\EMPIRE.LFD`.
 
 | Difference | Why | Kind |
 |---|---|---|
@@ -170,20 +182,20 @@ compares it with the recording of DOS.
 
 | Hatari, 16 MHz, 4 MB | Pictures like DOS | Work for a film frame, mean / most | Frames 1 to 72 |
 |---|---|---|---|
-| VGA monitor | 105 of 105 | 42.4 ms / 62.1 ms | 1,481 ticks, DOS 1,479 |
-| RGB monitor | 105 of 105 | 43.3 ms / 62.2 ms | 1,480 ticks, DOS 1,479 |
+| VGA monitor | 105 of 105 | 42.8 ms / 60.4 ms | 1,481 ticks, DOS 1,479 |
+| RGB monitor | 105 of 105 | 43.8 ms / 66.0 ms | 1,480 ticks, DOS 1,479 |
 
 - Hatari: the patched one of F030Arcade, binary of 2026-12-28, SHA-256 `c01bdebf1a372a2a…`
   (sources at `bb1c5b80`), CPU and Videl contention cycle-exact. These are emulator times, not a Falcon's.
-- The first frame takes 160 to 167 ms, before anything is shown: both starfields are converted.
+- The first frame takes 165 to 171 ms, before anything is shown: both starfields are converted.
 - The closing fade takes 76 ticks, in DOS 77.
 
 ## Unproven
 
 - A real Falcon.
-- All films but `logo_f`. Operations 9, 10, 12, 14, 16 and 17, flips, scale, transitions other than
+- All films but `logo_f` and `mainmenu`. Operations 10, 12, 14, 16 and 17, flips, scale, transitions other than
   `(2, 2)` and `(2, 5)`, CUST blocks and sound: from the code only.
 - 524 of the 9,775 times lie at or beyond their film's frame count. They are never reached if a film
   ends at its count; not checked in DOS.
-- Leaving the logo with a key: DOS's own rule was not read. The Falcon program ends.
+- Leaving the logo early: read, not recorded.
 - What the scene function does between the logo and the next scene.

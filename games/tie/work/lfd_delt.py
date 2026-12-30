@@ -274,6 +274,24 @@ def decode_film(data):
     return version, frames, blocks
 
 
+def decode_font(data):
+    """FONT: the characters {code: (width, rows)}, a row's first pixel in its highest bit."""
+    first, count, bits, height, base, zero = struct.unpack_from("<6H", data, 0)
+    row = bits // 8
+    if zero or bits % 8:
+        raise ValueError(f"FONT: {bits} bits a row, word at 0x0A is {zero}")
+    if len(data) != 12 + count + count * height * row:
+        raise ValueError(f"FONT: {len(data)} bytes for {count} characters of {row}x{height}")
+    out = {}
+    for i in range(count):
+        at, width = 12 + count + i * height * row, data[12 + i]
+        rows = [int.from_bytes(data[at + y * row:at + (y + 1) * row], "big") for y in range(height)]
+        if width > bits or any(r & ((1 << (bits - width)) - 1) for r in rows):
+            raise ValueError(f"FONT: character {first + i} is wider than its {width} pixels")
+        out[first + i] = width, rows
+    return out
+
+
 def decode_ship_header(data):
     """SHIP header -- the verified part only (analysis/LFD.md).
 
