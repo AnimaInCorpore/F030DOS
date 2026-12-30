@@ -1,7 +1,7 @@
 # `.LFD` / `.LFB` — the LucasArts resource container (todo P2.1)
 
-**Status: RESOLVED (container) + RESOLVED for 8 of 15 record types;
-`PANL` structure-only, `SHIP` header-only.**
+**Status: RESOLVED (container) + RESOLVED for 10 of 15 record types
+(`FONT` and `SHIP` since 2026-12-30); `PANL` structure-only.**
 Decoded 2026-08-22 from the bytes alone; every model below was validated over
 **every record of that type in the whole tree** (`game/SWTieCD/TIECD`, 175
 files, 2,184 records), not on samples. Regression check:
@@ -10,15 +10,15 @@ files, 2,184 records), not on samples. Regression check:
 python3 work/lfd_audit.py game/SWTieCD/TIECD      # exit 0 == every invariant holds
 ```
 
-Current output (2026-08-22):
+Current output (2026-12-30):
 
 ```
 files: 175   with RMAP index: 105   without: 70
-DELT 370 decoded 370/370      SHIP 234  header only (234/234)
+DELT 370 decoded 370/370      SHIP 234  header 234/234, rest: work/ship.py audit
 ANIM 355 decoded 355/355      MASK  70  consumer identified; encoding TBD
 PLTT 296 decoded 296/296      XACT  56  (TBD)
 VOIC 239 decoded 239/239      BMAP  26  (TBD)
-GMID 179 decoded 179/179      FONT   5  (TBD)
+GMID 179 decoded 179/179      FONT   5  decoded 5/5
 FILM 149 decoded 149/149      MTRX   5  (TBD)
 BLAS 103 decoded 103/103
 PANL  70 structure 70/70
@@ -214,10 +214,11 @@ The standalone `CP320/*.PNL` / `CP640/*.PNL` files remain a separate format
   (`RESOURCE/BATTLE.GMD`, `CLOAKTST.GMD`, …) are the same format and also walk
   clean, so `.GMD` is resolved with `GMID`.
 
-## 6b. `FILM` — the scene sequencer — STRUCTURE RESOLVED (149/149)
+## 6b. `FILM` — the scene sequencer — **RESOLVED** (framing 149/149; meanings from the code)
 
 The block list answers §9's old open question "which palette belongs to which
-image": a FILM *is* the set of resources one scene plays.
+image": a FILM *is* the set of resources one scene plays. How the player runs
+it is in [functions/film.md](functions/film.md).
 
 ```
 u16 version        // 4 in all 149 records
@@ -229,179 +230,81 @@ u16 blockCount
                                                 // LFD container's records
     u16 typeCode;                               // VIEW=2 VOIC=5 PLTT=4
                                                 // DELT=ANIM=CUST=3 END=1
-    u16 chunkCount;
-    chunkCount x { u16 time; u16 lenBytes;
-                   u16 opcode; u16 params[(lenBytes-6)/2]; };
-    u16 terminator;                             // 2 in all 2,939 non-END blocks
+    u16 opCount;
+    u16 opBytes;                                // all ops together
+    opCount x { u16 lenBytes; u16 opcode; i16 args[(lenBytes-4)/2]; };
 }
 ```
 
-**Field-order correction (2026-08-22).** ~~"`chunkCount x { u16 opcode; u16
-lenBytes; u16 args[(lenBytes-4)/2] }`"~~ is **withdrawn**: the first word is a
-**time/frame stamp** and the **opcode is the third word**. Both readings parse
-every record, so a census settled it — the first word takes **532 distinct
-values** (dominated by 0, which is what a delay looks like) while the third
-takes **20**, and those 20 partition cleanly by block type. The clincher: under
-the corrected reading **every one of the 20 opcodes has a single fixed
-parameter count** (none ragged), which a wrong field assignment does not
-produce.
+Opcode 3 is a time: the operations after it belong to that film frame. Opcode 2
+ends the block. The last block is always `END` (typeCode 1, no ops). Invariants,
+checked over all 149 records / 2,939 blocks / 26,266 ops with 0 failures
+(`python work/film.py census`, `lfd_delt.decode_film`): `opBytes` is the rest of
+the block; the lengths tile it; every block ends on its only op 2; times never
+go down; **every opcode has one fixed argument count**. Block census: DELT 880,
+ANIM 842, VOIC 591, PLTT 452, VIEW 149 (always exactly one, always first), END
+149, CUST 25. 524 of the 9,775 times are at or beyond their film's frame count.
 
-A chunk with `lenBytes == 4` carries no opcode — it is the block's **end
-marker**. There are 2,940 against 2,939 non-END blocks: exactly one per block
-except `RESOURCE/SCENE2.LFD` `FILM:scene2_f`, whose `VIEW` block has two.
+**Framing correction (2026-12-29).** ~~"`chunkCount x { u16 time; u16 lenBytes;
+u16 opcode; u16 params[(lenBytes-6)/2] }; u16 terminator; // 2`"~~ (2026-08-22)
+is **withdrawn**. It was one word off: its "time" was the last argument of the op
+before (`opBytes` for the first one), and its "terminator" was the opcode of the
+last op, 2. It tiled every record too, because a shift by one word keeps all
+lengths. What settles it is the player: `0xA8C70` compares the word after
+opcode 3 with the film's frame counter, and the handlers read exactly the
+arguments that this framing gives them. Two things that the old reading left
+open follow from it:
 
-The last block is always `END` (typeCode 1, no chunks, 2-byte payload). Every
-other block names an LFD record **of its own type in the same file**. Verified
-across all 149 records / 2,939 blocks / **26,266 chunks**, 0 failures. Block
-census: DELT 880, ANIM 842, VOIC 591, PLTT 452, VIEW 149 (always exactly one,
-always first), END 149, CUST 25. Chunk lengths are 6 B (1 arg, 16,460×), 8 B
-(3,326), 12 B (3,065), 4 B (no args, 2,940 — one per block, always last), 18 B
-(475).
+- ~~"The one-word over-read"~~ does not exist. No handler reads past its op.
+- ~~`FILM:scene2_f`'s `VIEW` block "has two end markers"~~: it has one op 17,
+  which takes no arguments, and one op 2.
 
-Chunk lengths are 6 B (opcode, no params — 16,460×), 8 B (1 param, 3,326),
-12 B (3 params, 3,065), 4 B (the end marker, 2,940), 18 B (6 params, 475).
+The withdrawn reading before that one (opcode first, then the length) had the two
+words of each op the wrong way round.
 
-### The opcode table — **20 opcodes, measured** (semantics still TBD)
+### The operations
 
-Each opcode has one fixed parameter count and occurs only in certain block
-types. This is a census, not an interpretation — nothing here is *named*:
+Meanings are from the handlers; "proven" is what a recording of DOS confirmed
+([functions/film.md](functions/film.md)).
 
-| op | count | params | block types |
-|---|---|---|---|
-| 3 | 9,775 | 0 | ANIM CUST DELT PLTT VIEW VOIC — the only universal one |
-| 4 | 1,102 | 3 | ANIM CUST DELT |
-| 5 | 1,015 | 3 | ANIM DELT |
-| 6 | 1,406 | 0 | ANIM DELT |
-| 7 | 1,176 | 1 | ANIM DELT |
-| 8 | 1,629 | 1 | ANIM DELT |
-| 9 | 183 | 0 | ANIM CUST DELT |
-| 10 | 115 | 0 | ANIM DELT |
-| 11 | 131 | 3 | ANIM DELT |
-| 12 | 2 | 3 | DELT |
-| 13 | 3,857 | 0 | ANIM CUST DELT |
-| 14 | 156 | 1 | ANIM DELT |
-| 15 | 794 | 0 | **PLTT only** |
-| 18 | 365 | 1 | **VIEW only** |
-| 19 / 20 / 23 / 24 | 34 / 63 / 16 / 217 | 0 | **VOIC only** |
-| 25 | 815 | 3 | **VOIC only** |
-| 28 | 475 | 6 | **VOIC only** |
+| op | count | args | blocks | what it does | target | status |
+|---|---|---|---|---|---|---|
+| 2 | 2,939 | 0 | all | end | – | proven |
+| 3 | 9,775 | 1 | all | film frame of the ops that follow | – | proven |
+| 4 | 1,102 | 4 | ANIM CUST DELT | place: x, y, and 256ths of both | actor `+0x30..36`, `0x928EC` | proven |
+| 5 | 1,015 | 4 | ANIM DELT | speed a frame: x, y, 256ths | `+0x38..3E`, `0x933D8` | proven |
+| 6 | 1,406 | 1 | ANIM DELT | layer; the highest is at the back | `+0x44`, `0x92C2C` | proven |
+| 7 | 1,176 | 2 | ANIM DELT | state, 256ths: the picture of an ANIM | `+0x4A/4C`, `0x92DE0` | proven |
+| 8 | 1,629 | 2 | ANIM DELT | speed of the state | `+0x4E/50`, `0x92EEC` | proven |
+| 9 / 10 | 183 / 115 | 1 | ANIM CUST DELT | two variables that only the scene's callbacks read | `+0x5A` / `+0x5C` | 9 proven by the menu, 10 code only |
+| 11 | 131 | 4 | ANIM DELT | clip window: left, top, right, bottom | `+0x18`, `0x9ABB0` | proven |
+| 12 | 2 | 4 | DELT | speed of the clip window's sides | `+0x20`, `0x9ABB0` | code only |
+| 13 | 3,857 | 1 | ANIM CUST DELT | show (not 0) or hide | `+0x46` bit 0, `0x91710` / `0x91770` | proven |
+| 14 | 156 | 2 | ANIM DELT | flip x, flip y | `+0x47` bits 0 and 1, `0x932CC` | code only |
+| 15 | 794 | 1 | PLTT | the record's colours are to come | `0x9A270` | proven |
+| 16 | 0 | – | VIEW | a range of one colour | `0x9A358` | code only, never used |
+| 17 | 1 | 0 | VIEW | black, then the film's own palette | – | code only |
+| 18 | 365 | 2 | VIEW | transition: of the image, of the colours | `0xA7CD8` | types (2, 2) and (2, 5) proven |
+| 19 / 20 / 23 / 24 | 34 / 63 / 16 / 217 | 1 | VOIC | sound | see below | TBD |
+| 25 | 815 | 4 | VOIC | sound | | TBD |
+| 28 | 475 | 7 | VOIC | sound | | TBD |
 
-The split is legible: 3 is shared by everything, 4–14 belong to the image
-actors (DELT/ANIM/CUST), 15 is palette-only, 18 view-only, 19–28 audio-only.
-The time word takes 531 distinct values, 7,967 of them 0.
+### The dispatch
 
-### The dispatch — **FOUND** (2026-08-22)
+Two jump tables in `XFILM.C`, each reached via the LE fixup index
+(`work/audit_fixups.py --target=1:<obj1 offset>`): `0xA882C` for opcodes 4..14
+(index `[op+2] - 4`, limit 10) and `0xA8A70` for 19..28 (`- 0x13`, limit 9).
+Two more 4-entry tables (`0xA7D78`, `0xA8258`) dispatch the typeCode 2..5.
+Opcodes 15 to 18 are handled in the PLTT and VIEW step functions.
 
-The opcode is a **jump-table index**, which is why no compare chain mentions 15,
-18, 25 or 28. Two tables in `XFILM.C`, each reached via the LE fixup index
-(`work/audit_fixups.py --target=1:<obj1 offset>` finds the one instruction that
-references each):
+The sound handlers: 19 `0xA8AC9` (calls `0x95874`, `0x95898`), 20 `0xA8AEA`
+(`0x958BC`), 21 `0xA8AF5` (`0x958E0`) and 22 `0xA8B03` (`0x95900`), which never
+occur in the data, 23 `0xA8C01` (`0x95AAC`), 24 `0xA8C1E` (no call), 25
+`0xA8B16` (`0x95874/898/8E0/900`), 28 `0xA8B73` (the same four, `0x95920`,
+`0x95940`); 26 and 27 point at the default `0xA8C25`.
 
-```
-000a8888  mov dx, word ptr [eax + 2]        ; eax = chunk+2, so this is the OPCODE
-000a888f  sub edx, 4
-000a8892  add eax, 4                        ; eax now = chunk+6 = first param
-000a8895  cmp dx, 0xa
-000a8899  ja  0xa89af                       ; default
-000a88a5  jmp dword ptr cs:[edx*4 + 0x9882c]   ; 11 entries -> opcodes 4..14
-
-000a8aa3  mov dx, word ptr [esi + 2]
-000a8aac  sub eax, 0x13
-000a8ab2  cmp ax, 9
-000a8ac1  jmp dword ptr cs:[eax*4 + 0x98a70]   ; 10 entries -> opcodes 19..28
-```
-
-**This independently confirms the field-order correction above.** The bounds are
-`4..14` and `19..28` — exactly the two opcode groups the data census produced,
-arrived at from the code with no reference to the data. And `19..28` cannot be a
-*length* (lengths are even and ≤18), which settles that the dispatched word is
-the opcode.
-
-Two more 4-entry tables (`0x0A7D78`, `0x0A8258`) dispatch `sub 2 / cmp 3` =
-**typeCode 2..5** — the `VIEW=2, DELT/ANIM/CUST=3, PLTT=4, VOIC=5` values above.
-
-| op | params | handler | calls → module |
-|---|---|---|---|
-| 4 | 3 | `0x0A88AD` | `0x0928EC` XACTOR.C |
-| 5 | 3 | `0x0A88CE` | `0x0933D8` XACTOR.C |
-| 6 | 0 | `0x0A88EF` | `0x092C2C` XACTOR.C |
-| 7 | 1 | `0x0A88FE` | `0x092DE0` XACTOR.C |
-| 8 | 1 | `0x0A8912` | `0x092EEC` XACTOR.C |
-| 9 | 0 | `0x0A8926` | no call — stores a u16 at **actor+0x5A** |
-| 10 | 0 | `0x0A8932` | no call — stores a u16 at **actor+0x5C** |
-| 11 | 3 | `0x0A893E` | `0x09ABB0` **XRECT.C**, on **actor+0x18** |
-| 12 | 3 | `0x0A8960` | `0x09ABB0` **XRECT.C**, on **actor+0x20** |
-| 13 | 0 | `0x0A8982` | branches on a word → `0x091710` / `0x091770` XACTOR.C |
-| 14 | 1 | `0x0A89A0` | `0x0932CC` XACTOR.C |
-| 19 | 0 | `0x0A8AC9` | `0x095874`, `0x095898` (audio, unattributed) |
-| 20 | 0 | `0x0A8AEA` | `0x0958BC` |
-| 21 | — | `0x0A8AF5` | `0x0958E0` — **handler exists, opcode never occurs in the data** |
-| 22 | — | `0x0A8B03` | `0x095900` — likewise |
-| 23 | 0 | `0x0A8C01` | `0x095AAC` |
-| 24 | 0 | `0x0A8C1E` | no call |
-| 25 | 3 | `0x0A8B16` | `0x095874/898/8E0/900` |
-| 28 | 6 | `0x0A8B73` | the same four plus `0x095920`, `0x095940` |
-| 26, 27 | — | — | both point at the default target `0x0A8C25` — **not implemented** |
-
-What this gives without naming anything: 9 and 10 write two **adjacent u16
-fields** of the actor; 11 and 12 run the **same XRECT.C routine** over two
-different sub-structures at actor+0x18 and +0x20; 13 is a **two-way branch** on
-a word; 25 and 28 are a **nested pair** in the audio layer (28 calls 25's four
-helpers plus two more). Opcodes 3, 15 and 18 are outside both tables and are
-handled before the dispatch.
-
-### The one-word over-read — characterised (2026-08-22)
-
-Every handler reads **one word past its own chunk**: opcode 4 (3 params, len 12)
-loads chunk+6/+8/+10 *and pushes* chunk+12; opcode 14 (1 param, len 8) loads
-chunk+6 and chunk+8. Both halves of the conflict are now nailed down:
-
-- **The stride really is `len`.** Re-tested explicitly: `stride = len` tiles the
-  payload exactly in **149/149** records, `stride = len+2` fails in **149/149**.
-  The container decode is not in doubt.
-- **The over-read word really is used.** The decompiled callees consume it —
-  opcode 8's writes `actor+0x4E = param0` *and* `actor+0x50 = <over-read>`;
-  opcode 14's sets bit 0 of `actor+0x47` from param0 and **bit 1 from the
-  over-read**.
-- **And it does not look like a free-running time stamp.** Across the whole
-  tree the word after an opcode-7/8 chunk takes only **7 distinct values**
-  (0, ±64, ±128, ±192) and after an opcode-14 chunk only **2** (0 and 1,
-  matching its boolean use) — against **531** distinct values for the time word
-  overall.
-
-Concretely, in `ABACK.LFD` `FILM:award11`:
-
-```
-word11  time=0  len=8  op=14  params=[1]     <-- this chunk
-word15  time=0  len=6  op=13  params=[]      <-- handler also reads word15 (=0)
-```
-
-So the handler reads the **following chunk's first word** as its second
-parameter, and that value is 0 in 149 of 156 opcode-14 cases and 1,141 of 1,176
-opcode-7 cases — i.e. usually a no-op. Whether that is a latent bug in the film
-player or deliberate field aliasing is **not decidable from the data**, and it is
-left open rather than guessed. It does not affect decoding.
-
-### What the handlers do to the actor (from the decompiled callees)
-
-Field effects only — still no opcode names:
-
-| op | effect |
-|---|---|
-| 6 | `actor+0x44 = param0` (u16) |
-| 7 | if a hook pointer at `+0x0C` of a looked-up object is non-null, call it; else `actor+0x4A = param0`, `actor+0x4C = over-read` |
-| 8 | `actor+0x4E = param0`, `actor+0x50 = over-read` |
-| 9 | `actor+0x5A = param0` |
-| 10 | `actor+0x5C = param0` |
-| 11 / 12 | same **XRECT.C** routine `0x09ABB0` on `actor+0x18` / `actor+0x20` |
-| 13 | two-way branch on a word → `0x091710` / `0x091770` (XACTOR.C) |
-| 14 | bit 0 of `actor+0x47` from param0, bit 1 from the over-read |
-
-Every one of these callees opens with the same `FUN_0009F20C(1)` trace call and a
-`DAT_00012F48 >> 0x10 > 2` verbosity guard — the (file, line) logger of
-`functions.md` §5c, which is what made the module map possible.
-
-Sources: `work/ghidra_export/xactor.c` (92 functions), `xrect.c` (17).
+Every callee opens with the trace call `FUN_0009F20C(1)`, the (file, line)
+logger of `functions.md` §5c.
 
 ### Applied: palette selection (§9 item 7, now largely answered)
 
@@ -418,7 +321,7 @@ palette in its file merged, which renders wrong where a file holds many —
 the tree references it). Pairing it with `PLTT:trnshps` on the strength of the
 similar name would be a guess, so it is left visibly wrong.
 
-## 6c. `SHIP` — 3-D models — **HEADER RESOLVED, geometry TBD** (2026-08-22)
+## 6c. `SHIP` — 3-D models — **RESOLVED** (header 2026-08-22, geometry 2026-12-30)
 
 234 records in `RESOURCE/`, `RES320/` and `RES640/` `SPECIES*.LFD`, but only
 **78 unique models** (§8). Sizes 509 B (`ASTROID1`) to 32,577 B.
@@ -434,11 +337,11 @@ Header, every field verified across all 78 unique records:
 0x0A u16  spanY
 0x0C u16  spanZ
 0x0E u16  spanMax     // == max(spanX, spanY, spanZ), all 78
-0x10 u32  ?           // semantics unknown -- see below
+0x10 i32  distance    // the largest at which it is drawn
 0x14 i16  minX, minY, minZ, maxX, maxY, maxZ    // bounding box
-0x20 u8   ?           // observed 1..39
-0x21 u8   ?           // observed 1..5
-0x22 u16  ?           // 0 in 72 records, 2 in 6
+0x20 u8   components  // 1..39
+0x21 u8   levels      // 1..5
+0x22 u16  shift       // of the scale; 0 in 72 records, 2 in 6
 ```
 
 The spans are **unsigned**: `spanX == (maxX - minX) & 0xFFFF` holds in all 78,
@@ -449,32 +352,27 @@ and the `& 0xFFFF` is load-bearing — the seven capital ships (`ESCRT`, `INTERD
 **A rejected reading, recorded so it is not re-derived:** `u32@0x10` is exactly
 `128 * spanMax` in **49 of 78** records, which looks like a scale or radius —
 but across the other 29 the ratio runs from 35.0 to 512.0, so it is *not* that
-relation. The field is left unnamed.
+relation. ~~The field is left unnamed.~~ It is a distance, see below.
 
 `0x20`/`0x21` look like counts (part count and level-of-detail count would fit
 the ranges, and `TIEFTR` has 3/2 against `ASTROID1`'s 1/1) — **not recorded as
-fact**, since nothing in the data pins them.
+fact**, since nothing in the data pins them. *(2026-12-30: the renderer does; both are right.)*
 
-### Geometry: not decoded, deliberately
+### Geometry: RESOLVED 2026-12-30
 
-Past 0x24 this is a real 3-D model format and none of the cheap structural
-probes closed it. What was tried and what it showed:
+Levels, components, meshes, vertices, normals, faces and the face order are in
+[renderer.md](renderer.md#ship), read from the renderer in `Z_TIE__.EXE` and checked by
+`python work/ship.py audit`: 234/234 records, 7,995 meshes, 45,213 faces. `0x10` is
+the largest distance at which the model is drawn, `0x20` the number of components, `0x21` the
+number of levels, `0x22` a shift of the scale. Residual: the marks at the end of a mesh.
 
-- Scanning for runs of `i16` triples inside the model bounding box (i.e. a flat
-  vertex array) finds only fragments — 5 triples in all of `XWING` (8,986 B),
-  41 across `TIEFTR` in six short runs. So vertices are **not** stored as one
-  flat `i16` triple array in model space; they are per-part, or in a local
-  space, or not `i16` triples at all.
-- The 24-byte block at 0x08 (spans + `0x10` + bbox) **recurs** later in the
-  record — in `ASTROID1` at 0x2E, with 8 extra bytes before the repeated bbox —
-  so parts carry their own bounds in the same shape as the header.
-- No plausible offset table sits right after the header (the u16s at 0x24 are
-  not increasing in-range offsets).
-
-Decoding this faithfully wants the model renderer in `Z_TIE__.EXE` — now
-reachable, since the Ghidra pipeline works (`analysis/functions.md`). Guessing a
-vertex/face layout that merely produces plausible-looking geometry is exactly
-what `F030Method/METHOD.md` forbids.
+**Corrected 2026-12-30.** This section said "vertices are **not** stored as one flat
+`i16` triple array in model space; they are per-part, or in a local space, or not
+`i16` triples at all". They are flat `i16` triples in model space, one array for each mesh.
+The scan for runs inside the bounding box had found only fragments because a
+coordinate `0x7Fxx` is not a value: it repeats the one of the vertex xx / 2 before. The
+note "no plausible offset table sits right after the header" was wrong too: the
+levels are there, 6 bytes each, with offsets from their own place.
 
 ## 7. `.LFB` — the twins question — ANSWERED
 
@@ -630,25 +528,14 @@ being better function seeds than Ghidra's own starts (`functions.md` §5b).
 The standalone `CP320/*.PNL` / `CP640/*.PNL` files end on `0xFF` under **both**
 models but with data still trailing, in all 18 files — consistent with them
 being **multi-image containers** rather than a single stream. Still P2.2.
-2. **`FILM` chunk opcodes** — the container is resolved (§6b); the 26,266
-   chunks' opcodes are not. This is what scene *playback* (timing, motion,
-   frame-accurate palette switches) needs. **The target is now precise**
-   (`analysis/functions.md` §5c): the image's own assert strings give a
-   source-module map, and the block types map onto their own actor modules —
-   `XACTDELT.C`, `XACTANIM.C`, `XACTCUST.C`, `XACTRAW.C`, `XVIEW.C` over a
-   shared `XACTOR.C`, sequenced by `XFILM.C` (115 functions). That matches the
-   census result that each block type uses a different opcode set. Read those,
-   don't guess from frequencies.
-3. **`SHIP` geometry** — header resolved (§6c), the model data past 0x24 is
-   not. Needs the renderer in `Z_TIE__.EXE` — and note the module map
-   (`functions.md` §5c) does **not** help here: all 38 named modules are the
-   "X" presentation library, so the 3-D engine is somewhere in the 2,742
-   functions with no source-name anchor. Feeds any port that draws ships.
+2. ~~**`FILM` chunk opcodes**~~ — **RESOLVED 2026-12-29** for the image, palette
+   and view operations (§6b, [functions/film.md](functions/film.md)); a
+   recording of DOS proves the ones that `logo_f` uses. Residual: the sound
+   operations 19–28, and the ones marked "code only".
+3. ~~**`SHIP` geometry**~~ — **RESOLVED 2026-12-30** (§6c, [renderer.md](renderer.md)).
 4. **`XACT` (56)** — resolution-dependent effect sprites (§8).
-5. **`BMAP` (26)**, **`FONT` (5)**, **`MTRX` (5)** — `FONT:font6` of
-   `RESOURCE/EMPIRE.LFD` starts `20 00 60 00 08 00 06 00 04 00 00 00` then a
-   run of small values that look like per-glyph widths, consistent with first
-   char 0x20 and 0x60 glyphs — **unverified**, listed as a starting point only.
+5. **`BMAP` (26)**, **`MTRX` (5)**. ~~**`FONT` (5)**~~ — **RESOLVED 2026-12-30**, 5/5 in the audit;
+   layout and drawing in [functions/menu.md](functions/menu.md#font).
 6. **PLTT component range** — **resolved for the cockpit path.** The source
    components are full `0x00..0xFF` values, while the loader converts them for
    the 6-bit VGA DAC.
@@ -659,8 +546,8 @@ being **multi-image containers** rather than a single stream. Still P2.2.
    semantics.
 7. ~~**Which palette belongs to which image**~~ — **answered by `FILM`**, §6b:
    86 % of the ambiguous records now resolve from the block list instead of the
-   name heuristic. Residual: records in no FILM (§6b), and frame-accurate
-   ordering, which needs the opcodes (item 2).
+   name heuristic. Residual: records in no FILM (§6b). Frame-accurate ordering is
+   known now (operation 15, item 2) but `lfd_extract.py` does not use it.
 
 ## 10. Extraction
 

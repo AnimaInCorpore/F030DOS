@@ -42,11 +42,12 @@ Resolved payloads (all-records scope): `DELT` 370/370 (sparse RLE bitmap),
 `GMID` 179/179 (**`MIDI` + MDpg/MThd/MTrk**, same as the 4 standalone `.GMD`),
 `FILM` 149/149 (**the scene sequencer** — 2,939 blocks / 26,266 chunks; its
 block list is the resource set of one scene, which is what pairs a `PLTT` with a
-`DELT`: 86 % of the ambiguous records now resolve from it). Chunks are
-`{u16 time; u16 lenBytes; u16 opcode; params}` — ~~opcode-first~~ **corrected
-2026-08-22**, the opcode is the *third* word; **20 opcodes**, each with a fixed
-parameter count, partitioning by block type (15 = PLTT only, 18 = VIEW only,
-19–28 = VOIC only). What each *does* is still TBD.
+`DELT`: 86 % of the ambiguous records now resolve from it). Operations are
+`{u16 lenBytes; u16 opcode; i16 args}`, opcode 3 being a film frame and 2 the
+end — ~~`{u16 time; u16 lenBytes; u16 opcode; params}`~~ **corrected
+2026-12-29**, that was one word off; each opcode has a fixed argument count and
+its blocks (15 = PLTT, 17/18 = VIEW, 19–28 = VOIC only). Meanings **RESOLVED** for
+images, colours and view, sound TBD (`LFD.md` §6b).
 Answered: `.LFB` is the same container (`EMPEROR.LFB` byte-identical to the `.LFD`;
 `SCENE10.LFB` = the `.LFD` minus one `FILM` record) — the 15/16-bit-depth hypothesis
 is **refuted**; `RES320` vs `RES640` differ only in 10 `XACT` effect sprites; all
@@ -59,13 +60,13 @@ else literal pixel"~~ **withdrawn 2026-08-22**: the real opcode set (from the bl
 old model desynchronised on 29,070 `0xFC` opcodes and produced plausible-but-wrong
 images. Rows are now exactly 189 or 200 (CP320) / 456 or 480 (CP640). **Pixels are not
 statically decodable** (runtime-built tables) — `lfd_extract.py` no longer renders PANL.
-`SHIP` **header only** 234/234 (`LFD.md` §6c: `u16 length = len-2`, `0x0100`, u16
+`SHIP` **RESOLVED** 234/234 (`LFD.md` §6c, `renderer.md`: `u16 length = len-2`, `0x0100`, u16
 spans that must be read **unsigned** — 7 capital ships exceed 32,767 — and an i16
-bounding box; the geometry past 0x24 is **not** decoded and wants the renderer in
-`Z_TIE__.EXE`). Also found: `RESOURCE/SPECIES*.LFD` is a **third variant**, not a copy
+bounding box; levels, components, meshes, vertices and faces since 2026-12-30, `work/ship.py audit`).
+`FONT` **RESOLVED** 5/5 (`functions/menu.md`). Also found: `RESOURCE/SPECIES*.LFD` is a **third variant**, not a copy
 — 26 of its 78 `SHIP` records differ from `RES320`/`RES640` (which agree on all 78).
-`MASK` consumer identified (`FUN_00044008`), encoding still TBD; `SHIP` geometry, `XACT` 56, `BMAP` 26, `FONT` 5,
-`MTRX` 5, and the `FILM` chunk opcodes. See `LFD.md` §9.
+`MASK` consumer identified (`FUN_00044008`), encoding still TBD; so are `XACT` 56, `BMAP` 26,
+`MTRX` 5, and the `FILM` sound operations. See `LFD.md` §9.
 ~~**Withdrawn 2026-08-22** (old reading, quoted): `[u32 "RMAP"] [ascii "resource"]
 [u8 version (30|50|70)] [N × (type(4) + name(12) + offset(4))]`~~ — the name field
 is **8** bytes, the trailing u32 is a **length** not an offset, there is no version

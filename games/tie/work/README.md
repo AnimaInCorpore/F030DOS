@@ -55,7 +55,29 @@ proposal (mirrors UW1's `work/`): move into `work/sweeps/`, `work/ghidra/`,
 | PNG extraction, one file | `python3 work/lfd_extract.py <out_dir> <file.lfd> [...]` | `analysis/LFD.md` §10 |
 | PNG extraction, whole tree (**5,835 PNGs**, gitignored — write outside the repo) | `python3 -c "import sys; sys.path.insert(0,'work'); import lfd, lfd_extract; lfd_extract.main('/tmp/lfdall', list(lfd.iter_lfd('game/SWTieCD/TIECD')))"` | `analysis/LFD.md` §10 |
 
+| scene films: check of the framing over the tree, or one file's scripts, readable | `python work/film.py census` · `python work/film.py dump LOGO.LFD` | `analysis/LFD.md` §6b |
+
 `lfd*.py` read `game/` **read-only**; nothing is written back into the pristine tree.
+
+## The original in DOSBox, and the port (P3.2, P5)
+
+All output goes to `build/` (gitignored): recordings and listings of the original are local evidence.
+
+| artifact | command | doc |
+|---|---|---|
+| the game running in DOSBox Staging, screens sampled | `python work/dos_oracle.py boot --seconds 60` (`--sound none` or `sb16`, `--keep`; `stop boot`) | `analysis/qemu-boot.md` §DOSBox Staging |
+| `build/dos/capture/logo.bin`, `.json`: every picture the logo presents | `python work/dos_capture.py logo` | `analysis/functions/film.md` |
+| `build/dos/capture/menu.bin`, `.json`: the menu's pictures, the input it took and the pilot, with a tour of the doors and a click | `python work/dos_capture.py menu --seconds 100` | `analysis/functions/menu.md` |
+| `build/dos/capture/logo.times.json` | `python work/dos_capture.py logo --times` | same |
+| `build/dos/flight/<mission>.bin`, `.json`: a mission flown by a simple pilot, with a log of every mesh, polygon, edge and run of pixels a frame, the camera, the objects and the screen | `python work/dos_flight.py record b8m6dm --seconds 50` (`--close fighters\|ships`: set down near them, 25 s; `--missiles`: fire those too; `--port` for several side by side) | `analysis/renderer.md` §In flight |
+| `…-memN.mem`: the same with the machine's whole memory in every Nth frame, 3 to 13 MB | `python work/dos_flight.py record b8m6dm --seconds 25 --memory 10` | `analysis/functions/flight.md` §Evidence |
+| the flight view's reference against every recording that has memory, step by step and pixel by pixel (47 flights: 1 min) | `node work/flight_check.mjs [NAME [from [to]]]` | same |
+| each recorded frame drawn again from its runs and compared; what a frame holds | `python work/dos_flight.py check\|stats b8m6dm b8m6dm-ships …` | same, `dsp-3d.md` |
+| listing of the 32-bit image with fixups applied and strings and modules named | `python work/lin.py dis\|fn\|xref\|calls\|str …` | its docstring |
+| the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` | `analysis/functions/film.md`, `menu.md` |
+| the Falcon program, its check, the menu with a mouse, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb]` | same |
+| the program that is played, moves and a click through Hatari's window (Windows, about 45 s) | `python work/falcon_mouse.py` | `analysis/functions/menu.md` |
+| `SHIP`: check of every record, sizes, and what a ship covers on the screen | `python work/ship.py audit\|count\|cover` | `analysis/renderer.md`, `dsp-3d.md` |
 
 ## Reassembly ratchet (P4.2)
 

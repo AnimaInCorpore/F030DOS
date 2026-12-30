@@ -13156,6 +13156,15 @@
    "sha256": "03128da88495eaa9e00391eb3d3df6f796e7ddf45cea859ccaeaabddec801724"
   },
   {
+   "path": "games/tie/analysis/dsp-3d.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "18712d7381a0de8ccb829097abdc44829191052e",
+   "bytes": 6274,
+   "sha256": "b3a18c1527a0220e76cc98eafbb314d7e9512fe01b54f7cae745afe5b26424ea"
+  },
+  {
    "path": "games/tie/analysis/extender-eval.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -13183,6 +13192,33 @@
    "sha256": "419c656903397e905a09281d65d94ec2c909c55123165f96d0369570578223a2"
   },
   {
+   "path": "games/tie/analysis/functions/film.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bc7e4fbaacd1cb7a1d7562ae3492959295d3dde9",
+   "bytes": 9584,
+   "sha256": "0058abf771131d889751220236951e487afa198caa08fe6bb76189a556b7eb11"
+  },
+  {
+   "path": "games/tie/analysis/functions/flight.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2977ab1823508dfca123d7d4ce75f4a9f7970c0c",
+   "bytes": 21554,
+   "sha256": "01bbed592ad1128c0e4ffa14ab4f5fd02147bb27d6e17796f2674bfb0187bc72"
+  },
+  {
+   "path": "games/tie/analysis/functions/menu.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5a8772202eb654833e2e02f24907898be1e24f7c",
+   "bytes": 8490,
+   "sha256": "d7dede3e8a9fc18c7072b99fcedfb05b6c301e7cf1a511c46452d5184f50fbfb"
+  },
+  {
    "path": "games/tie/analysis/qemu-boot.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -13201,6 +13237,15 @@
    "sha256": "9b7f7a0e098190105e04e7d3c4f9b900036f25873874954e09493c086db2bd77"
   },
   {
+   "path": "games/tie/analysis/renderer.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5becb163b2503991eca8bd13bbf96853750e2bde",
+   "bytes": 5559,
+   "sha256": "29e96b5f623beb3b9da2640cba866e5622a90a36af3b03fea48ac7e68aebb6cf"
+  },
+  {
    "path": "games/tie/analysis/todo.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -13217,6 +13262,33 @@
    "git_object": "518fe5d4d98a6ab2b451e772a18902c38232c51e",
    "bytes": 14787,
    "sha256": "501a170ca9622e405d842d9245dd13ac989fa635b4a155c63d1b77f5806e962d"
+  },
+  {
+   "path": "games/tie/browser/tie-film.js",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4db28e03197e3e320c9cf34cff5c038bdde64935",
+   "bytes": 11542,
+   "sha256": "a43d15dc3af71495264e9140c75c1319ed8df21347013aac68c5336ea71a17c8"
+  },
+  {
+   "path": "games/tie/browser/tie-flight.js",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bab29f2c01e46e7b7b4952c985fd4e97ea1d8e5c",
+   "bytes": 104095,
+   "sha256": "10d8bc440fb1861dc867dbf128c3619acd9f90e03ac8a01ce4bc08ddbfcde4a8"
+  },
+  {
+   "path": "games/tie/browser/tie-menu.js",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "52623a98681c337b4351522857a815f97368b1ab",
+   "bytes": 7147,
+   "sha256": "be280b5957bb761d130b5ed21f49f6f999fff446c373a6c1458d945dc3570bfa"
   },
   {
    "path": "games/tie/game/SWTieCD/TIE.CD",
@@ -17359,6 +17431,96 @@
    "sha256": "1cc2d969b60e956a2d7a927b043087a49933ccf4bd5a5475105b65892b497550"
   },
   {
+   "path": "games/tie/src/target/falcon/film/defs.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5badabd1efe1d956b901b01a4268e6c073da9591",
+   "bytes": 2534,
+   "sha256": "4a3f5823cbcfe69d976be48f959e46ca40f47156efdeb58ef0acfa75159b9539"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/draw.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "02395695b7bf25594ac94b695e802a1e51e82571",
+   "bytes": 12580,
+   "sha256": "7e6871868765977efd4b90673b9b73c44a155b561aa7f26437319a0fd4732730"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/film.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a531a01b81c281efc6a0a037a4983877f2f1fcdb",
+   "bytes": 12750,
+   "sha256": "1fd4db347cbb2ded7fd3fb20a9ed39ab93ba0e7bead4e530644197392889a5e1"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/hw.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "dea2c657514ee8aa6bd2767059f8d268fa324b35",
+   "bytes": 5536,
+   "sha256": "652f83651b1e0db481fb00db4100de05cc3c6a2708a6051cc48ce33fa10d8942"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/main.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "db3cf2977fbf7e270132b63846577b55be7e940d",
+   "bytes": 3611,
+   "sha256": "15e9cf6686a40cecafb50fa1096ec102f0c070010c87156f67c58e79c8a0e51f"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/menu.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d1ced1640526258048e1b5d701bc52fe2a8c6243",
+   "bytes": 14661,
+   "sha256": "8e83ed573fb0fef91ab847f5920046b9b5a2ebe3e855ffa5cb3cfce38c3826c7"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/palette.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0bf77f8337b83ebed39b6402441c0bfcc181e9ee",
+   "bytes": 3391,
+   "sha256": "38a9d7eb019279dd160f0304e9bc24710f4eb53ff0bffd4befa200a7e1eda4c7"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/pointer.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "12af11bd4c7fbd6dced1679b3558b048bb40f83d",
+   "bytes": 5538,
+   "sha256": "bb8d3e05ad7fd33fcf5df4ab0c8c9c0db952d9a92c2e0e17da61a93fea0f0b95"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/tap.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "99025fb4e94dc10e984bccddd56c7fc05af1dff5",
+   "bytes": 2986,
+   "sha256": "7e22beed88819334f9900fd38bddb55ff106c00f8c1dcbc3f3bcac783997898b"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/vars.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "22448e0dcc698a8efef8741be12cb5808745f38c",
+   "bytes": 3928,
+   "sha256": "47f78e8a9f1d849035dd3bb0d60a02573e97165281df2199939da9fe648a5e88"
+  },
+  {
    "path": "games/tie/work/README.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -21400,6 +21562,33 @@
    "sha256": "48c32b4ab027ea7149df0482a95d2b8efa5904eb3bf3f5bcac082c0a86b7de47"
   },
   {
+   "path": "games/tie/work/dos_capture.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "df2289748dbb27ce8f2ff8f8fc608f9e918ae331",
+   "bytes": 4206,
+   "sha256": "9d67f82db274c490bc03520017b907643ac46cacfcd2c56118e58f1a15544a60"
+  },
+  {
+   "path": "games/tie/work/dos_flight.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e35f8eab29b6e99f74b4f11f2ae4428f76e86260",
+   "bytes": 23920,
+   "sha256": "ddc85b379a5a85c08460135680276990baa9fe7cffdff2b9665b85f455588828"
+  },
+  {
+   "path": "games/tie/work/dos_oracle.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2f6d553119570829fbc4d10118e1cbf801ae6228",
+   "bytes": 12056,
+   "sha256": "2b012efc3c5f8e89add4724bb6db7930cd0d3b6d1bdf82529f9dfb965a791520"
+  },
+  {
    "path": "games/tie/work/dosimg.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -21407,6 +21596,51 @@
    "git_object": "927c6f0a292c81a32e888496473c44d77fc27c67",
    "bytes": 24401,
    "sha256": "718e3950ed47a57839d8387ef77ed192e4a30ceac668419611a2617f784290e5"
+  },
+  {
+   "path": "games/tie/work/falcon_film.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1127f96ab69e36a21d33b06d89f4bf48c5c42926",
+   "bytes": 7254,
+   "sha256": "daa0e49eb714cb0503ba8de53637e15174dc92f2f067154c668bc59a642b4620"
+  },
+  {
+   "path": "games/tie/work/falcon_mouse.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "698a38b27914a283455830d5829216092b579eb7",
+   "bytes": 5670,
+   "sha256": "9cacd6e44149fbd72fbc36ab090513ab2ef182e9cf4b59a41891a14cc089d94d"
+  },
+  {
+   "path": "games/tie/work/film.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2b0197f5c46b5b75fdb3593ce05b0e9cef9b5d21",
+   "bytes": 2715,
+   "sha256": "fe4f8c9e1df3415ee132b13450be2b15a664b5ddba468d6b83758d3263c60c6a"
+  },
+  {
+   "path": "games/tie/work/film_check.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "73f2d3396989b821c6e1720448db0aab2b674147",
+   "bytes": 2892,
+   "sha256": "ade74d23405577dda2658670879bacf17b152496bfc8303f2e15d5faca3a942b"
+  },
+  {
+   "path": "games/tie/work/flight_check.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "055f54ecfc4383c224938637347827566131c9f2",
+   "bytes": 7437,
+   "sha256": "7056640b9d3627bb1fc4e1c8031c216baea441de203040e9a075bfe736363e10"
   },
   {
    "path": "games/tie/work/gdbstub_probe.py",
@@ -21742,6 +21976,15 @@
    "sha256": "c0c6d9de18162b30a08c7bce2818e71e5548e4505f271ab27a74e67b20f0cb7b"
   },
   {
+   "path": "games/tie/work/lin.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "869918cfae9c116c2e23ab009a8f05f737754b81",
+   "bytes": 6463,
+   "sha256": "dc1b3f21151a868e955510e641c57e1d32c9d73680e1ef9c13d18f9b720ffa58"
+  },
+  {
    "path": "games/tie/work/mbr.asm",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -21749,6 +21992,15 @@
    "git_object": "8c86c7bc5ffcaee492829ad50e5bd6866422d4bc",
    "bytes": 4391,
    "sha256": "f7198a570f63f6dd47c20338a4421f5239d9773fcf7a54542ee50a01a104f20b"
+  },
+  {
+   "path": "games/tie/work/menu_check.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "87a5a4689a536a5a2712882cf0c64ba75ea3933c",
+   "bytes": 4041,
+   "sha256": "d9930eeec9f63994cfa73bf0fae44c260068af64f10584edbdd275dec9ddce62"
   },
   {
    "path": "games/tie/work/module_map.py",
@@ -21857,6 +22109,15 @@
    "git_object": "22052288e3b42b7cdef58ed93c45cd3e88cbef60",
    "bytes": 3925,
    "sha256": "16fc3af672a4e748bdc088df8b9d03fca664e9bfe6200223756a5b5a57f16e40"
+  },
+  {
+   "path": "games/tie/work/ship.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6c86b62d00067fbb5de401ea5aa0380d780f979b",
+   "bytes": 9364,
+   "sha256": "2b5e78aef7e5b8380580831c60995c0eeee772f9c2378023d4ae4b10fb531161"
   },
   {
    "path": "games/tie/work/slice_objects.py",

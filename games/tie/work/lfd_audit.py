@@ -11,7 +11,7 @@ import collections, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lfd
 from lfd_delt import (decode_delt, decode_anim, decode_pltt, decode_panl,
-                      decode_text, decode_film, decode_ship_header,
+                      decode_text, decode_film, decode_ship_header, decode_font,
                       check_voc, check_gmid)
 
 DECODERS = {
@@ -24,7 +24,8 @@ DECODERS = {
     "BLAS": lambda r, w: check_voc(r.data),
     "GMID": lambda r, w: check_gmid(r.data),
     "FILM": lambda r, w: decode_film(r.data),
-    "SHIP": lambda r, w: decode_ship_header(r.data),
+    "SHIP": lambda r, w: decode_ship_header(r.data),     # the rest: work/ship.py audit
+    "FONT": lambda r, w: decode_font(r.data),
 }
 
 

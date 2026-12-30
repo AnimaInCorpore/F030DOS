@@ -109,17 +109,19 @@ reassembles byte-identically (`reassembly.md`).
   `LFD.md` §8) — and `RESOURCE/SPECIES*.LFD` is a **third variant**, not a
   copy (26 of its 78 `SHIP` records differ).
   - **P2.1b `FILM` DONE 2026-08-22** (`LFD.md` §6b): 149/149 — the scene
-    sequencer; chunks are `{u16 time; u16 lenBytes; u16 opcode; params}`
-    (field order corrected 2026-08-22), **20 opcodes** of fixed arity;
+    sequencer; ~~chunks are `{u16 time; u16 lenBytes; u16 opcode; params}`~~
+    operations are `{u16 lenBytes; u16 opcode; i16 args}` (corrected
+    2026-12-29), each opcode of fixed arity;
     **dispatch found** — two `XFILM.C` jump tables, every opcode mapped to
     its handler + callee module, callees decompiled (field effects
     recorded, meanings not guessed). Resolves 86 % of the ambiguous
-    palette pairings. Handler over-read characterised, not resolved.
-    Opcode *meanings* TBD → `LFD.md` §9 item 2.
+    palette pairings. ~~Handler over-read characterised, not resolved~~:
+    there is none, the framing was one word off. **Meanings RESOLVED
+    2026-12-29** except sound → `LFD.md` §6b.
   - **P2.1c `SHIP` header DONE 2026-08-22** (`LFD.md` §6c): 234/234, 78
     unique models; spans are **unsigned** u16 (load-bearing for the 7
-    capital ships); geometry past 0x24 deliberately undecoded — needs the
-    renderer in `Z_TIE__.EXE` (`LFD.md` §9 item 3).
+    capital ships). **Geometry DONE 2026-12-30** from the renderer in
+    `Z_TIE__.EXE` (`renderer.md`, `work/ship.py audit`).
   - **P2.1d `PANL` CORRECTED 2026-08-22** — the old pixel model was
     plausible-but-wrong (desynchronised on 29,070 `0xFC` opcodes); the real
     opcode set came from the blitter `panl_blit_lfd`. Structure now exact
@@ -132,8 +134,8 @@ reassembles byte-identically (`reassembly.md`).
     read and excluded. **The consumer is `FUN_00044008`** —
     `FUN_00043710` passes the second record pointer written by
     `FUN_00043B6C`; the row-span transform is recorded in `LFD.md` §9.
-  - Still TBD: `MASK` encoding (70), `SHIP` geometry, `XACT` 56, `BMAP` 26, `FONT` 5,
-    `MTRX` 5, and the `FILM` opcode meanings (`LFD.md` §9).
+  - Still TBD: `MASK` encoding (70), `XACT` 56, `BMAP` 26,
+    `MTRX` 5, and the `FILM` sound operations (`LFD.md` §9).
 - [ ] **P2.2 `.PNL` + `.INT`** (CP320/CP640 cockpit UI) — `.PNL` object
   tree (tags `PL8`/`L8`; uses PANL-like opcode bytes but is **not** that
   format — multi-image containers, `LFD.md` §9), `.INT` interface object
@@ -161,11 +163,17 @@ reassembles byte-identically (`reassembly.md`).
   63, genuine DOS 6.22 boot record, invariants asserted at build time in
   `work/dosimg.py`) boots with `C:\TIECD` populated; chain verified end to
   end. `analysis/qemu-boot.md`.
-- [ ] **P3.2 Boot the game** + runtime observation. Checklist = the open
+- [x] **P3.2 Boot the game** **DONE 2026-12-29** in DOSBox Staging 0.83.1:
+  `python work/dos_oracle.py boot`. DOSBox brings its own MSCDEX, so mounting
+  the player's CD image answers the CD check without a driver or a change to
+  the game; without a sound card `IMUSE.INI` must name none (`qemu-boot.md`
+  §DOSBox Staging). ~~Driver route is the only unblock~~ holds for QEMU and 86Box
+  only. Runtime object bases are read (`ztie.md` §7 item 2).
+- [ ] **P3.2b Runtime observation, the rest.** Checklist = the open
   items in **`ztie.md` §7**: (1) demand-load vs full copy of the 191 LE
   pages, (2-residual) residency-check obj1/obj2 at 0x10000/0xC0000 and read
   what the `0x7E00`/`0x7E10` immediates feed, (6) XMS alloc sizes via DPMI
-  0x2000, (7) DOS/16M/VMM4G fallback paths. **Blocker: the game's own CD
+  0x2000, (7) DOS/16M/VMM4G fallback paths. **Blocker in QEMU: the game's own CD
   check** (item 10, RESOLVED statically) — a genuine MSCDEX probe
   (`INT 2Fh AX=1500h/150Bh` via DPMI) trying `\ASTREAM\A.WRK` on each
   MSCDEX-reported drive; its one candidate shortcut (the `0x13548` skip
@@ -221,11 +229,37 @@ reassembles byte-identically (`reassembly.md`).
   `/Users/saschaspringer/Work/F030TieFighter`. Decide once whether to port
   the paths wholesale or keep them as the Windows-host record.
 
-## Suggested order (updated 2026-08-26)
+## Phase 5 — Port
+
+- [x] **P5.1 The LucasArts logo** (`logo_f`) **DONE 2026-12-29**: recording of
+  DOS, headless JavaScript reference and Falcon program agree on all 105
+  pictures and palettes; `functions/film.md`.
+- [ ] **P5.2 The title** (state 8, `0x668A0`, `TITLE.LFD`): the Star Wars logo and the text.
+  Recording it with `work/dos_capture.py title` failed twice (HTTP 500 from DOSBox in
+  `Stops.wait`), cause unknown; that comes first. `perelogo.lfd` is **not** part of the opening:
+  `0x78520` replaces state 7 by 8, and the file is not on the CD (corrected 2026-12-30).
+- [x] **P5.3 The main menu** (state 110) **DONE 2026-12-30** for a new pilot: doors, sign,
+  pointer and click as in DOS on all 130 pictures; `functions/menu.md`.
+- [ ] **P5.4 Behind the doors.** The registration (state 101, door 5) gives the menu its pilot, and
+  the menu's other texts need one with a tour. Then the rooms that lead to a flight.
+- [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. **Recorded 2026-12-30:** 20 flights of
+  the original, every pixel of the view explained (`work/dos_flight.py`, `renderer.md` §In flight).
+  **Reference in JavaScript 2026-12-30:** `browser/tie-flight.js`, every step and pixel of 1,315 frames from 32 missions as in
+  DOS (`node work/flight_check.mjs`, `functions/flight.md`). Next the trial of the two picture depths, step 3 of
+  `dsp-3d.md` §Order of work. Open in the reference: what `functions/flight.md` lists under Unproven, first the side
+  and rear views and the target's display.
+
+## Suggested order (updated 2026-12-30)
+
+The trial of the two picture depths (P5.5) and P5.4 → P5.2, with the static work below
+beside it. ~~The trace of a flight~~ is done and confirms the DSP plan; so is ~~the flight's reference in JavaScript~~. The CD driver decision is
+no longer needed for DOSBox Staging; it would only open QEMU and 86Box.
+
+### As of 2026-08-26
 
 **P1.3 continuation** (`functions.md` §6: semantic naming → FILM-opcode
-module reads → obj2 typing) ∥ **P2.1 leftovers** (`SHIP` geometry via the
-renderer → `MASK` format via `FUN_00044008` → `XACT`/`BMAP`/`FONT`/`MTRX`,
+module reads → obj2 typing) ∥ **P2.1 leftovers** (~~`SHIP` geometry~~, `MASK` format via
+`FUN_00044008` → `XACT`/`BMAP`/`MTRX`,
 `LFD.md` §9) — **CD driver decision** (user sign-off on an ATAPI-driver
 source; the single P3.2 blocker) → **P3.2** boot + runtime observation
 (also unblocks PANL pixels and the MASK consumer) → P4.1 + P4.2 remainder

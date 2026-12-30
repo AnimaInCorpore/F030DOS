@@ -45,15 +45,14 @@ FILM (149/149) -- the scene sequencer:
     (blockCount+1) blocks, each   {char type[4]; char name[8]; u32 length}
         NOTE: unlike the LFD container, this length INCLUDES the 16-byte header
         The last block is always type "END".
-    block payload:  u16 typeCode, u16 chunkCount,
-                    chunkCount x { u16 time; u16 lenBytes;
-                                   u16 opcode; u16 params[(len-6)/2] },
-                    u16 terminator (2 in all 2,939 non-END blocks)
-    typeCode: VIEW=2 VOIC=5 PLTT=4 DELT=ANIM=CUST=3 END=1 (END has no chunks).
-    A chunk of lenBytes==4 carries no opcode -- it is the block's end marker.
-    CORRECTED 2026-08-22: the opcode is the THIRD word, not the first (the first
-    is a time/frame stamp). 20 distinct opcodes, each with a fixed parameter
-    count; see analysis/LFD.md 6b.
+    block payload:  u16 typeCode, u16 opCount, u16 opBytes,
+                    opCount x { u16 lenBytes; u16 opcode; i16 args[(len-4)/2] }
+    typeCode: VIEW=2 VOIC=5 PLTT=4 DELT=ANIM=CUST=3 END=1 (END has no ops).
+    Opcode 3 is a time (a film frame), opcode 2 the block's end.
+    CORRECTED 2026-12-29 from the player's own code (0xA8C2C, 0xA8C70): the
+    reading of 2026-08-22, {time, len, opcode, params} and a last word, was one
+    word off; its "time" was the last argument of the op before.  See
+    analysis/LFD.md 6b.
     Each non-END block names an LFD record of the same type -- so a FILM is the
     list of resources a scene uses, which is what tells you which PLTT belongs
     with which DELT.
@@ -241,9 +240,10 @@ def check_gmid(data):
 
 
 def decode_film(data):
-    """-> (version, frame_count, [(type, name, [(time, opcode, params)])]).
+    """-> (version, frame_count, [(type, name, [(opcode, args)])]).
 
-    The trailing END block is included, with an empty chunk list.
+    The trailing END block is included, with an empty list.  Raises if the
+    counts, the byte counts and the lengths do not agree.
     """
     version, frames, count = struct.unpack_from("<3H", data, 0)
     blocks, off = [], 6
@@ -253,25 +253,43 @@ def decode_film(data):
         length = struct.unpack_from("<I", data, off + 12)[0]
         if length < 16 or off + length > len(data):
             raise ValueError(f"FILM: block {type_} length {length}")
-        pay = data[off + 16:off + length]
-        off += length
-        w = struct.unpack(f"<{len(pay) // 2}H", pay)
-        chunks = []
+        ops = []
         if type_ != "END":
-            i = 2
-            for _ in range(w[1]):
-                time, ln = w[i], w[i + 1]
-                if ln < 4 or ln % 2:
-                    raise ValueError(f"FILM: {type_} chunk length {ln}")
-                opcode = w[i + 2] if ln >= 6 else None      # len 4 = end marker
-                chunks.append((time, opcode, list(w[i + 3:i + ln // 2])))
-                i += ln // 2
-            if len(w) - i != 1:
-                raise ValueError(f"FILM: {type_} has {len(w) - i} trailing words")
-        blocks.append((type_, name, chunks))
+            n, total = struct.unpack_from("<2H", data, off + 18)
+            at = off + 22
+            if at + total != off + length:
+                raise ValueError(f"FILM: {type_} {name} has {total} bytes of ops in a block of {length}")
+            for _ in range(n):
+                size, op = struct.unpack_from("<2H", data, at)
+                if size < 4 or size % 2:
+                    raise ValueError(f"FILM: {type_} {name} op length {size}")
+                ops.append((op, struct.unpack_from(f"<{(size - 4) // 2}h", data, at + 4)))
+                at += size
+            if at != off + length or not ops or ops[-1][0] != 2:
+                raise ValueError(f"FILM: {type_} {name} does not end on op 2")
+        off += length
+        blocks.append((type_, name, ops))
     if off != len(data):
         raise ValueError(f"FILM: {len(data) - off} trailing bytes")
     return version, frames, blocks
+
+
+def decode_font(data):
+    """FONT: the characters {code: (width, rows)}, a row's first pixel in its highest bit."""
+    first, count, bits, height, base, zero = struct.unpack_from("<6H", data, 0)
+    row = bits // 8
+    if zero or bits % 8:
+        raise ValueError(f"FONT: {bits} bits a row, word at 0x0A is {zero}")
+    if len(data) != 12 + count + count * height * row:
+        raise ValueError(f"FONT: {len(data)} bytes for {count} characters of {row}x{height}")
+    out = {}
+    for i in range(count):
+        at, width = 12 + count + i * height * row, data[12 + i]
+        rows = [int.from_bytes(data[at + y * row:at + (y + 1) * row], "big") for y in range(height)]
+        if width > bits or any(r & ((1 << (bits - width)) - 1) for r in rows):
+            raise ValueError(f"FONT: character {first + i} is wider than its {width} pixels")
+        out[first + i] = width, rows
+    return out
 
 
 def decode_ship_header(data):

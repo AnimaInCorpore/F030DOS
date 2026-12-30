@@ -1615,6 +1615,62 @@ disagree by construction. *(CMN, 2026-10-07.)*
   program can answer `INT 33h` from a script. UW2's opening, 58 functions and 90 s in one
   run, needed no debugger. Runs in DOSBox Staging without a window. Evidence: UW2
   `work/dostap/uwtap.s`, `work/dos_tap.py`.
+- **DOSBox Staging 0.83 is an oracle for DOS/4GW games.** Its HTTP interface reads and writes
+  guest memory while the game runs, and its own MSCDEX passes CD checks that stop the same game in
+  QEMU. Plant stops only after the loader has relocated the program: the extender copies the
+  pages late and overwrites earlier ones. A stop that is a plain `jmp $` lets the game's clock
+  run on. Jump instead to a short wait routine in the unused tail of the code object that puts
+  the clock back when it goes on. TIE's logo, 105 pictures with palettes, took 25 s. Evidence: TIE
+  `work/dos_oracle.py`, `work/dos_capture.py`, `analysis/qemu-boot.md`.
+- **Let the original write its own log, then draw from it.** Hooks at the routines for meshes, edges and runs of pixels append 32 bytes
+  each to memory above the game's (DOSBox with 32 MB, checked to be empty) and go on; one stop a frame fetches them, 20 frames a second.
+  Then prove that nothing is missing: draw each frame from its runs over the screen before and demand that every other change has a named cause.
+  In TIE that found sprites whose corners were noted upside down, and ended with 0 unexplained pixels in 11,289 frames. Any count can be made later
+  from the log; a counter answers one question. Evidence: TIE `work/dos_flight.py`, `analysis/renderer.md`.
+- **Keep the original's whole memory for some frames, and let the reference draw in it.** It then starts from
+  what the original really had, stale tables included, and every step can be compared with its values up to the first
+  difference. When all steps and pixels of 23 frames of TIE's flight were right, 16 more flights still showed two faults,
+  one of them the swapped ends of a line, which only its light gives away. Frames that
+  got just the known variables kept differing here and there and could not tell a fault from a missing variable:
+  record a few flights with the memory of every frame before you explain such a rest away.
+- **A hook must not write below the original's stack pointer.** Compilers of the time let a variable be read before it is
+  set. TIE turns an engine's glow by such a word, and the recorder's own `pushad` had changed it: the original behaved
+  differently under observation, and the reference that followed the code was the one that was right. Give the hooks a stack of
+  their own. The same is true for a port: what depends on such a word is an accident, name it and choose. Evidence: TIE
+  `work/dos_flight.py`, `analysis/functions/flight.md` (Models).
+- **Look for the developers' own way in.** TIE takes a mission as an argument and clears the switch in the instruction after it
+  sets it; one byte in a copy starts any flight in half a second, without menus. Search the code that reads the command line. Evidence: TIE
+  `analysis/qemu-boot.md`.
+- **Count what a frame holds before you choose who draws it, and leave out what is not play.** TIE's fights turned out to have 210 vertices and
+  440 pixels of ships in the median, so geometry decides and not the fill. The first figures near large ships were nearly double, because
+  they held the outside view after the ship was lost. Evidence: TIE `analysis/dsp-3d.md`.
+- **A record layout that fills every record can still be one word off.** TIE's film scripts were
+  read as time, length, operation; all 149 films tiled without a rest. The reader in the
+  program takes length, operation, arguments, and the time is an operation of its own. A census
+  shows that a layout is possible, only the code that consumes it shows that it is right.
+  Evidence: TIE `analysis/LFD.md` §6b.
+- **Keep pictures as planar groups while their x stays.** Converting 8-bit pictures to the
+  Falcon's planes for every frame took 92.6 ms in TIE's logo. Converted once into groups of 16
+  pixels with a mask, and again only when picture, x or side clipping changes, a frame takes 42.4 ms
+  on average and 62.1 at most, of 80. Hatari only (F030Arcade's patched build of 2026-12-28).
+  Evidence: TIE `src/target/falcon/film/draw.s`.
+- **Redraw a still scene from a finished background, for two changes at a time.** TIE's menu fills the
+  screen from two pictures and changes a door or a sign. Drawing all of it took 71.3 ms and at most
+  91 of 80. Keep the background as a page, copy the 16-pixel groups under a changed box from it and draw what
+  lies above them again: 22.0 ms, 56.1 at most. With two pages the change before this one has to be drawn again
+  as well. Hatari only. Evidence: TIE `src/target/falcon/film/menu.s`, `draw.s`.
+- **Let the vertical blank own the mouse pointer.** Put it on the page that is shown, keep what is under it, take it off
+  before the pages change. It never gets into a page that is being drawn and moves at the monitor's rate over a
+  scene of 12.5 pictures a second. Evidence: TIE `src/target/falcon/film/pointer.s`.
+- **Record the input that the game took, beside its pictures.** Not what was sent: what its mouse routine
+  handed to the frame. The reference and the port replay exactly that and must show the same pictures, so
+  an animation that depends on the pointer becomes a test. Prove the port's own mouse code separately, first with packets
+  at TOS's mouse vector, then with moves posted to the emulator's window. Evidence: TIE `work/dos_capture.py`,
+  `work/menu_check.mjs`, `work/falcon_film.py`, `work/falcon_mouse.py`.
+- **A value outside the box can be a code.** A scan for vertices inside each model's bounding box found only fragments in TIE's
+  ships, and the note said they were not flat arrays. They are; `0x7Fxx` repeats an earlier coordinate. The routine that
+  multiplies them showed it in minutes, and then all 7,995 meshes and every box agreed. Evidence: TIE
+  `analysis/renderer.md`, `work/ship.py`.
 - **One log format for the original and the port.** The Falcon test build writes the same records,
   and one checker runs the reference against either. Let the reference take its clock from the
   recording, and let it decide only deadlines that both reached within a few ticks. Read the
@@ -1632,7 +1688,9 @@ disagree by construction. *(CMN, 2026-10-07.)*
   lines alone brought it to 8.2. Hatari only. Evidence: UW2 `src/target/falcon/opening/video.s`.
 - **TOS clears the screen when it changes the mode**, at the size of the new one. `VsetMode` with
   the old, smaller screen writes past the end of memory; `VsetScreen` with an own buffer does not.
-  Evidence: UW2 `src/target/falcon/opening/hw.s`.
+  The buffer has to hold the whole mode: for 320x240 in 256 colours TOS clears 76,800 bytes, also
+  if the program shows only 200 lines. Evidence: UW2 `src/target/falcon/opening/hw.s`, TIE
+  `src/target/falcon/film/hw.s`.
 - **Look at what the tests look at.** Walks with random keys passed every check in UW2 and
   had stayed in one closed room; a test way hardly met a creature. Tests that start before a
   door, push against furniture or look at one object each found six faults. Print how many
@@ -2990,6 +3048,67 @@ place where any function can be watched on the target. Hatari only. Evidence: UW
 - **The game's own packer proves the format.** Written after the original's search trees, it gave all 200 shipped
   streams byte for byte, where an own one gave 9, and showed that the unpacker's ring begins with
   spaces, not zeros: a wrong byte that no length check could see.
+
+### A console's programs by way of C
+
+F030TREX runs seventeen PlayStation programs (WipEout, Destruction Derby, three Tomb Raiders, Gran Turismo, Tekken 3 and others) on the Falcon: MIPS to C to 68030, 0.1 to 1.5
+pictures a second. Hatari only. Evidence: F030TREX `docs/ps1port.md`, `OPTIMIZATION.md` 1.5e and 1.5f. *(TREX, 2026-12-27.)*
+
+- **Let the original say what its code does.** A run in a small emulator logs where jumps through registers went, which
+  instructions reach the hardware and how each address was aligned. The translator then writes a plain load where it may and a
+  careful one elsewhere. Merge several runs: menus, play and the self-running mode reach different code.
+- **Code outside the 030's 256-byte cache costs as much to fetch as to run.** Compiled code is mostly that. `-Os` changed nothing
+  (967 against 935 ms); short assembler loops for lists, registers, pixels and sound gained the most.
+- **GCC 15.2 for m68k miscounts an address register** in `move.l (a0)+,(0,a0,d1.l)`: it means the value before the increment, the
+  68030 takes the one after. Search every object for it and compile such a file with `-fno-auto-inc-dec`. `-malign-int` made wrong code as well.
+- **`volatile x |= y` is a load, a change and a store.** Whatever an interrupt changes too needs one `or.l` or `and.l` to memory.
+- **How far does a picture move the game?** Slow the original's processor, keep its buttons per picture, and look up each slow picture among the
+  normal ones. Five of nine games move one step a picture however late they are: at 1.5 s a picture that is slow motion 35 times over,
+  while Tomb Raider leaves out up to four of five. Measure this before promising that a slow port can be played.
+- **So find the functions that only draw, and leave them out for some steps.** A list of the calls below each caller shows what makes the pictures. The proof is
+  the original: let those functions return at once in all but every nth step, and the pictures of the full steps must stay as they were. Then do the same
+  on the 68030: 2.1 to 3.9 times the pace for about a third of the pictures at most. Cameras, skeletons and buffers that later functions fill look like drawing and are not, and steps that get shorter change what
+  programs do that read a clock. Look for accesses near address 0 as well: Light drew right pictures on the PC and hung on the Falcon, for a
+  function outside of the ones left out had put a sprite at a null pointer.
+- **TOS takes the keyboard along with every file it reads.** The game's keyboard was dead once somebody pressed a key while a level loaded: a byte
+  came while interrupts were off, the MFP sees only the edge of the ACIA's line, and no second one came. Keys let go in that time stayed
+  down. Own `$118` while TOS is alive too, copy memory with that one interrupt on, and let a timer look at the ACIA as well.
+- **At one picture a second a short key press falls between two looks.** Keep it until the game has made two more pictures.
+- **Buttons that a test sets behind the keyboard leave the keyboard untested.** All runs passed; the first person to play could not move. Send real key
+  messages to the emulator's window (`PostMessage` to an SDL window works without its focus), also while the game loads, and log what the game gets.
+- **A comparison at picture flips misses what is shown without one.** Title pictures loaded straight to the screen, with 24 bits a pixel or 480 lines,
+  were noise in three games, and every compared picture was right. Record the finished program's screen from its start and look at it.
+- **A fast reference build does not see what only the slow machine does.** On the PC each step of a fade was a picture of its own and right; on the Falcon up to 60
+  fell into one list, even across a load of new texels. Let the PC show only every nth step, for several n: such faults appear there, where they
+  can be traced. The rules that were broken: a cache marks an entry as needed on every way that hands it out, and "checked for this picture" is not "nothing was loaded since".
+- **A DSP that sends by interrupt from a ring must not walk past many records that produce nothing.** It checks the ring's filling between the things it produces; over a
+  hundred empty records the sender ran past the end and sent the last round again, and the 68030 drew a triangle twice, 128 rows apart. Take empty records out before sending.
+- **A profile's buffer that is full shows only the beginning.** Give the profiler a time to start at.
+- **Compare unlike pictures separately.** A mean of 112 ms hid that half of the pictures were title letters at 77 ms and the race took 158.
+
+Eight more programs, of a disc of 1998, brought these. *(TREX, 2026-12-28.)*
+
+- **The 68030's MMU table must lie on a multiple of 16, and a linker script's `SUBALIGN` beats every alignment asked for elsewhere.** The processor ignores the
+  pointer's lowest four bits, so it took words of the code before the table for entries and set the "used" bit in them: `rts` became an illegal instruction about once in ten minutes.
+  Align the place in the script itself, and assert it there. A checksum over all code at the end of a run shows such damage at once.
+- **Let what lies behind the program's memory give a bus error in tests.** A console mirrors its memory there; here it is the port's own code. A pointer that runs away then stops at its cause and not minutes later.
+- **Code that is loaded over other code** needs the program's memory kept at each load, one translation per version, and calls that look at words of the code that lies there. Two versions can be alike in all words of a short function; words around it then decide.
+  They are one version only if everything that they can call is the same, however far down, and behind every case of a switch, whether a trace went there or not. One game's hero was missing in two of three areas for want of that; no fault, no unknown address showed it. At the end look at
+  each call once more: does a function that stands for several versions call one that differs?
+- **An emulated drive waits from the program's answer on, not from its offer.** On a slow machine the interrupt itself comes late, and the sector was gone before the program had looked. Most programs notice and read again; one did not, and put a part of itself 2 KB too low.
+- **An emulated drive can be too fast for the slow machine.** A library asks how much is still to come after it has given the command, and takes "nothing" for a failure. The original's drive cannot be ready that soon; ours was, when an interrupt and a file's reading used up the fixed 30 ms.
+  Count such a delay in the time that the program itself has had, not in the clock's. It showed in one start of dozens, a black screen. **An emulator repeats one order of events for ever, a real machine does not:** make the critical delay a test option (here 40 ms after every command), and the rare fault comes each time. It came in four of seventeen programs, not only in the one that had shown it.
+- **Interrupts must not eat the program.** What a game does in each vertical blank can take longer than a blank. Give the program twice the time of its interrupts, and owe it nothing while it only waits.
+- **When some steps are left undrawn, things drawn beside the picture still count.** One game made its darker palettes there. Another sent a last list for the finished picture when it was already building the next; ask for each list which step it belongs to.
+- **A list may go round in itself.** On the original the DMA just goes on until the next list begins. A port hangs there: look for a loop after some ten thousand entries, and end the list where it would begin anew.
+- **What was always so in a recording is no proof.** The translator took an address for one of whole words after 1,000 accesses that were. An index into a table of half words had been even in all of them; with other buttons it was odd, and the game got the wrong
+  neighbour, silently. Counting better did not help; following the values through the program did (a word read through a pointer proves the pointer), and it finds more places than the count. Let the PC's version say where an assumption fails, and play it with buttons
+  that the recording never had: 164 runs of the 17 programs, 735,000 pictures, met no such place afterwards. The same players found code that is loaded from the disc only behind a door that no recording had opened.
+- **An emulator that is built anew changes every figure.** Another session rebuilt Hatari with a more accurate bus in the middle of a series, and the same programs were 5 to 17 % slower. `git archive COMMIT` into a folder of your own, build that, and name the commit
+  beside the figures. When a figure moves, first run the same program in both states.
+- **Know what a comparison compares.** Our PC version drew its lists twice, with our renderer and with the reference's, and few pixels differed. That was taken for a proof against the original, but both sides came from the translated program: it finds a wrong pixel, never a missing object. Run the original program beside it,
+  with the same buttons and the same first random numbers, and compare what each of them sends: 3 of 17 programs were the same in every picture, most others for hundreds of pictures until timing parted them, and the one with a real fault stood out at once.
+- **What only the test exports, only the test links.** A symbol was exported inside `ifd TEST`; every measured run was right and no finished program could be built. Build and start the finished one, too.
 
 F29 is the family's working example of the delivery side — numbered task
 slices that each ship a rendered frame, integration points named by symbol,

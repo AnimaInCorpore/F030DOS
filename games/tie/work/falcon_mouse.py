@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""The menu that is played, with a mouse that comes through the keyboard processor.
+
+    python work/falcon_mouse.py          about 45 s; Windows only
+
+work/falcon_film.py live hands its packets to TOS's mouse vector.  Here moves and
+a click are posted to the window of an own Hatari, without taking the focus or the
+real pointer (as UW2's translate/storm.py does), so they arrive as bytes at the
+ACIA.  Hatari's debugger writes the program's memory to a file every half second.
+The pointer has to stop at the upper edge and then reach door 3, whose sign and door
+follow, and the click has to bring the menu again.  Target artefact: no DOS
+counterpart.
+"""
+import ctypes
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+
+import falcon_film as f
+
+FIRST, EVERY, SHOTS = 1260, 30, 26              # vertical blanks
+NAMES = "mouse_x", "menu_on", "sign_place", "frame", "menu_next", "sign"
+
+
+def symbols(d):
+    """The places of the variables behind the program's start, from the linker's map."""
+    m = subprocess.run([str(f.TOOLS / "vlink/vlink"), str(d / "film.o"), "-b", "ataritos", "-tos-flags", "1", "-e",
+                        "_main", "-M", "-o", str(d / "map.tos")], check=True, capture_output=True, text=True).stdout
+    out = {}
+    for name in NAMES + ("palette_copy",):
+        found = re.search(rf"0x([0-9a-f]+)\s+{name}:", m)
+        out[name] = int(found.group(1), 16)
+    return out
+
+
+def window(pid):
+    from ctypes import wintypes as w
+    user, found = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(h, _):
+        owner = w.DWORD()
+        user.GetWindowThreadProcessId(h, ctypes.byref(owner))
+        if owner.value == pid and user.IsWindowVisible(h):
+            found.append(h)
+        return True
+
+    user.EnumWindows(look, 0)
+    return found[0] if found else None
+
+
+def main():
+    d = f.build("play", "-mouse")
+    at, code = symbols(d), (d / "C/TIE.TOS").read_bytes()[28:]
+    for old in d.glob("m*.bin"):
+        old.unlink()
+    lines = []
+    for i in range(SHOTS):
+        shot = d / f"m{i}.bin"
+        (d / f"m{i}.ini").write_text(f"savebin {shot.as_posix()} 0 $80000\n")
+        lines.append(f"b VBL > {FIRST + i * EVERY} :once :trace :quiet :file {(d / f'm{i}.ini').as_posix()}\n")
+    (d / "mouse.ini").write_text("".join(lines))
+    env = dict(f.ENV, SDL_AUDIODRIVER="dummy", SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0")
+    rows, start = [], None
+    with (d / "mouse.log").open("w") as log:
+        p = subprocess.Popen(f.hatari(d, "vga", "--sound", "off", "--parse", str(d / "mouse.ini")),
+                             cwd=d / "C", env=env, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            post = ctypes.windll.user32.PostMessageW
+            post.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+            x, y, h, end = 400, 400, None, time.time() + 80
+
+            def move(dx, dy, times, keys=0):
+                nonlocal x, y
+                for _ in range(times):
+                    x, y = x + dx, y + dy
+                    post(h, 0x200, keys, (y & 0xFFFF) << 16 | x & 0xFFFF)
+                    time.sleep(.008)
+
+            def shot(i):
+                path = d / f"m{i}.bin"
+                while not (path.exists() and path.stat().st_size == 0x80000):
+                    if time.time() > end or p.poll() is not None:
+                        sys.exit(f"no snapshot {i}")
+                    time.sleep(.02)
+                time.sleep(.05)
+                ram = path.read_bytes()
+                nonlocal start
+                if start is None:               # a stretch of code without an address in it
+                    c = at["palette_copy"]
+                    start = ram.find(code[c:c + 48]) - c
+                get = lambda n, fmt: struct.unpack_from(fmt, ram, start + at[n])[0]
+                place = get("sign_place", ">I")
+                row = dict(x=get("mouse_x", ">h"), y=struct.unpack_from(">h", ram, start + at["mouse_x"] + 2)[0],
+                           menu=get("menu_on", ">B") != 0, frame=get("frame", ">H"),
+                           door=0 if not place else struct.unpack_from(">H", ram, place + 8)[0] // 4,
+                           sign=struct.unpack_from(">H", ram, get("sign", ">I") + 26)[0] if get("sign", ">I") else 0)
+                rows.append(row)
+                print(i, row, flush=True)
+                return row
+
+            shot(0)
+            h = window(p.pid)
+            move(0, 0, 1)
+            shot(1)
+            move(-6, -6, 90)                    # against the edge
+            edge = shot(3)["y"]
+            for i in range(5, SHOTS - 6, 2):    # towards door 3 at 240,77, by what the snapshot says
+                r = shot(i)
+                dx, dy = 240 - r["x"], 77 - r["y"]
+                if abs(dx) < 12 and abs(dy) < 8:
+                    break
+                n = max(1, max(abs(dx), abs(dy)) // 8)
+                move(round(dx / n), round(dy / n), n)
+            over = shot(i + 1)
+            post(h, 0x201, 1, y << 16 | x)
+            time.sleep(.15)
+            post(h, 0x202, 0, y << 16 | x)
+            after = [shot(k) for k in range(i + 2, i + 5)]
+        finally:
+            p.terminate()
+            p.wait()
+            for old in d.glob("m*.bin"):
+                old.unlink()
+    good = edge == 0 and over["door"] == 3 and over["sign"] == 1 and any(a["frame"] < over["frame"] and a["menu"] for a in after)
+    print("the mouse of the played menu:", "the edge, door 3 with its sign, the click and the menu again" if good else "NOT as expected")
+    sys.exit(not good)
+
+
+if __name__ == "__main__":
+    main()

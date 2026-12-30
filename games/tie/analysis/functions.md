@@ -508,16 +508,18 @@ bulk corpus decompile, and the provenance pass has named 804.)*
   exactly one string (§4d, `work/ghidra/obj1_notes.txt`), 178 of them still
   `FUN_*`; name per case from those anchors plus the decompile corpus
   (§4c), never in bulk — a name still needs its own §4-grade anchor.
-- **FILM opcode handlers** (`LFD.md` §9 item 2) — read the block-type actor
+- **FILM opcode handlers** — *PARTIALLY RESOLVED 2026-12-29: image, palette and
+  view operations are in `LFD.md` §6b and `functions/film.md`; the sound ones are
+  TBD.* The item as it stood (`LFD.md` §9 item 2): read the block-type actor
   modules (`XACTDELT.C`, `XACTANIM.C`, `XACTCUST.C`, `XACTRAW.C`, `XVIEW.C`
   over the shared `XACTOR.C`, sequenced by `XFILM.C`) to turn the recorded
   field effects into meanings.
 - **`MASK` format** — characterize the row-span contract consumed by
   `decode_cockpit_mask_rle` (`FUN_00044008`) and its dimension/mode inputs
   (`LFD.md` §9 item 1).
-- **`SHIP` renderer** (`LFD.md` §9 item 3) — lives in the 2,742 functions
-  outside every module span (the 38 named modules are the presentation
-  library only).
+- ~~**`SHIP` renderer** — lives in the 2,742 functions outside every module
+  span~~ **FOUND 2026-12-30**: `renderer.md` names its functions, from the frame `0x56574`
+  to the scan-line pass `0x626C0`. They have not been named in the Ghidra project.
 - **obj2 data typing** — label the known string pools and the structured
   unknowns `type_obj2.py` lists (a 3,086 B `01 00` array, a powers-of-two
   run, a `0x16D`-delta ramp — `reassembly.md` §obj2); feeds P2.x and the
