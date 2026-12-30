@@ -27,6 +27,7 @@ python translate/views.py 1 faces 5 9   the view as the DSP draws it beside DOS'
 python translate/texels.py 1 4000       random faces through the DSP's program, each pixel beside the exact place
 python translate/route.py lock 1 fair   from the bedroom down the stairs through the sewers and back, with the walking keys
 python translate/afoot.py 1             the story's beginning as a player plays it, with keys and mouse alone
+python translate/survey.py 1            how fast the view turns at 45 places all over the game
 python translate/storm.py 1             a mouse in constant motion everywhere on the Falcon: no byte of it may be lost
 python translate/compare.py scene talk  the same keys in DOS and in Hatari, every screen of the two
 python translate/box86.py table         how fast the original is on emulated PCs of its time
@@ -372,9 +373,16 @@ measured by the clock after the view has become bright. 2026-12-28; Very High is
 | level 57 (31,15) | 7.1 | 6.2 | 6.0 | 6.0 | 6.0 | 5.8 | 6.0 | 5.0 |
 | level 5 (29,26), a wide cave | 8.2 | 2.9 | 8.4 | 3.0 | 7.6 | 2.8 | 7.6 | 2.4 |
 
-With the program as it is now (four pages, quick fades; two sets, 2026-12-29) Very High gives - / 5.4, 11.1 / 11.2, 8.5 / 8.2, 7.0 / 6.2 and 8.8 / 3.0, and 6.4 / 7.4 on level 9 (31,32): the same within the scatter.
+With the program as it is now (four pages, quick fades; two sets, 2026-12-29) Very High gives - / 5.4, 11.1 / 11.2, 8.5 / 8.2, 7.0 / 6.2 and 8.8 / 3.0, and 6.4 / 7.4 on level 9 (31,32): the same within the scatter. With the keyboard let in while the music's registers are written, two sets on 2026-12-30: - / 5.4, 11.0 / 11.4, 8.6 / 8.1, 7.0 / 6.1, 8.4 / 2.7, 6.4 / 7.2: it costs nothing.
+The scatter is the game's: its random numbers begin with the clock, so each run has another character, who walks farther or less far. At level 5 (29,26) three of 20 do not reach the cave and turn at 7.1. Runs of the same second are equal.
+With `CLOCK=n` among the defines of `falcon.make` a test's clock stands still, and every run is the same.
 
-**So about 6 to 12 at the best detail in most places, about 3 when turning in a wide cave.** The other details gain nothing and may lose: the plain areas they put in the
+**All over the game** (`survey.py`, 2026-12-30, the same Hatari): 132 places chosen at random on all 48 levels that have ground, turning at Very High with music and effects, 87 of them with 14 MB and 45 with 4: the median is 7.2 views a second.
+6 % of the places are under 4, 24 % under 6, 61 % under 8, 86 % under 10; the slowest makes 3.2, the fastest 11.5. Led by a script, four places of the table above gave the table's figures within some 5 %. ("About 6 to 12 in most
+places, about 3 in a wide cave" stood here, from six places. It is true of three quarters of the game; the slow quarter is not one cave, but wide rooms on many levels: 5, 7, 13, 15, 17, 44, 51, 58, 71, 72.)
+Two things looked like slow places and are none: a tile that takes one elsewhere, as the view is darkened and lightened then, and a creature's blow, for which the game draws two more views in the same pass of its loop.
+
+The other details gain nothing and may lose: the plain areas they put in the
 place of textures are drawn by the 68030, while the DSP's textures cost it hardly anything. With polygons by the
 68030 in bytes, level 1 (40,47) had made 1.8 turning.
 
@@ -398,7 +406,7 @@ the scatter of single runs: 5.8, 10.7 / 11.9, 8.6 / 8.4, 7.2 / 6.8, 8.5 / 3.0. I
 **Ten a second everywhere is out of reach this way.** Where few faces are seen it is reached. Elsewhere the time is spread over some hundred
 functions that decide what is seen, build the engine's list and move the creatures. Turning in the cave, a view with some 90 faces takes 5.7 million cycles: 12 % go into taking
 the pixels from the DSP, hardly any of it waiting, 4.2 % into handing it the faces, and no other function has more than 3.9 %. The ten largest at half their time would
-make 3.2 views of 2.9.
+make 3.2 views of 2.9. A bound for all of it: if the translated code, 39 % of the time in the cave and 35 % on level 57, cost nothing at all, turning would make 4.8 views a second instead of 2.9, and 9.5 instead of 6.2.
 
 **What is left to gain without touching the picture is little** (cycle profiles of five seconds of turning with music and effects, 2026-12-29, the same Hatari; shares of the 68030's time):
 
@@ -414,6 +422,7 @@ make 3.2 views of 2.9.
 - *The pixels* take 14.9 cycles each, four of them the pause without which words get lost, and a view has hardly more of them than it has places (27,200 for 26,624).
 - *The empty view* goes as fast as the memory. To leave out what faces will cover, somebody would have to know that before. Walls come in columns, floors in lines, and the 68030 draws
   creatures between them; to keep count of every pixel looks dearer for the DSP than what it saves. Not tried.
+- *The caches* are both on, as TOS 4.02 leaves them. Without write allocate (bit 13 of `CACR`) turning is no faster: 7.6 against 7.7 on level 17 (44,33), 7.2 against 7.2 on level 9 (31,32), the same walk each time.
 - *The sound driver* is spread over many instructions. Its four busiest functions by hand would give about 2 % by their counts, less than two runs differ by. Not done.
 - *The translated code* is 39 % of the time in the cave and 35 % on level 57. By kind of instruction, in the cave: what the PC's instructions do in memory 14.1 % and in registers 9.1 %, branches, calls and frames 7.2 %, places in the
   reversed memory 4.2 %, segments 3.2 %, flags kept over other instructions 0.4 %. The last three are what the translation adds. Without any of them, which cannot be, the cave would make 3.1 views of 2.9.

@@ -24,8 +24,8 @@ black bars or wrong stripes (the DSP was late), whether the music keeps its temp
 dungeon looks, and how long loading a level takes.
 
 Keys and mouse are those of the PC. It takes a Falcon with 4 MB. The 3D view has DOS's full resolution and its best
-detail; the DSP draws the textured faces, beside the music. It makes about 6 to 12 views a second in most places and about 3
-when turning in a wide cave: near what the original does on a 386DX at 33 MHz. Going to another level takes 8 to 10 seconds
+detail; the DSP draws the textured faces, beside the music. It makes 6 to 12 views a second in three quarters of the game's places (median 7.2) and 3 to 4
+in the widest rooms: near what the original does on a 386DX at 33 MHz. Going to another level takes 8 to 10 seconds
 ([figures](analysis/translation.md#speed); Hatari 2.6.1-devel, commit bb1c5b80, and 86Box). It has not run on a real Falcon. The program is made on the player's computer and
 cannot be published: it is derived from `UW2.EXE`.
 
