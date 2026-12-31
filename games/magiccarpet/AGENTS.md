@@ -4,8 +4,8 @@
 
 Disassemble and understand the DOS game *Magic Carpet* (Bullfrog Productions,
 1994; Magic Carpet Plus distribution, 1995) well enough to port its observable
-behaviour to an Atari Falcon030. This project is reverse-engineering-only until
-the original executable's runtime model and the Falcon seams are grounded.
+behaviour to an Atari Falcon030. A part is ported once its functions are recovered and recorded; the
+rest stays reverse engineering.
 
 ## Source and derived data
 
@@ -63,20 +63,19 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 
 ## Current next steps
 
-Reviewed 2026-10-10 against `analysis/executable.md`, `qemu-boot.md` and
-`resources.md`; this is a documentation review, not a fresh DOS capture.
+As of 2026-12-31. The port's first slice is the player's flight in a level started with
+`-custom -level N` (`analysis/functions/flight.md`); its target is the 1994 CD's `CARPET.EXE`, which
+DOSBox Staging runs with a mouse. The second is what stands on the ground (`analysis/functions/sprites.md`), standing still so far. After a change to
+`src/`, `jsCarpet/flight.mjs` or `bench/`, run `make -C bench check-flight` and `make -C bench check` for levels 1, 2, 5 and 9.
 
-1. Preserve the resolved Watcom LE object/page-map and fixup arithmetic and
-   measured protected-mode placement. Resolve demand loading and the remaining
-   internal fixup's runtime meaning; do not reintroduce guessed flat origins.
-   (2026-12-31: the 1994 CD's build starts a level in DOSBox Staging with `-custom -level N`,
-   see `analysis/landscape.md`; `bench/` is a measurement, not a port slice.)
-2. Supply the required DOS mouse driver and capture the next original
-   title/menu transition beyond the measured mouse-driver check.
-3. Recover the connected game route and its required function contracts before
-   beginning JavaScript/native gameplay. No port runtime exists yet.
-4. Extend the already-decoded screen/palette/font/sprite/animation families into
-   the resource consumers needed by that route; level/game semantics remain open.
+1. The things: `MC94_1:2dce0` and the handlers it calls, first what levels 1 and 2 need, each with a recording as in
+   `tools/record_flight.py`. `LAND.DAT` has the things as they stand at the level's start.
+2. The films inside the pictures (`sprites.md#3be50`): memory is nearly full, all steps would take 0.8 to 1 MB.
+3. What is open in the flight's records: being pulled, damage, death, and the rate of ticks.
+4. The route from the menus into a level, which `-custom` skips. The mouse driver that stopped the QEMU runs
+   is no obstacle in DOSBox.
+5. Kept from 2026-10-10: the LE map and fixups of the Plus build are resolved; demand loading and the
+   meaning of one internal fixup are not. Do not reintroduce guessed flat origins.
 
 ## Cross-port documentation rule
 

@@ -8548,6 +8548,24 @@
    "sha256": "b7769957585bedcb53d4945f408fc8a8bbc059a9f38d79cfc4e32942c2d0ce59"
   },
   {
+   "path": "games/magiccarpet/analysis/functions/flight.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c32b1128690ea1c7fcd28e91730d666a79d469e8",
+   "bytes": 13586,
+   "sha256": "acb4fc9fcfba03031ffda58294099185e8351b647ce69ebda49c5957f96c01dd"
+  },
+  {
+   "path": "games/magiccarpet/analysis/functions/sprites.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1072394638f45b766940092c0403e71ea45aca72",
+   "bytes": 8945,
+   "sha256": "2f1b580de34406707b8389ef7dbcd7552bc44b2644780d6d0561bcc7ae6112b0"
+  },
+  {
    "path": "games/magiccarpet/analysis/landscape.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8638,6 +8656,15 @@
    "sha256": "bb806127a90d2fb52e4b2f506e1acfc5962c680c4936e0e65564b0587b3b6d8f"
   },
   {
+   "path": "games/magiccarpet/bench/things.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "01fe977a4b03f2f8ad7ea334117edf61e0f3adda",
+   "bytes": 11220,
+   "sha256": "beb96812d372ae77cbbf9fbc3a0328e2f7efde88b4f6706b7b72e0ce9d399aa0"
+  },
+  {
    "path": "games/magiccarpet/game/.gitkeep",
    "decision": "local-only",
    "reason": "game media or its extraction",
@@ -8645,6 +8672,15 @@
    "git_object": "8b137891791fe96927ad78e64b0aad7bded08bdc",
    "bytes": 1,
    "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+   "path": "games/magiccarpet/jsCarpet/flight.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b7def20253067817dcff1ff293ae0996945283c1",
+   "bytes": 10194,
+   "sha256": "c49ddd6906eaac50c5740ece3ca946d2c4f590bfe188d7a97f7f5047ec88be50"
   },
   {
    "path": "games/magiccarpet/re/seeds.txt",
@@ -8656,6 +8692,69 @@
    "sha256": "7152d69c484eb3e5ab8da29d05f760acf62bb896992f5fcf759c90d8e29fd071"
   },
   {
+   "path": "games/magiccarpet/src/flight.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5441bc6d207920fd74ebe8cf8a7c84a4c7a58d94",
+   "bytes": 14089,
+   "sha256": "ac39eff198dbbee5bf5102356f2570068bebb08f992fe2958ea86c537493e12d"
+  },
+  {
+   "path": "games/magiccarpet/src/flight_test.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ce6ae1ac12433b8fca295d508b4a123ceda69099",
+   "bytes": 3897,
+   "sha256": "537bfae843eee615df71add49179b1185a5a7b47ef6bb3908a9c4f71d33ce07a"
+  },
+  {
+   "path": "games/magiccarpet/src/things.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "722b7bd614c4aef65b9ad9aacd9d836667318d24",
+   "bytes": 22231,
+   "sha256": "1251210b14b633f069bdf527ed8edadcdf0bb6804662bba638770f0ae3310786"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_flight.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "055444ce086620a9bebbe100ba5f994489a331a9",
+   "bytes": 6092,
+   "sha256": "d1bc0b3b87f3c8f5d203d4b7c1116a16e4dfdf31b3886804865d4f9731af9940"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_flight_68k.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "49359b9b7d05b48bed72087e23631eee63073620",
+   "bytes": 6920,
+   "sha256": "717657465bf592cbd70ebf1e9dc42d13510ffb2167c3492e5ed08c1c24071dff"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_pictures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1ff16dcf5e7cc99f9e5dc3b197fcc12557ff7b73",
+   "bytes": 3837,
+   "sha256": "fb2a0f61a57435a07e4cdabfee090ccf2006c000ec2e2dd2ad9310acea843810"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_records.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "957dfe69fd7440f50237ff65898eddf784f14322",
+   "bytes": 1157,
+   "sha256": "25e0b964c4f2e7c32051bbd759a54313859d0dbabf4c80880cfcccc39f98d4be"
+  },
+  {
    "path": "games/magiccarpet/tools/extract_archive.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8663,6 +8762,15 @@
    "git_object": "05fe6f7464ee03f94980f3fa2a1e86215a6a782a",
    "bytes": 1890,
    "sha256": "76bc58333e58b352043ce79cfe83eca91bd3257df91901f0c7c5758b23c57b13"
+  },
+  {
+   "path": "games/magiccarpet/tools/flight_records.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ff4b862e29a82f34d3ef04f8973ed1f9d2f77f93",
+   "bytes": 1810,
+   "sha256": "6a8f2a04f5fb3b73fd7473f42b05abc657465a2d7886893ce2472b6a0d6bb04e"
   },
   {
    "path": "games/magiccarpet/tools/re/.gitkeep",
@@ -8798,6 +8906,24 @@
    "git_object": "654e14cc331feb966d51089a0da670e64ac97926",
    "bytes": 2270,
    "sha256": "856ccc2a9419978b59d1ffc470783b272d5bdc368ca8eb8a8d252dab8db9c50b"
+  },
+  {
+   "path": "games/magiccarpet/tools/record_flight.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "323b7be8e8c1a3f87a2a12f40394dd4895666804",
+   "bytes": 15918,
+   "sha256": "f5552d5949854cc6be7289f95b6950e4bf2316c9bb5e5fcba331802b7dae563c"
+  },
+  {
+   "path": "games/magiccarpet/tools/record_flights.sh",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100755",
+   "git_object": "b5c028aea01ff9bb948fc2a1a2d6c57d7947f0d4",
+   "bytes": 613,
+   "sha256": "fbd8e75b4c2fe415ed476959b6477b63c85404f01677e057afb2eef623eaa84b"
   },
   {
    "path": "games/magiccarpet/work/.gitkeep",

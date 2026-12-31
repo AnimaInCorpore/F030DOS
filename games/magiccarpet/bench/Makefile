@@ -1,4 +1,4 @@
-# Magic Carpet's landscape drawn by code that the DSP writes: a measurement.
+# Magic Carpet's landscape, its pixels found by the DSP: a measurement and a flight.
 # Tools and two source files come from F030Arcade and F030TREX next to F030DOS.
 TREX    ?= $(abspath ../../../../F030TREX)
 ARCADE  ?= $(abspath ../../../../F030Arcade)
@@ -17,6 +17,8 @@ LEVEL   ?= 1
 ZOOM    ?= 2
 BUILD   := ../build/land$(LEVEL)
 GAME    := ../game/cd1994
+FLIGHT  := ../build/flight
+FLOWN   := $(foreach l,1 2 5 9 2walls,$(FLIGHT)/level$(l).flight)
 RUN     := $(PYTHON) run.py --build $(BUILD) --hatari $(HATARI) --tos $(TOS)
 ASM     := $(VASM) -quiet -Felf -m68030 -I$(TREX) -I$(BUILD)
 LINK     = $(VLINK) $(1) $(BUILD)/ssi_dma.o -tos-fastload -b ataritos -s -e start -o $(2)
@@ -27,7 +29,8 @@ $(GAME)/CARPET.EXE:
 	$(PYTHON) data.py unpack "$(DISC)" $(GAME)
 $(BUILD)/level.mem: $(GAME)/CARPET.EXE
 	$(PYTHON) data.py record $(STAGING) "$(DISC)" $(GAME) $(BUILD) $(LEVEL)
-$(BUILD)/LAND.DAT: data.py land.py $(BUILD)/level.mem
+# some of the places are the original's own, if its flight has been recorded (make flights)
+$(BUILD)/LAND.DAT: data.py land.py things.py $(BUILD)/level.mem $(wildcard $(FLIGHT)/level$(LEVEL).flight)
 	$(PYTHON) data.py build $(BUILD)
 $(BUILD)/disk/LAND.DAT: $(BUILD)/LAND.DAT
 	@mkdir -p $(BUILD)/disk
@@ -47,11 +50,11 @@ $(BUILD)/ssi_dma.o: $(TREX)/TREX/m68030/ssi_dma.s $(TREX)/src/xbios.s
 	@mkdir -p $(BUILD)
 	$(VASM) -quiet -Felf -m68030 -DTREX_SSI_TRACKS4 -I$(TREX) -o $@ $<
 
-$(BUILD)/disk/LAND.TOS: land.s $(BUILD)/land_dsp.bin $(BUILD)/ssi_dma.o
+$(BUILD)/disk/LAND.TOS: land.s ../src/flight.s ../src/things.s $(BUILD)/land_dsp.bin $(BUILD)/ssi_dma.o
 	@mkdir -p $(BUILD)/disk
 	$(ASM) -o $(BUILD)/land.o land.s
 	$(call LINK,$(BUILD)/land.o,$@)
-$(BUILD)/TEST.TOS: land.s $(BUILD)/land_dsp.bin $(BUILD)/ssi_dma.o
+$(BUILD)/TEST.TOS: land.s ../src/flight.s ../src/things.s $(BUILD)/land_dsp.bin $(BUILD)/ssi_dma.o
 	$(ASM) -DTEST -o $(BUILD)/test.o land.s
 	$(call LINK,$(BUILD)/test.o,$@)
 
@@ -61,7 +64,25 @@ check: all $(BUILD)/TEST.TOS
 # 300 pictures of a flight, timed
 time: all $(BUILD)/TEST.TOS
 	$(RUN) time
+# a window: fly over it (the keys are in land.s)
 show: all
 	$(RUN) --zoom $(ZOOM) show
 
-.PHONY: all check time show
+# The player's flight: the original's, recorded tick by tick, then the JavaScript and the 68030's against it,
+# the ranges in the function records, and the landscape's model against pictures of the original in flight
+flights: $(GAME)/CARPET.EXE
+	../tools/record_flights.sh $(DOSBOX) "$(DISC)" $(GAME) $(FLIGHT)
+$(FLOWN):
+	$(MAKE) flights
+$(FLIGHT)/FLIGHT.TOS: ../src/flight_test.s ../src/flight.s
+	@mkdir -p $(FLIGHT)
+	$(VASM) -quiet -Felf -m68030 -I../src -o $(FLIGHT)/flight.o $<
+	$(VLINK) $(FLIGHT)/flight.o -tos-fastload -b ataritos -s -e start -o $@
+check-flight: $(FLIGHT)/FLIGHT.TOS | $(FLOWN)
+	$(PYTHON) ../tools/check_records.py $(GAME)/CARPET.EXE ../analysis/functions/flight.md ../analysis/functions/sprites.md
+	node ../tools/check_flight.mjs $(FLOWN)
+	node ../tools/check_flight_68k.mjs $(FLIGHT) $(HATARI) $(TOS) $(FLOWN)
+	for l in 1 2 5 9; do $(MAKE) ../build/land$$l/level.mem LEVEL=$$l || exit 1; done
+	$(PYTHON) ../tools/check_pictures.py ../build $(foreach l,1 2 5 9,$(FLIGHT)/level$(l)pictures.screens)
+
+.PHONY: all check time show flights check-flight

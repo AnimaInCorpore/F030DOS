@@ -975,6 +975,20 @@ publish sites. It is not a refutation, and reporting it as "the value is fine"
 would have retired a live bug. When the suspect value lives in a window, only a
 watchpoint or a breakpoint can be in the window with it.
 
+### Whole pictures as fixtures: count each kind of pixel
+
+Keep the program's screen together with everything it was drawn from (view, objects, animation counters), draw the same view with a model,
+and count right pixels **for each kind of thing drawn**, not for the picture. Magic Carpet's figures reached 86,466 of 86,466 that way, over four
+levels, and each step before that pointed at one hidden rule:
+
+- 15 to 20 % right for walking people only: pictures can hold a film of their own (FLC frames after the pixels), stepped once a round
+  and only if seen. A still picture in a file is no proof that nothing in it moves.
+- All shapes right, brighter colours wrong: full light bypassed the light table, whose "neutral" row is not neutral.
+- 49 wrong pixels at a statue's foot: shadows, thought to be switched off, were on.
+
+An overall figure of 90 % hides all three. Give the known differences (here the ground's rounding) their own count, so that the rest can be required to be
+exact. Evidence: MC `analysis/functions/sprites.md`, `tools/check_pictures.py`.
+
 ### The oracle can be the bug
 
 Every technique above treats the DOS oracle as the authority. It is, until a
@@ -1553,9 +1567,28 @@ disagree by construction. *(CMN, 2026-10-07.)*
   is idle for 44 to 50 % of the time in Magic Carpet's landscape at 256x200; the DSP is the limit, 77 to 102 ms a picture. It needs textures of 14
   colours that fit in the DSP's memory. Short rows make each change of light dear: keep the loaded colours while the light is within one
   step of them. Hatari only. Evidence: MC `FEASIBILITY.md`, Descent `flight/README.md`, method from F030TREX.
+- **Or pairs of colour numbers, where rows are short and the 68030 waits.** Two in a word go to loops that stay in the instruction cache and look both
+  colours up at once; a change of light is one command. Magic Carpet's landscape went from 102, 77 and 99 to 82, 69 and 78 ms a picture, fewer looks at the ring and a
+  table of reciprocals included. The table of pairs takes 1 KB for a palette at one light, so let textures share palettes: 32 of 16 colours for 126
+  tiles are even nearer to the original than 14 colours for each tile. Hatari only. Evidence: MC `FEASIBILITY.md`, F030TREX `OPTIMIZATION.md` 3.23a.
+- **What the DSP does not draw can still have its place in the DSP's stream.** Magic Carpet draws figures between the cells of its ground, far to near. The
+  68030 sends the DSP one bit a cell, 40 longs a picture; the DSP writes a marker into its commands after such a cell, and the 68030 draws the figures
+  there. No depth buffer, no sorting, and next to no cost where nothing stands. Hatari only. Evidence: MC `src/things.s`, `bench/dsp.asm`.
+- **Cut a loop that draws rows in two when it outgrows the 68030's 256 bytes of instruction cache.** Set-up and pixels of a scaled picture in one
+  loop cost 1,000 clocks a row before the first pixel. Working out all rows first, 16 bytes each into a list, then drawing the list, took 340: each loop
+  stays in the cache and keeps its values in registers. First and last pixel that is not clear, stored in front of each row's pixels, let one
+  pointer walk both. Hatari's profiler with its count of cache misses showed it; the instructions alone do not. Hatari only. Evidence: MC `FEASIBILITY.md`.
 - **A sender that cannot test for the end must be watched where nothing is written, too.** Magic Carpet's DSP program looked at its transmit ring once
   a row of pixels; two of 900 pictures with little ground in view lost units, as many cells without pixels passed between two looks. Bound the
   time between looks, not the output, and have the test compare units sent and received.
+- **On the DSP56001, -1 times -1 is +1, which 24 bits cannot hold.** `move b,x0` limits it to $7fffff, `move b1,x0` takes the bits and gives -1. A
+  table of sines reaches -1 exactly, so a product of two needs the limiter. In Magic Carpet's sea a trough became a bright crest, in few pictures only:
+  comparing every sixth picture showed it in one of 150. Evidence: MC `bench/dsp.asm`.
+- **Three corners in one line open a gap if 1 / rows is cut off.** The triangle between them has no area and is dropped; its neighbours then walk the
+  same line with different steps, 1/8 exactly on one side, 1/3 and 1/5 a little short on the other, and where the line meets a pixel exactly
+  they disagree by one. Start each edge 1/512 pixel further right. It was one of 600 pictures compared in MC `bench/dsp.asm`: search
+  every picture for pixels nothing drew, not a sample. A test that fills the page with a marker colour also has to compare the marker's rows with
+  those that the program itself fills with sky: a horizon worked out for the middle of the screen left old pixels at the sides.
 - **Playing pixels into memory by sound DMA saves nothing.** They have to be copied out again, and that costs what reading the port costs,
   while DMA slows the bus. Cycles for a 16-bit pixel with DMA off, playing, and playing and recording: host port 16.6, 16.9,
   17.7; `move.l` from memory to memory 14.6, 18.7, 21.0; `movem.l` 10.6, 13.3, 14.7; filling 5.7, 6.3, 7.1. It would pay only for a
@@ -1623,6 +1656,12 @@ disagree by construction. *(CMN, 2026-10-07.)*
   program can answer `INT 33h` from a script. UW2's opening, 58 functions and 90 s in one
   run, needed no debugger. Runs in DOSBox Staging without a window. Evidence: UW2
   `work/dostap/uwtap.s`, `work/dos_tap.py`.
+- **Let the running original record itself, call by call.** Put a small recorder into memory the game leaves alone, lead the `call`s around the
+  function in question through it, and have it copy the function's state before and after to a buffer that is read out at the end. The game runs
+  at full speed, and thousands of real inputs and results a minute become fixtures. Set the input at the place where the game itself keeps the mouse and the keys, from a list with a
+  seed; make rare cases common by changing the world beforehand (walls in 15 % of the cells). Keep what each picture was drawn from beside
+  the picture: it showed that a function between the state and the renderer moved the eye. Check that nothing wrote over the
+  recorder. Evidence: MC `tools/record_flight.py`, `analysis/functions/flight.md`: 4,931 moves, JavaScript and 68030 equal in all.
 - **DOSBox Staging 0.83 is an oracle for DOS/4GW games.** Its HTTP interface reads and writes
   guest memory while the game runs, and its own MSCDEX passes CD checks that stop the same game in
   QEMU. Plant stops only after the loader has relocated the program: the extender copies the

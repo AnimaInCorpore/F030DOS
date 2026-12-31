@@ -10,11 +10,19 @@ the small CD-side tree.
 
 ## Current status — reviewed 2026-10-10
 
-**2026-12-31: a rendering test, not a port.** The landscape of three original levels, drawn at
-256x200 by 68030 code that the DSP writes, runs at 10 to 13 pictures a second in Hatari, without
-sprites, sky picture, panel and game: [FEASIBILITY.md](FEASIBILITY.md), [bench/](bench/). How
-the original draws it is in [analysis/landscape.md](analysis/landscape.md). That used the 1994
-CD, whose `CARPET.EXE -custom -level N` starts a level without the menus and the mouse.
+**2026-12-31: the player's flight is ported, over a landscape with its trees, people and creatures, drawn by the DSP and the 68030.**
+
+- **Flight:** mouse, arrow keys, roll, pitch, speed, height and walls work tick by tick as in the original. The JavaScript
+  reference (`jsCarpet/flight.mjs`) and the 68030 code (`src/flight.s`) agree with recordings of the running DOS game in every
+  value: [analysis/functions/flight.md](analysis/functions/flight.md).
+- **Landscape:** four original levels at 256x200, 11 to 14 pictures a second in Hatari, 9 over a dense wood:
+  [FEASIBILITY.md](FEASIBILITY.md), [analysis/landscape.md](analysis/landscape.md).
+- **Things on it,** with their shadows: place, size and picture as in the original. The model of them has every pixel right in 112 pictures of the
+  original in flight: [analysis/functions/sprites.md](analysis/functions/sprites.md). They stand still so far.
+- **Missing:** moving things, sky picture, panel, spells, sound: not a game yet. Nothing has run on a physical Falcon.
+
+`make -C bench show LEVEL=2` flies over a level. This uses the 1994 CD, whose `CARPET.EXE -custom -level N` starts a level
+without the menus.
 
 The rest of this section is the state of 2026-10-10.
 
@@ -85,8 +93,11 @@ experiment is intended; the default boot path exits through `QUIT.COM`.
 ```text
 assets/       supplied archive, local and ignored
 game/         exact archive extraction, derived and ignored
-analysis/     measured container and data-format notes
+analysis/     measured container and data-format notes; functions/ has the records of ported functions
+bench/        the landscape and the things on it on the Falcon, their model, and their measurement
+jsCarpet/     JavaScript reference of ported functions
+src/          functions for the 68030
 re/           evidence-carrying disassembly seeds
-tools/        archive extraction and MZ/LE audit helpers
+tools/        archive extraction, MZ/LE audit helpers, recorder of the original's flight and its checks
 work/         shared DOS oracle plus per-game build/listing/scratch files
 ```
