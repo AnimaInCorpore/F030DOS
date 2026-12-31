@@ -14,6 +14,7 @@ Target artefact: no DOS counterpart; what this writes is derived from the player
 import collections
 import struct
 
+import drivers
 import flow as F
 import image
 import live
@@ -108,7 +109,7 @@ def writes_mem(i):
         return None
     if m in ("push", "pro", "enter"):
         return ("m", ESP, -1, 1, -4 & 0xFFFFFFFF, 4, False, -1)
-    if m in ("movs", "stos", "movsn", "call", "int", "in", "out", "pushal", "pushfd"):
+    if m in ("movs", "stos", "movsn", "call", "int", "byhand", "in", "out", "pushal", "pushfd"):
         return True
     if m == "xchg":
         return True if any(ismem(o) for o in i.ops) else None
@@ -291,7 +292,7 @@ class Emit:
                 out = u | self.L.out[i.ops[2].v] & ~kl
             else:
                 u, kl = eff(i)
-                out = u | out & ~kl
+                out = u | out & ~kl | self.L.stacked.get(i.v, 0) * (i.mn == "pushfd")
         return r
 
     def callneeds(self, i, out):
@@ -564,6 +565,8 @@ class Emit:
             if b.v in self.f.entries:
                 out += ["", f"f{b.v:05x}:"]
                 self.events.append((f"f{b.v:05x}", b.v, 1))
+                if b.v == drivers.REGISTER:
+                    out.append(" bsr rt_driver")
             elif b.preds:
                 out.append(f"L{b.v:05x}:")
                 if not (len(b.ir) == 1 and b.ir[0].mn == "jmp"):
@@ -589,9 +592,9 @@ class Emit:
             t, u = e.to, b.next[0]
             gt, gu = go(t, d), go(u, d)
             out = list(pre)
-            if cc in ("ecx", "loopne", "loope"):        # the flags go on as they are
+            if cc in ("ecx", "cx", "loopne", "loope"):        # the flags go on as they are
                 x = f".x{b.v:05x}"
-                test = [" tst.l d2", f" bne.s {x}"] if cc == "ecx" else [" subq.l #1,d2", f" beq.s {x}", f" btst #2,{'1(a7)'}", f" {'bne' if cc == 'loopne' else 'beq'}.s {x}"]
+                test = [f" tst.{'l' if cc == 'ecx' else 'w'} d2", f" bne.s {x}"] if cc in ("ecx", "cx") else [" subq.l #1,d2", f" beq.s {x}", f" btst #2,{'1(a7)'}", f" {'bne' if cc == 'loopne' else 'beq'}.s {x}"]
                 return out + [" move.w ccr,-(a7)", *test, " move.w (a7)+,ccr", *gt, f" bra {self.name(t)}", f"{x}:", " move.w (a7)+,ccr", *gu] + ([] if u == nxt else [f" bra {self.name(u)}"])
             if not gt and not gu:
                 if t == nxt and cc in REV:
@@ -1872,20 +1875,27 @@ class Emit:
         self.delta += i.ops[0][1]
 
     def i_pushfd(self, i):
-        self.p("bsr rt_pushf")
+        fl = self.L.stacked.get(i.v, 0)
+        if fl:
+            if self.cc != "n" or fl & live.P:
+                raise Bad("flags to the stack")
+            self.exact = True
+        self.p("bsr rt_pushff" if fl else "bsr rt_pushf")
+        if fl:                          # the others need not be right here
+            self.p(f"and.w #${0x200 | live.pushed(fl):x},d6")
         self.p("move.l d6,(a6)+" if not self.delta else f"move.l d6,{self.delta}(a6)")
         if self.delta:
             self.delta += 4
 
     def i_popfd(self, i):
-        if self.need:
-            raise Bad("flags from the stack")
         self.flush()
         self.p("move.l -(a6),d6")
-        self.p("bsr rt_popf")
+        self.p("bsr rt_popff" if self.need else "bsr rt_popf")
+        self.setcc(True)
 
-    def i_cli(self, i): self.p("ori.w #$700,sr")
-    def i_sti(self, i): self.p("andi.w #$fbff,sr")          # to 3, where TOS works
+    # The Falcon's interrupts go on: only what stands for the PC's looks at this (rt/falcon/host.s)
+    def i_cli(self, i): self.p("sf (rt_if).l")
+    def i_sti(self, i): self.p("st (rt_if).l")
 
     def i_pushal(self, i):              # as a whole, and only popal gets it back
         self.p(f"movem.l d0-d5/a4,{self.delta}(a6)")
@@ -1929,6 +1939,9 @@ class Emit:
             self.p(f"lea {k}(a6),a6")
         self.p("rts")
 
+    def i_iret(self, i):                # who calls it here puts everything back (host.s)
+        self.i_ret(i)
+
     def i_jmp(self, i):
         if i.to is not None:
             return
@@ -1955,11 +1968,11 @@ class Emit:
 
     def jump(self, i):
         m = i.mn
-        if m == "jecxz":
+        if m in ("jecxz", "jcxz"):
             if self.need:
-                self.cond[self.at(i)] = ([], "ecx")
+                self.cond[self.at(i)] = ([], m[1:-1])
                 return
-            self.p("tst.l d2")
+            self.p("tst.l d2" if m[1] == "e" else "tst.w d2")
             self.cond[self.at(i)] = ([], "eq")
             return
         cc = m[1:]
@@ -2126,6 +2139,9 @@ class Emit:
         self.ar = {}
         self.bits = {}
         self.setcc()
+
+    def i_byhand(self, i):              # it leaves the registers as the original's loop does (rt/falcon/sound.s)
+        self.event(i, i.rep)
 
     def i_int(self, i):
         self.event(i, f"rt_int{i.ops[0][1]:02x}")

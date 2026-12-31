@@ -8,10 +8,10 @@
 JOBS: how many processes (6).
 
 The lockstep (lock.py) sees what a player meets.  This sees the rest: a run begins at a label, with any registers, flags
-and stack, in the memory of the Poland map of which some bytes that the block reads are others each time, and goes from
-label to label; a call comes back at once.  Registers, stack pointer, the flags that are still read and every byte
-written have to agree at each.  What the code compares with is among the random numbers, and pointers to functions get
-the addresses of real ones.  pc/blocks.h.  Shape after games/tie/translate/blocks.py.
+and stack, in the memory of the Poland map, with the sound drivers loaded, of which some bytes that the block reads are
+others each time, and goes from label to label; a call comes back at once.  Registers, stack pointer, the flags that are
+still read and every byte written have to agree at each.  What the code compares with is among the random numbers, and
+pointers to functions get the addresses of real ones.  pc/blocks.h.  Shape after games/tie/translate/blocks.py.
 Target artefact: no DOS counterpart.
 """
 import bisect
@@ -26,7 +26,9 @@ import sys
 import time
 
 import build
+import drivers
 import emit
+import flow as F
 import image
 import live
 import lock
@@ -114,7 +116,7 @@ def table():
     L, f = e.L, e.L.f
     at, pops = heights(L, f)
     d = {"labels": {}, "calls": {}, "rets": {}, "quiet": sorted(L.keep | {r for g in L.functions.values() for r in g.rets}), "pairs": []}
-    odd = {v for v, g in L.functions.items() if any(f.insns[w].mn in ("iret", "retf") for w in g.body)}
+    odd = {v for v, g in L.functions.items() if any(f.insns[w].mn == "retf" or f.insns[w].mn == "iret" and w < F.PROGRAM for w in g.body)}
     number = lambda rs: [(emit.EAX, emit.ECX, emit.EDX, emit.EBX, ESP, EBP, emit.ESI, emit.EDI).index(r) for r in rs]
     for v in [*e.places, *(v for v in f.entries if v in e.b and v not in e.native)]:
         b, (h, fr, g) = e.b[v], at.get(v, (None, None, None))
@@ -156,13 +158,14 @@ def table():
             must = L.must.get(i.to, 0) & ALLREGS if i.to is not None else 0
             clob = (e.clob.get(i.to, 0) if i.to not in e.native else ALLREGS) if i.to is not None else many | reg(emit.EAX) | reg(emit.ECX) | reg(emit.EDX)
             d["calls"][v] = (must & ~reg(EBP), clob & ~live.SP4 & ~reg(EBP), out & ~must, pops.get(i.to, 0) if i.to not in e.native else 0)
-        elif i.mn in ("int", "in", "out"):
+        elif i.mn in ("int", "in", "out", "byhand"):
             must = live.effect(i)[1] & ALLREGS
             d["calls"][v] = (must, (ALLREGS & ~live.SP4 & ~reg(EBP)) if i.mn == "int" else must, out & ~must, 0)
-        elif i.mn == "ret":
+        elif i.mn in ("ret", "iret"):
             d["rets"][v] = out
         elif i.mn == "jmp" and i.table is not None:
             d["pairs"] += [(v, u) for u in set(f.tables[i.table])]
+    d["pushed"] = {v: live.pushed(fl) for v, fl in L.stacked.items()}
     d["insns"] = len(f.insns)
     d["numbers"] = {}                                       # the numbers in the code from each label on
     here = lambda w: [o[1] & 0xFFFFFFFF for o in f.insns[w].ops if type(o) is tuple and o and o[0] == "i"] if f.insns[w].mn not in ("shl", "shr", "sar", "rol", "ror") else []
@@ -181,14 +184,14 @@ def begin(name):
     """The original at the Poland map, the translation beside it, and what blocks.h needs."""
     lib = library()
     lock.library = lambda: lib
-    p = lock.Lock(name)
+    p = lock.Lock(name, sound=True)
     for n in ("wait", "run"):           # as the reference alone plays
         setattr(p, n, getattr(PC, n).__get__(p))
     snap = pcrun.OUT / "blocks.state"
     if lock.newer(snap, pcrun.OUT / "lock.dll", HERE / "route.py"):
         route.poland(p)
         q = snap.with_suffix(f".{os.getpid()}")
-        p.save(q)
+        p.save(q, True)                 # the song may be open
         os.replace(q, snap)
     else:
         p.load(snap)
@@ -198,8 +201,9 @@ def begin(name):
     m = bytes(p.mem[:build.MEMTOP])
     C.memmove(C.addressof(p.host) + TOP - build.MEMTOP, m[::-1], build.MEMTOP)
     C.memmove(C.addressof(p.host) + ORG - 8, p.bin, len(p.bin))
-    for a, x in build.jumps(p.bin, p.info):
-        C.memmove(C.addressof(p.host) + a, x, len(x))
+    for k in range(3):
+        for a, x in build.jumps(p.bin, p.info, k):
+            C.memmove(C.addressof(p.host) + a, x, len(x))
     arr = lambda t, n, k=VMAX: (t * k).in_dll(L, n)
     u8, u32, s32 = C.c_uint8, C.c_uint32, C.c_int32
     xk, xn, tk, ta, host = arr(u8, "xkind"), arr(u32, "xneed"), arr(u8, "tkind", 0x800000), arr(u32, "taddr", 0x800000), arr(u32, "host_of")
@@ -207,6 +211,9 @@ def begin(name):
     evtab = struct.unpack_from(">I", p.bin, 0)[0] - (ORG - 8)
     for v, h in p.label.items():
         host[v] = h
+    a = C.addressof(p.host) + p.label[drivers.REGISTER]         # rt_driver stops on what is no driver, and has done its work here
+    n68 = {0x6100: 4, 0x61FF: 6}[int.from_bytes(C.string_at(a, 2), "big")]
+    C.memmove(a, b"\x4e\x71" * (n68 // 2), n68)
     p.starts = []
     start, depth, frame, delta, needf, down, through = arr(u8, "startable"), arr(s32, "depth_of"), arr(s32, "frame_of"), arr(s32, "delta_of"), arr(u8, "needf"), arr(u8, "down"), arr(u8, "through")
     ns, sr, nk, kr = arr(u8, "nsave"), arr(u8, "savereg", 8 * VMAX), arr(u8, "nkept"), arr(u8, "keptreg", 8 * VMAX)
@@ -261,6 +268,12 @@ def begin(name):
     pointed = arr(u8, "pointed")
     for v in p.info["pointed"]:
         pointed[v] = 1
+    code = arr(u8, "iscode")
+    for v in p.info["code"]:
+        code[v] = 1
+    pushed = arr(u32, "pushed")
+    for v, x in d["pushed"].items():
+        pushed[v] = x
     pair, tabled = (C.c_uint64 * (1 << 14)).in_dll(L, "pair"), arr(u8, "tabled")
     for a, t in d["pairs"]:
         tabled[a] = 1

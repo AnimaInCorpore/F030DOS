@@ -3214,6 +3214,20 @@ checked in the same lockstep (124 million function entries, no difference) and b
 - **TOS moves its mouse by keys** (Alt and the arrows, Insert for the button) and sends the result to the same vector as the mouse's packets. Keys posted to the emulator's window need no focus, so this tests a mouse handler when posted moves do not arrive.
 - **Run scripted tests without a window** (`SDL_VIDEODRIVER=dummy`). One of many equal runs had its pointer at another place and a scrolled map, 120,000 pixels of difference; the same program was right the next time. Most likely a hand's mouse had passed over the open window. Repeat such a run before looking for the fault, and then shut the door.
 
+Then its sound: the two Miles drivers of the game translated like the program, the music on F030OPL2's synthesizer, the effects mixed in by the DSP. *(PG `analysis/translation.md`, "Sound", 2026-12-31.)*
+
+- **Compare what is heard as well as what is written to the card.** All register writes were the same in the same order, and still a speech had three gaps of 31 ms in six seconds. Record the emulator's sound, let an exact chip model play the original's register log,
+  and look for three seconds of the one in the other: the distance must stay the same. Look for effects in pieces of 1/15 s, each by itself: with music over it a whole block is not found, and a piece that comes 31 ms late shows a period that was played twice.
+  Hatari's recording is 0.35 % slower than its sound, music and effects alike; know that before looking for it in the mixer.
+- **If the two disagree about time, the reference may be the one that is wrong.** Ours called the library's timer interrupt 141 times a second instead of 120. Its BIOS stubs executed the INT they stand for, so when the library handed on to the old INT 8, that led to the library again.
+  The lockstep cannot see such a thing: both sides take the reference's interrupts. Count calls against ticks once.
+- **Never let the DSP wait for the 68030 when it has too much to do.** A synthesizer that renders a period ahead still stood idle twice in each period: until the next timer tick answered its READY, and while the 68030 made the samples one by one. Samples made before it asks: 13 late periods became 7. The host port's
+  interrupt instead of the tick: none. Send the count and one word more at once; the second stays in the port, so "transmit register empty" says exactly when the DSP has taken the count and stands there to take the rest in one burst. Leave the timer's look in place, and nothing depends on that interrupt.
+- **Stamp a note with the time its interrupt was due, plus a fixed delay.** Nine new instruments in one interrupt take the 68030 up to 70 ms. With the time of the write a chord comes apart; with the due time and 62 ms it does not. Make late timer interrupts up (here 150 ms) instead of dropping them, or the song slows down where it is densest.
+- **A test build must not take anything from the game.** Its new log lay at the end of the game's memory, 0.75 of 5 MB. Every run passed, but in the way that the original goes on a small machine: it kept fewer files and arranged all others in another order.
+  Only the comparison of all memory showed it (530,000 bytes instead of 1,600), and the reference PC, given the same 4.25 MB, did the same. Take such room from the operating system, and repeat that comparison after each change of the test build.
+- **Some sounds last as long as the machine takes to draw.** A speech was cut after half a second on the reference PC and played for seven on the Falcon. No fault: the game feeds it once per picture of an animation that no clock holds back. Slow the reference down to the target's speed before looking for one.
+
 ### A console's programs by way of C
 
 F030TREX runs seventeen PlayStation programs (WipEout, Destruction Derby, three Tomb Raiders, Gran Turismo, Tekken 3 and others) on the Falcon: MIPS to C to 68030, 0.1 to 1.5
@@ -4026,11 +4040,9 @@ image/archive hashes that produced them.
    schedule and six file-open requests. Next recover successful handles, reads
    and decoded loader state against the existing `sub_<vaddr>` inventory;
    request capture alone does not close the transitive resource contracts.
-6. **Audio is a separate, unstarted item** (`analysis/audio.md`): 18 Miles XMI
-   files in `GR1`/`GR4` arrangements, the `STDPATCH.AD` timbre bank and AIL32
-   `.DLL` drivers. F030OPL2 fits as the OPL2 back end, but its tests are
-   self-consistency with General MIDI instruments, not fidelity to this game;
-   capture the game's own OPL writes in the oracle first.
+6. **Audio works on the translation's route** (`analysis/audio.md`, `analysis/translation.md`): the
+   game's own FM and Sound Blaster drivers are translated, F030OPL2 is the back end on the DSP. The
+   second route has none.
 7. **Display driver identified:** the game loads `LIB/DRV/VESA480.DLL` itself
    (`analysis/display-driver.md`); its 13-entry export vector sits in globals
    `0x55B8..0x55E8` and carries every draw and palette call (49 decoded call
@@ -4038,11 +4050,9 @@ image/archive hashes that produced them.
    The nine entries that the program calls, the copies among them, are written
    for the Falcon in `translate/rt/falcon/video.s`.
 8. **The whole program is translated (2026-12-31)** and runs in Hatari from the
-   credits to the desktop, without sound (`analysis/translation.md`). The owner
+   credits to the desktop, with music and effects (`analysis/translation.md`). The owner
    chose this beside the function-by-function route; its proof is the lockstep
-   with the original, not a semantic reference. Sound is next: the AIL drivers
-   are units of their own, so UW2's "a sound driver in a file is one more unit"
-   applies.
+   with the original, not a semantic reference.
 """
 }
 

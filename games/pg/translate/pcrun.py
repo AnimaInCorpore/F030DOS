@@ -30,6 +30,8 @@ W, H = 640, 480
 # the hash is that of the file the DOS oracle's SOUND.EXE wrote (analysis/executable.md)
 NOSOUND = ((b"\xff" * 8 + b"\x71\0") * 2 + b"\x08" + bytes(31) + b"\x04").ljust(59, b"\0")
 
+SHIPPED = "7a16255e26f69d1b2356d83abe73cb7c1c48d5b2d9dc9adf464276da6d7382d6"
+
 
 class Regs(C.Structure):
     _fields_ = [("r", C.c_uint32 * 8), ("base", C.c_uint32 * 6), ("s", C.c_uint16 * 6),
@@ -54,21 +56,24 @@ def library():
     return C.CDLL(str(dll))
 
 
-def folder(name, fresh=True):
+def folder(name, fresh=True, sound=False):
     """The player's game, copied so that saving cannot touch the originals.
 
-    SOUND.CFG becomes what the game's SOUND.EXE writes for "No Sound" (NOSOUND)."""
+    SOUND.CFG becomes what the game's SOUND.EXE writes for "No Sound" (NOSOUND), or with sound stays the shipped one:
+    a Sound Blaster at 220h, IRQ 5, DMA 1, for music and effects."""
     c = OUT / name / "PG"
     if fresh or not c.exists():
         shutil.rmtree(c, ignore_errors=True)
         shutil.copytree(GAME, c)
         assert hashlib.sha256(NOSOUND).hexdigest() == "60fae4ac4bc69db0cc7d89bfd36fdffb2d74b318a189801126c8e6e6a1800f8c"
-        (c / "EXE/SOUND.CFG").write_bytes(NOSOUND)
+        assert hashlib.sha256((c / "EXE/SOUND.CFG").read_bytes()).hexdigest() == SHIPPED
+        if not sound:
+            (c / "EXE/SOUND.CFG").write_bytes(NOSOUND)
     return c.parent
 
 
 class PC:
-    def __init__(self, name="run", args="", fresh=True, ips=None, lib=None):
+    def __init__(self, name="run", args="", fresh=True, ips=None, lib=None, sound=False):
         self.lib = L = lib or library()
         L.pc_event.argtypes = [C.c_uint64, C.c_int, C.c_int, C.c_int, C.c_int]
         L.pc_run.argtypes = [C.c_uint64]
@@ -84,7 +89,7 @@ class PC:
         self.ips = C.c_double.in_dll(L, "ips")
         if ips:
             self.ips.value = ips
-        self.dir = folder(name, fresh)
+        self.dir = folder(name, fresh, sound)
         code, data = bytes(image.OBJ[0]), bytes(image.OBJ[1])
         L.pc_load(str(self.dir).replace("\\", "/").encode(), code, len(code), data, len(data), image.VSIZE[1],
                   image.ENTRY, image.STACK, args.encode())
@@ -133,8 +138,9 @@ class PC:
                     break
                 yield p.at, p.size
 
-    def save(self, path):
-        assert not self.lib.files_open()
+    def save(self, path, files=False):
+        """files: some may be open; whoever goes on from here cannot read them."""
+        assert files or not self.lib.files_open()
         Path(path).write_bytes(zlib.compress(b"".join(C.string_at(a, n) for a, n in self._parts()), 1))
 
     def load(self, path):

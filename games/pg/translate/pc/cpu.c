@@ -4,6 +4,7 @@
 #include <string.h>
 
 Regs R;
+u8 drv_on;
 u8 mem[MEMSIZE + 8];
 u8 brk[VMAX], cov[VMAX];
 u32 cnt[VMAX];                      /* how often each instruction ran */
@@ -98,6 +99,7 @@ struct ivt ivt[256];
 void intr(int n) {
     push32(pc_flags()); push32(R.s[CS]); push32(R.ip);
     R.intf = 0; setseg(CS, ivt[n].sel); R.ip = ivt[n].off;
+    if (n == 8 && R.ip == AIL_TIMER) served++;
 }
 
 /* one instruction's decode state */
@@ -254,8 +256,9 @@ static void strop(u8 op) {
 
 static void step(void) {
     static u32 lastat;
-    u32 at = R.ip - CODE < 0x63000 ? R.ip - V2L : 0;
+    u32 at = code_v(R.ip);
     R.at = at;
+    if (at == REGISTER) { u32 d = *(u32 *)(mem + (R.r[SP] + 4 & MEMSIZE - 1)); drv_on |= d == DRV0 ? 1 : d == DRV1 ? 2 : 0; }
     if (at) { cov[at] |= 1; cnt[at]++; if (at - lastat > 12) way[nway++] = at; lastat = at; }
     pc0 = R.ip; seg = -1; osz = asz = 1; rep = 0;
     u8 op; int n;
@@ -343,7 +346,7 @@ again:
     case 0xC9: R.r[SP] = R.r[BP]; R.r[BP] = pop32(); break;
     case 0xCA: { u16 k = f16(); u32 o = pop32(); u16 s = (u16)pop32(); R.r[SP] += k; setseg(CS, s); R.ip = o; break; }
     case 0xCB: { u32 o = pop32(); u16 s = (u16)pop32(); setseg(CS, s); R.ip = o; break; }
-    case 0xCD: { u8 k = f8(); if (!(ivt[k].off - STUBS < 0x400 && dos_int(k))) intr(k); break; }
+    case 0xCD: { u8 k = f8(); if (!((ivt[k].off - STUBS < 0x400 || pc0 - STUBS < 0x400) && dos_int(k))) intr(k); break; }   /* a stub is the BIOS's own, whoever has the vector now */
     case 0xCF: { u32 o = pop32(); u16 s = (u16)pop32(); u32 f = pop32(); setseg(CS, s); R.ip = o; setf(f); next_event = 0; break; }
     case 0xD4: { u8 b = f8(), a = *R8(0); *R8(4) = a / b; *R8(0) = a % b; szp(*R8(0), 8); break; }
     case 0xD5: { u8 b = f8(); u8 v = *R8(4) * b + *R8(0); R16(AX) = v; szp(v, 8); break; }
@@ -377,7 +380,7 @@ again:
         case 6: if (osz) push32(g32()); else push16(g16()); break;
         default: fail("FF /7 at %x", R.at); return;
         }
-        if (reg >= 2 && reg <= 5 && at) jrec(at, R.ip - CODE < 0x63000 ? R.ip - V2L : 0x80000000u | R.ip);
+        if (reg >= 2 && reg <= 5 && at) jrec(at, code_v(R.ip) ? code_v(R.ip) : 0x80000000u | R.ip);
         break; }
     case 0x0F: {
         u8 o2 = f8();
@@ -411,7 +414,7 @@ again:
 
 /* Breakpoints are vaddrs; the one the run starts on does not stop it, even if an interrupt comes first. */
 int brkmask = 0xFF;
-u32 pc_at(void) { return R.ip - CODE < 0x63000 ? R.ip - V2L : 0; }
+u32 pc_at(void) { return code_v(R.ip); }
 u32 pc_run(u64 n) {
     u64 end = R.count + n;
     R.stop = STOP_LIMIT;
@@ -419,8 +422,8 @@ u32 pc_run(u64 n) {
     while (R.count < end) {
         if (R.count >= next_event) hw_poll();
         if (R.intf) { int k = irq_pending(); if (k >= 0) intr(k); }
-        u32 o = R.ip - CODE;
-        if (o < 0x63000 && (brk[o + 0x10000] & brkmask) && !first) { R.at = o + 0x10000; R.stop = STOP_BREAK; return R.stop; }
+        u32 v = code_v(R.ip);
+        if (v && (brk[v] & brkmask) && !(first && R.ip == here)) { R.at = v; R.stop = STOP_BREAK; return R.stop; }
         first = here != ~0u && R.ip != here;    /* an interrupt's code: where the run started is still to come */
         if (!first) here = ~0u;
         if (R.ip >= MEMSIZE) { fail("eip %x after %x", R.ip, R.at); return R.stop; }
@@ -432,9 +435,9 @@ u32 pc_run(u64 n) {
 }
 void cpu_init(void) {
     for (int k = 0; k < 256; k++) par[k] = !(__builtin_popcount(k) & 1);
-    memset(&R, 0, sizeof R); hif = 0; nway = 0;
+    memset(&R, 0, sizeof R); hif = 0; nway = 0; drv_on = 0;
     memset(jlog, 0, sizeof jlog); njlog = 0; memset(cnt, 0, sizeof cnt); memset(cov, 0, sizeof cov); memset(brk, 0, sizeof brk);
 }
 
 /* what a run consists of, for pcrun.py's save and load; open files (hw.c) and the game's folder are not in it */
-struct part cpu_state[] = {{&R, sizeof R}, {mem, MEMSIZE}, {ivt, sizeof ivt}, {&hif, sizeof hif}, {cov, sizeof cov}, {jlog, sizeof jlog}, {&njlog, 4}, {0, 0}};
+struct part cpu_state[] = {{&R, sizeof R}, {mem, MEMSIZE}, {ivt, sizeof ivt}, {&hif, sizeof hif}, {&drv_on, 1}, {cov, sizeof cov}, {jlog, sizeof jlog}, {&njlog, 4}, {0, 0}};

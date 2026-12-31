@@ -1,11 +1,13 @@
 # The whole game on the Falcon: PANZER.EXE translated
 
 Written 2026-12-31. DOS image `game/EXE/PANZER.EXE`, unpatched (hash in [executable.md](executable.md)). Addresses are the
-vaddrs of the port's `sub_` names; in the PC's memory the code lies 0x16D000 higher, the data object at 0x1E0000.
+vaddrs of the port's `sub_` names; in the PC's memory the code lies 0x16D000 higher, the data object at 0x1E0000. The two sound
+drivers `game/EXE/A32SBFM.DLL` and `A32SBDG.DLL` (hashes in `translate/drivers.py`) follow as 0x74000 and 0x78000.
 
 **What it is.** The program's 32-bit code is translated to MC68030 code by `translate/`, function by function and
-instruction by instruction. DOS, its extender, the display driver, timer, keyboard and mouse are replaced by a layer
-written for the Falcon; the loops that draw a shape are written by hand. It is the original's logic, not a rewrite of it.
+instruction by instruction, and so are the game's own drivers for music and effects. DOS, its extender, the display driver,
+timer, sound card, keyboard and mouse are replaced by a layer written for the Falcon; the loops that draw a shape are written by hand. It is
+the original's logic, not a rewrite of it.
 
 **It departs from METHOD.md §4.3a and this port's `AGENTS.md`**, as the owner decided for this route: there is no semantic
 JavaScript reference and no function record for the translated code. In their place the original program itself runs
@@ -15,24 +17,26 @@ behaves as in DOS, not that anybody has understood each function. The bounded tr
 
 **Status: PARTIALLY RESOLVED. The game runs from the credits to the desktop in Hatari**: menus, the list of scenarios, the
 map with movement, fights, purchases and refitting, the computer's turns, the campaign with its briefings, saving and
-loading. **It is silent.** It needs a Falcon with 14 MB. It has not run on a real Falcon.
+loading, with music and sound effects. It needs a Falcon with 14 MB. It has not run on a real Falcon.
 
 ```text
 python translate/falcon.py play              build it from the player's files and start it in Hatari
-python translate/lock.py [ROUTE ...]         the translation beside the original, 34 ways through the game
+python translate/lock.py [-s] [ROUTE]        the translation beside the original, 34 ways through the game; -s: with sound
 python translate/blocks.py 20000 1000        every block of the code beside the original's from the same random state
 python translate/blocks.py errors 1200       and whether that sees an error
-python translate/hatari.py ROUTE SECONDS     such a way on the Falcon, with pictures; MONITOR=rgb for a television
+python translate/hatari.py ROUTE SECONDS     such a way on the Falcon, with pictures; MONITOR=rgb for a television,
+                                             SOUND=1 records, SWITCH=0, 8 or 9 is another choice in the game's set-up
 python translate/compare.py qemu             the reference PC beside what QEMU gave
 python translate/compare.py pictures         the way to the Poland map in DOS and on the Falcon, picture by picture
 python translate/compare.py memory FUNC      all of the game's memory on the two when a function is first entered
+python translate/compare.py sound ROUTE SECONDS   music and effects: what the cards are told, and what is heard
 python translate/mouse.py                    mouse and keys as the bytes of the Falcon's keyboard processor
 ```
 
 Nothing that `translate/` makes may be committed or published: `pg.s`, `falcon.s` and `PGF030.DAT` are derived from the
-player's `PANZER.EXE`.
+player's `PANZER.EXE` and drivers. The synthesizer is F030OPL2's, from its checkout beside this repository, so the program is under GPL-3.0.
 
-[Translation](#translation) · [By hand](#by-hand) · [Falcon](#falcon) · [Proof](#proof) · [Faults found](#faults) ·
+[Translation](#translation) · [By hand](#by-hand) · [Falcon](#falcon) · [Sound](#sound) · [Proof](#proof) · [Faults found](#faults) ·
 [Differences](#differences) · [Speed](#speed) · [Unproven](#unproven)
 
 ## Translation
@@ -40,7 +44,8 @@ player's `PANZER.EXE`.
 | File | |
 |---|---|
 | `image.py` | the program as it lies in memory, fixups applied |
-| `flow.py` | follows the code from the entry, `re/seeds.txt`, the fixups and the switch tables: 821 functions, 100,803 instructions |
+| `flow.py` | follows the code from the entry, `re/seeds.txt`, the fixups, the drivers' tables and the switch tables: 941 functions, 106,127 instructions, 5,324 of them in the drivers |
+| `drivers.py` | the two sound drivers as the game loads them, always to the same places |
 | `live.py` | what each instruction reads and writes, and which registers and flags are still read after it, over the whole program |
 | `emit.py` | the 68030 source; within a block it follows known values, addresses in a0–a2 and the flags |
 | `build.py`, `falcon.py` | source and program for the lockstep, and for the Falcon |
@@ -67,6 +72,7 @@ handlers that the Falcon has its own for, and `lsl`, `sidt` and `int 3` that are
 | `0x58EB8`, `0x59476`; the loops of `0x58AB4` and `0x58F9E` | a shape's lines, plain and through a table of colours, whole and clipped: `rt/shapes.s` |
 | `0x6C78E`, `0x6DE92` | an interrupt from C; the way back to the text screen: `rt/falcon/dos.s`, `video.s` |
 | `0x651F3` | the timer interrupt of the sound library, which calls the game's own clocks: `rt/falcon/host.s` |
+| `A32SBFM.DLL` + `0x13B6`, `A32SBDG.DLL` + `0x338` | a register of the Ad Lib with its waits; a wait for the screen's retrace: `rt/falcon/sound.s` |
 | the nine entries of `LIB/DRV/VESA480.DLL` that the program calls (0, 1, 2, 5–9, 11) | [display-driver.md](display-driver.md): `rt/falcon/video.s` |
 
 The shapes run in the lockstep like translated code. The rest is the layer that the lockstep replaces by the
@@ -80,6 +86,7 @@ reference PC, and is looked at on the Falcon.
 | `host.s` | start and end, clock, mouse; after a crash the registers as text |
 | `video.s` | the display driver, 640×480 in 256 colours |
 | `dos.s` | DOS and DPMI by way of GEMDOS |
+| `sound.s` | the Sound Blaster and the Ad Lib that the drivers see; `../../opl.py` puts F030OPL2's register decoder and stream host beside it |
 | `test.s` | only for the tests: keys, mouse and pictures from a file, each at its time |
 
 **Start.** The PC's memory is taken when `main()` is entered, so the extender's and the C library's start do not run on
@@ -90,18 +97,42 @@ byte a pixel, and each group of 16 pixels that changes gets a mark. The vertical
 eight planes; when that took several blanks, the game has as many and one more for itself before the next. On a VGA monitor
 the mode is 640×480, on a television or RGB monitor 768×480 interlaced with the picture in its middle.
 
-**Clock.** Timer A stands for the PC's timer at the rate the game sets, and calls its functions as the sound library does.
+**Clock.** Timer A comes 256 times a second and counts the PC's clock with it. At the rate that the game has set it calls the sound
+library's functions as that library does. An interrupt that comes late is made up for, up to 150 ms; none was lost in the runs below.
 
 **Input.** TOS reads the keyboard, so letters are where the country has them. **Undo is Escape; Help is F1.** The mouse's packets are
 counted here, a count a pixel, and written to the three words where the game's own real-mode program leaves them on the PC.
 
-**Files** are the player's own, in the game's folders. `SOUND.CFG` is answered with the "no sound" that the game's own set-up
-writes; the file on the disk stays as it is.
+**Files** are the player's own, in the game's folders. Of `SOUND.CFG` the player's two choices count, music and effects, as the game's
+own set-up writes them; for the card the answer is always the Sound Blaster with FM music. The file on the disk stays as it is.
+
+<a name="sound"></a>
+## Sound
+
+**The drivers are the player's own**, translated like the program. `A32SBFM.DLL` turns the XMIDI songs into register writes for the
+Ad Lib's chip; `A32SBDG.DLL` gives the effects to the Sound Blaster, block by block. Both and the library in the program run
+at the original's 120 interrupts a second.
+
+**Music.** Each register write goes to F030OPL2's decoder and on to its synthesizer on the DSP, which plays nine voices at 49,170 Hz. When a song changes all
+its instruments at once the 68030 needs 55 to 70 ms for what the PC does in a few. So a write is heard 62 ms after its interrupt was due, not
+after it was done: a late interrupt does not move a note, and a chord begins together.
+
+**Effects.** `sound.s` is the card: ports, DMA, its interrupt at the end of a block. It makes 192 samples for each of the DSP's periods of 15.6 ms, in
+straight lines between those of the card; the DSP mixes them with the music.
+
+**The DSP is kept busy.** It calculates up to a period ahead. In dense music it needs more than 15.6 ms for some periods, and then each wait for the
+68030 is a gap that can be heard. Two things together ended that (13 late periods of 2,211 before, none after, the same 48 s):
+
+- the samples are ready before the DSP asks, and go over in one piece (7 left);
+- the DSP calls the 68030 by the host port's interrupt when it is ready for a period, and when it has taken the first word. Before, that waited for the
+  next tick of Timer A, up to 3.9 ms. The timer still does the same, so a machine on which that interrupt fails plays on as before.
+
+**Without the DSP** (another program has it, or `OPLDATA.BIN` is missing) the game gets the "no sound" that its own set-up writes, and runs on.
 
 ## Proof
 
 **The reference PC** (`translate/pc/cpu.c`, `hw.c`) runs the player's unchanged `PANZER.EXE`: a 386, DOS/4GW's calls, DOS,
-VESA, timer, keyboard and mouse. Time is counted in instructions, so a run repeats exactly. It is written for this, so it is
+VESA, timer, Sound Blaster with its FM chip, keyboard and mouse. Time is counted in instructions, so a run repeats exactly. It is written for this, so it is
 itself compared with what QEMU gave (`compare.py qemu`): the picture of the Poland map has 0 of 307,200 pixels different, 162 of
 its 164 colours are the same and the two others are those that change with the clock; the unit table has the same SHA-256
 ([equipment-country-producers.md](equipment-country-producers.md)); the six files on the way there are opened in the same order
@@ -120,8 +151,8 @@ to the machine only the reference does, and its result is copied over.
 | `shop1`–`shop4`, `refit` | buying, placing, replacements, every button of a unit's menu |
 | `saves`, `custom`, `menu1`–`menu3`, `busy1`, `busy2` | saving, loading and quitting; the settings; the menus; much of all of it |
 
-All 34 pass: no difference in 51.3 million events, 12.4 billion instructions of the original and 1.4 billion bytes compared,
-105 minutes of play. Five of them leave the game; both sides do so at the same place. They reach 65,251 of the 100,803 instructions.
+All 34 pass twice, silent and with sound, where every byte to and from the cards counts as well: no difference in 125 million events, 24.8 billion
+instructions of the original and 2.5 billion bytes compared, more than 200 minutes of play. Five of them leave the game; both sides do so at the same place.
 
 **Every block** (`pc/blocks.h`, `blocks.py`). What no player of these ways meets is run all the same. A run begins at any
 label with random registers, flags and stack, in the memory of the Poland map, and goes from label to label; a call comes back
@@ -136,23 +167,33 @@ whatever it writes. Pointers to functions get
 the addresses of real ones. It is counted how often each block is passed and each conditional jump taken and not taken, and a
 label gets more runs until both have come often enough.
 
-20.2 million runs with 296 million comparisons showed no difference (`blocks.py 20000 1000 17`). They reach 98,577 instructions;
-with the ways above it is **100,237 of 100,803 (99.4 %)**. Of 14,644 ways out of a conditional jump 14,011 were gone fifty times or more,
-169 less often and 464 never.
+22.8 million runs with 315 million comparisons, the drivers' code included, showed no difference (`blocks.py 20000 1000 17`). They reach 103,816 instructions;
+with the ways above it is **105,540 of 106,127 (99.4 %)**. Of 15,580 ways out of a conditional jump 14,923 were gone fifty times or more,
+186 less often and 471 never.
 
 **Does it see an error?** `blocks.py errors` turns one bit of the translation at a time. Of 1,200 it noticed
-1,125 in the last run. The other 75 were looked at one by one, and none changes what the program does: the next instruction overwrites the
-register, that bit of the instruction means nothing, the other condition is always the same there. In earlier runs some did, and each showed
-something the test had not looked at.
+1,117 in the last run. The other 83 are of kinds that change nothing the program does: the next instruction overwrites the
+register, that bit of the instruction means nothing, the other condition is always the same there, a variable that nobody reads again. In earlier runs some did
+change something, and each showed what the test had not looked at.
 
 **On the Falcon** the layer itself is at work, so there it is looked at from outside:
 
 | | |
 |---|---|
-| `compare.py pictures` | eight screens from the menu to a move in Poland: what the game has drawn is DOS's pixel for pixel in seven; in the eighth 88 pixels differ, the marker that blinks. The monitor shows what the game has drawn, but for the marker's colours in one, which changed at that moment |
-| `compare.py memory` | `1b21a`, when the map is first entered: 1,609 of 2.9 million bytes differ, in 68 places, all looked at. The clock and what comes of it (random numbers, colours that cycle, the table for a fade between them); the timer of the sound library, which is replaced, with its interrupt stack; old interrupt vectors; selectors, segments and handles of DPMI and DOS; the variables of `VESA480.DLL`, which the game loads but which does not run here; on the stack return addresses, saved `ebp` and what a driver's call leaves in the upper bytes of eax |
+| `compare.py pictures` | eight screens from the menu to a move in Poland: what the game has drawn is DOS's pixel for pixel in the first six; in the last two 66 pixels differ, the frame around a unit's strength, whose colour changes with the clock. The monitor shows what the game has drawn, but for 88 pixels of such a colour on the map, and two lines of text that the game had just written when the picture was taken; 0.3 s later they are there |
+| `compare.py memory` | `1b21a`, when the map is first entered: 2,120 of 2.9 million bytes differ (1,609 before there was sound). The clock and what comes of it (random numbers, colours that cycle, the table for a fade between them); the timer of the sound library, which is replaced, with its interrupt stack; what the two drivers keep about the song, which is at another place; old interrupt vectors and the jumps to the translated drivers; selectors, segments and handles of DPMI and DOS; the variables of `VESA480.DLL`, which the game loads but which does not run here; on the stack return addresses, saved `ebp` and what a driver's call leaves in the upper bytes of eax |
+| `compare.py sound` | below |
 | `mouse.py` | the pointer stops at the edges and reaches a button, clicks and keys go through the menus to the map: 7 of 7 |
-| `hatari.py` | without a window, as a mouse that passes over one moves the pointer in the game; `turn`, `fight`, `saves`, `campaign1` and `monkey1` run to their end; `through` and `shop1` leave the game where the original does. `turn` also on a television |
+| `hatari.py` | without a window, as a mouse that passes over one moves the pointer in the game; `turn`, `fight`, `saves`, `campaign1` and `monkey1` run to their end; `through` leaves the game where the original does. `shop1` buys and places as the original does, then goes another way: the message YOU MAY NOT PLACE HERE goes away by itself after a second or so, and if it is still there it takes the next click. The Falcon needs longer for a click than the route waits on the PC; with 0.4 s more for each of them the original does the same as the Falcon with each of the next clicks. `turn` also on a television, with each choice of music and effects, and without the DSP |
+
+**What is heard.** `compare.py sound` records the emulator and plays the same way on the reference PC.
+
+- *Registers:* the first 10,897 writes to the music chip, 23.2 s of the title, are the same in the same order. Then a key comes at another moment of the song.
+- *Music:* an exact model of the chip plays the original's writes. Each three seconds of that are found in the recording at the same distance, to a hundredth of a second,
+  with a likeness of 0.81 to 0.95; at any other place it is 0.00. The rest of the way to 1 is F030OPL2, which does not follow the chip exactly, and the recording.
+- *Effects:* each block is looked for in pieces of 1/15 s. The click, a speech and the sound of a moving unit are there, whole and in step, as often as the game has played them.
+- *Time:* in 14 runs with sound (the seven ways above, two of them recorded, the other three choices, the television, the pictures) none of 332,746 periods of the DSP,
+  86 minutes, came late, and no interrupt of the PC's clock was lost once the game wanted them.
 
 <a name="faults"></a>
 ## Faults found
@@ -174,7 +215,10 @@ not one place; the last is in a loop written by hand:
 
 | | DOS | Here |
 |---|---|---|
-| Sound | music and effects | none, as with the game's own "No Sound" |
+| Music | the card's FM chip | F030OPL2's synthesizer, whose envelopes and vibrato go in steps of 32 frames; every note 62 ms after its interrupt was due |
+| Effects | the card, at 8,000 or 10,989 Hz | the same samples with straight lines between them, mixed by the DSP; heard 55 to 77 ms after the game has given the order (`turn`, six blocks in the recording) |
+| The player's choices in `SOUND.CFG` | music, effects, both or none, for many cards | the four choices; the card is always the shipped one. "Effects only" runs the music as well, but nobody hears it, as the drivers would lie at other addresses |
+| Speech after the credits | lasts as long as the picture beside it is drawn | the same, so about seven seconds here |
 | Colours | 6 bits each for red, green, blue | the same |
 | When a change shows | while it is being drawn | at a vertical blank; after a large one the next follows up to nine blanks later |
 | Shapes | any height | the hand-written loops count to 65,535 lines, far more than any shape has |
@@ -186,25 +230,29 @@ not one place; the last is in a loop written by hand:
 
 In Hatari v2.6.1-devel, F030Arcade's patched cycle-exact build, 16 MHz 68030, VGA. This is an emulator, not a Falcon.
 
-| After a click, until the game waits for the next | |
-|---|---:|
-| the list of scenarios; starting one | 1.3 s |
-| the briefing | 0.4 s |
-| the map | 1.1 s |
-| choosing a unit | 1.8 to 2.0 s |
+| After a click, until the game waits for the next | with sound | silent |
+|---|---:|---:|
+| the list of scenarios | 1.8 s | 1.3 s |
+| choosing a unit | 2.2 s | 1.9 s |
 
+Music costs about 28 % of the 68030 in the title's song, which has many notes: half of it for the synthesizer's decoder and the DSP, a third for the game's own driver.
 Choosing a unit is the slowest thing a player does all the time: the original draws the whole map anew with the hexes in
-reach shaded, and most of that time is already in the loops written by hand. The figures were taken with
+reach shaded, and most of that time is already in the loops written by hand. Where the game changes the song it waits until the old one has faded away, 2.4 s, in DOS as here. The figures were taken with
 `hatari.py`'s test build; how long the original took on a PC of 1994 has not been measured.
 
 <a name="unproven"></a>
 ## Unproven
 
-- a real Falcon;
-- sound: the drivers are Miles AIL's, loaded by the game ([audio.md](audio.md));
-- less than 14 MB: the game takes 2.7 MB behind its data, the PC's memory here is 5 MB and the program 1.4 MB;
-- 566 instructions that neither the ways nor the block test have run: 523 in the libraries, mostly for other extenders and
-  video cards and for the end of the program; 43 in the game. Of these 17 are calls of the display driver, where the test of a block ends,
-  and 22 are for shapes in which something passed over is followed by more of it or by the line's end, which none of the
-  game's 3,582 shapes has;
+- a real Falcon, and there above all the interrupt of the DSP's host port, which only Hatari has shown to work;
+- how the music sounds beside a real Sound Blaster: it was compared with a model of the chip, by a program, not by ear;
+- other sound cards ([audio.md](audio.md)): the game's drivers for them are not translated;
+- less than 14 MB: the game takes 2.7 MB behind its data, the PC's memory here is 5 MB and the program 1.4 MB. With 4.25 MB for the PC the
+  original gives up files that it otherwise keeps. An earlier test build left the game only that much, which was not intended, and `turn`, `fight`,
+  `saves` and `monkey1` ran to their end in it;
+- the screen's share of the memory on a real machine: the mode is TOS's own, 640x480 in 256 colours ($1B), but Hatari's model of the
+  bus says that it wants 160 longs a line and gets 153. Hatari shows the whole picture all the same;
+- 587 instructions that neither the ways nor the block test have run, none of them in the sound drivers: 534 in the libraries, mostly for other extenders and
+  video cards and for the end of the program; 53 in the game. Of these 17 are calls of the display driver, where the test of a block ends,
+  22 are for shapes in which something passed over is followed by more of it or by the line's end, which none of the
+  game's 3,582 shapes has, and 14 lie behind comparisons that the random numbers did not meet;
 - a whole campaign to its end, and the game between two people for more than some turns.

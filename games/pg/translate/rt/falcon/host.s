@@ -51,6 +51,7 @@ host_start:
         endc
         bsr     input_open
         bsr     screen_open
+        bsr     opl_open
         bsr     hw_open
         lea     B,a5
         lea     B-A3L,a3
@@ -68,6 +69,7 @@ host_start:
         move.w  d0,exit_code
 quit:   lea     host_stack,a7
         bsr     files_close
+        bsr     opl_close
         bsr     hw_close
         bsr     screen_close
         bsr     input_close
@@ -100,7 +102,7 @@ hw_open:
         move.b  $fffffa07.w,old_iera
         move.b  $fffffa13.w,old_imra
         clr.b   $fffffa19.w
-        move.b  #123,$fffffa1f.w        ; 2457600 / 200 / 123 = 99.9 a second: what the game asks for (port_out)
+        move.b  #48,$fffffa1f.w         ; 2457600 / 200 / 48 = TICKS
         move.b  #7,$fffffa19.w
         bset    #5,$fffffa07.w
         bset    #5,$fffffa13.w
@@ -163,21 +165,73 @@ AIL_BUSY equ    DATA+$75ca
 AIL_NOW equ     DATA+$76c8
 AIL_STACK equ   DATA+$7ba8
 
-timer:  addq.l  #1,ticks
-        move.b  #$df,$fffffa0f.w
-        ifd     TEST
+; The Falcon's clock comes TICKS times a second.  It feeds the DSP, and counts the clocks of the PC's timer, which
+; the game sets to 100 or 120 interrupts a second.
+TICKS   equ     256
+PIT     equ     19090912                ; 1193182 / TICKS, in 4096ths
+PITMOST equ     733000000               ; what is later than 150 ms is not made up for
+
+timer:  move.b  #$df,$fffffa0f.w        ; keyboard, mouse and the next tick may come as soon as sr lets them
         movem.l d0-d7/a0-a6,-(a7)
+        add.w   #100,tick_part
+        cmp.w   #TICKS,tick_part
+        blo.s   .same
+        sub.w   #TICKS,tick_part
+        addq.l  #1,ticks                ; 100 a second
+        ifd     TEST
         move.l  15*4+2(a7),d0
         bsr     test_tick
-        movem.l (a7)+,d0-d7/a0-a6
         endc
+.same   jsr     opl_host_clock
+        move.l  #PITMOST,d1
+        move.l  pit_gone,d0
+        add.l   #PIT,d0
+        cmp.l   d1,d0
+        bls.s   .gone
+        ifd     TEST
+        bsr     test_lose
+        endc
+        move.l  d1,d0
+.gone   move.l  d0,pit_gone
+        add.l   #OH_OPL_HOST_CLOCK_FRAMES,opl_clock
+        tst.b   opl_busy                ; interrupted at that
+        sne     opl_missed
+        bne.s   .effect
+        move.w  #$2500,sr
+        bsr     opl_serve
+.effect tst.b   sb_pending
+        beq.s   .music
+        move.w  #$2500,sr
+        bsr     sb_deliver
+; Is an interrupt of the PC's due, and would it take it?
+.music  move.w  #$2700,sr
         tst.w   timer_on                ; has the game its interrupt?
         beq     .none
+        tst.b   rt_if
+        beq     .none
+        tst.b   opl_busy                ; interrupted while it writes a register
+        bne     .none
         tst.w   B-AIL_BUSY-2            ; the last one is still at work
         bne     .none
-        movem.l d0-d7/a0-a6,-(a7)
+        move.l  pit_gone,d0
+        sub.l   pit_every,d0
+        blo     .none
+        move.l  d0,pit_gone
+        moveq   #12,d1
+        lsr.l   d1,d0
+        mulu.l  #2701,d0                ; 49169.92 / 1193182 * 65536
+        clr.w   d0
+        swap    d0
+        neg.l   d0
+        add.l   opl_clock,d0
+        add.l   opl_ahead,d0
+        move.l  d0,opl_stamp            ; when it was due
+        sf      rt_if
         move.w  #1,B-AIL_BUSY-2
-        move.w  #$2300,sr               ; keyboard, mouse and the next tick may come
+        ifd     TEST
+        addq.l  #1,test_served
+        endc
+        move.w  #$2400,sr               ; the screen's interrupt would take too long
         move.b  rt_df,-(a7)
         move.w  rt_es,-(a7)
         sf      rt_df
@@ -215,44 +269,70 @@ timer:  addq.l  #1,ticks
 .not    addq.l  #1,d5
         cmp.w   #16,d5                  ; the seventeenth, 0x652DA, would hand on to the PC's own clock
         blo.s   .next
-        clr.w   B-AIL_BUSY-2
         move.w  (a7)+,rt_es
         move.b  (a7)+,rt_df
-        movem.l (a7)+,d0-d7/a0-a6
-.none   rte
+        move.w  #$2700,sr
+        clr.l   opl_stamp
+        clr.w   B-AIL_BUSY-2
+        st      rt_if
+        bra     .music
+.none   movem.l (a7)+,d0-d7/a0-a6
+        rte
+
+; The DSP's stream goes on as far as it can without waiting.  At IPL 5.  Changes d0
+opl_serve:
+        tst.b   opl_there               ; else the DSP is somebody else's
+        beq.s   .rts
+        st      opl_busy
+        sf      opl_missed
+.step   move.w  OH_state,-(a7)
+        jsr     opl_host_service
+        move.w  (a7)+,d0
+        cmp.w   OH_state,d0
+        bne.s   .step
+        sf      opl_busy
+        move.w  OH_state,d0             ; and tells when it goes on
+        move.b  dsp_tells(pc,d0.w),DSPICR.w
+.rts    rts
+dsp_tells: dc.b 0,1,1,2                 ; when it has said something, for ST_COUNT when it has taken something
+        even
+
+; The DSP's interrupt.  It saves the DSP the time until the clock's next tick; without it that would do the same.
+dsp:    move.b  #0,DSPICR.w
+        tst.b   opl_busy
+        sne     opl_missed
+        bne.s   .rte
+        move.w  #$2500,sr
+        move.l  d0,-(a7)
+        bsr     opl_serve
+        move.l  (a7)+,d0
+.rte    rte
 
 ; DOS: OUT dx/imm, al.  d7.w = the port, d0.b = the value
 rt_out: cmp.b   #$40,d7
         beq.s   .rate
         cmp.b   #$43,d7
-        bne.s   .rts                    ; the interrupt controller: nothing
+        bne     sound_out               ; the interrupt controller among others: nothing
         clr.w   pit_half
-.rts    rts
-.rate   movem.l d0-d1,-(a7)
-        bchg    #0,pit_half+1
+        rts
+.rate   bchg    #0,pit_half+1
         bne.s   .high
         move.b  d0,pit_value+1
-        bra.s   .done
+        rts
 .high   move.b  d0,pit_value
-        moveq   #0,d0
-        move.w  pit_value,d0
-        beq.s   .slow
-        mulu.l  #675,d0                 ; 2457600 / 200 / 1193182 = 675 / 65536
-        add.l   #$8000,d0
-        swap    d0
-        tst.w   d0
-        bne.s   .some
-        moveq   #1,d0
-.some   cmp.w   #255,d0
-        bls.s   .set
-.slow   moveq   #-1,d0                  ; 48 a second is as slow as it goes: only when the game ends
-.set    clr.b   $fffffa19.w
-        move.b  d0,$fffffa1f.w
-        move.b  #7,$fffffa19.w
-.done   movem.l (a7)+,d0-d1
+        moveq   #0,d6
+        move.w  pit_value,d6
+        bne.s   .set
+        move.l  #65536,d6
+.set    moveq   #12,d7
+        lsl.l   d7,d6
+        move.w  sr,d7
+        move.w  #$2700,sr
+        move.l  d6,pit_every
+        clr.l   pit_gone
+        move.w  d7,sr
         rts
-rt_in:  st      d0                      ; nobody is there
-        rts
+rt_in   equ     sound_in
 
 ; ---- keyboard and mouse -------------------------------------------------------------------
 ; TOS reads the keyboard, with the letters where its country has them; its ring is emptied in dos.s.
@@ -350,6 +430,7 @@ crash:  movem.l d0-d7/a0-a6,crash_regs
         st      test_dead
         endc
         move.w  #$2300,sr
+        bsr     opl_close
         bsr     hw_close
         bsr     screen_close
         bsr     input_close
@@ -391,6 +472,8 @@ crash_sr: ds.l  1
 crash_regs: ds.l 15
 crash_stack: ds.l 8
 ticks:  ds.l    1
+pit_every: dc.l $10000000              ; 4096ths of a clock of the PC's timer from one interrupt to the next
+pit_gone: ds.l  1                       ; and those since the last one
 vbls:   ds.l    1
 heap_end: ds.l  1
 key_ring: ds.l  1
@@ -403,6 +486,7 @@ old_timer: ds.l 1
 exit_code: ds.w 1
 refresh_wait: ds.w 1
 timer_on: ds.w  1
+tick_part: ds.w 1
 pit_half: ds.w  1
 pit_value: ds.w 1
 mouse_on: ds.w  1

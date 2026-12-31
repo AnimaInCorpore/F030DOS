@@ -17,6 +17,8 @@ SHOWN   equ     $3f8                    ; the screen, a byte a pixel, from the l
 SAMPLES equ     $3f4                    ; the places the clock interrupted, a ring
 TIMES   equ     $3f0                    ; when each step was done, in the clock's ticks
 DEAD    equ     $3ec
+WRITES  equ     $3e8                    ; what the sound cards were told, 8 bytes each: memory of TOS's
+MOSTWRITES equ  98304
 MOSTSAMPLES equ 65536
 MOSTSTEPS equ   4000
 
@@ -26,6 +28,19 @@ test_open:
         move.l  #shown,SHOWN.w
         move.l  #test_samples,SAMPLES.w
         move.l  #test_times,TIMES.w
+        move.l  #MOSTWRITES*8,-(a7)     ; not from the game's memory: with less it arranges everything in another way
+        GEMDOS  $48,6                   ; Malloc
+        tst.l   d0
+        ble     crash
+        move.l  d0,test_log
+        move.l  d0,test_log_at
+        move.l  d0,WRITES.w
+        move.l  d0,a0
+        move.l  #MOSTWRITES,d0
+.clear  clr.l   (a0)+
+        clr.l   (a0)+
+        subq.l  #1,d0
+        bne.s   .clear
         clr.w   -(a7)
         pea     test_name(pc)
         GEMDOS  $3d,8
@@ -41,6 +56,55 @@ test_open:
         rts
 test_name: dc.b "PG.KEY",0
         even
+
+; An interrupt of the PC's clock comes so late that it is given up: why?  Changes d2 a0
+test_lose:
+        lea     test_lost,a0
+        tst.w   timer_on
+        beq.s   .this
+        addq.l  #4,a0
+        tst.b   rt_if
+        beq.s   .flag
+        tst.b   opl_busy
+        bne.s   .this
+        addq.l  #4,a0
+.this   addq.l  #1,(a0)
+        rts
+.flag   addq.l  #8,a0
+        tst.w   B-AIL_BUSY-2
+        beq.s   .if
+        addq.l  #4,a0                   ; the last one is still at work
+.if     addq.l  #1,(a0)
+        rts
+
+; d6.w = register << 8 | value: with the number of the clock's interrupts that the game has had.  Changes a0 d6 d7
+test_write:
+        and.l   #$ffff,d6
+; the same for a block of the effects: address and length after 1 << 24 and 2 << 24
+test_put:
+        move.w  sr,-(a7)
+        move.w  #$2700,sr
+        move.l  test_log_at,a0
+        move.l  a0,d7
+        sub.l   test_log,d7
+        cmp.l   #(MOSTWRITES-1)*8,d7    ; the last one stays 0
+        bhs.s   .full
+        move.l  test_served,(a0)+
+        move.l  d6,(a0)+
+        move.l  a0,test_log_at
+.full   move.w  (a7)+,sr
+        rts
+; d6 = how long, keeps it
+test_block:
+        move.l  d6,-(a7)
+        move.l  sb_dma,d6
+        or.l    #1<<24,d6
+        bsr.s   test_put
+        move.l  (a7),d6
+        or.l    #2<<24,d6
+        bsr.s   test_put
+        move.l  (a7)+,d6
+        rts
 
 ; from the clock; d0 = the interrupted place; all registers are saved
 test_tick:
@@ -168,6 +232,10 @@ test_button: ds.l 1
 test_spaces: ds.w 1
         cnop    0,4
 test_polls: ds.l 1
+test_served: ds.l 1
+test_lost: ds.l 5                       ; no timer, the DSP, unknown, the PC's flag, still at work
+test_log: ds.l  1
+test_log_at: ds.l 1
 test_at: ds.l   1
 test_end: ds.l  1
 test_late: ds.l 1

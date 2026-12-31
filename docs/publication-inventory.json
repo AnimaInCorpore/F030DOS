@@ -11518,6 +11518,15 @@
    "sha256": "7e66662bfbfac38a7d33f73ba251736495a52c1c382e43e5458800a435e63e9c"
   },
   {
+   "path": "games/pg/translate/drivers.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "cd1737eb9c25e83bd340d82156974c51569ab18e",
+   "bytes": 4112,
+   "sha256": "da76306861f4dfd053f3069c018f8027d05e7cca460ab9e5930697e522dd02d1"
+  },
+  {
    "path": "games/pg/translate/emit.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -11590,6 +11599,15 @@
    "sha256": "9034afb246c22af651abe04021274a962305393582cb6ba05715ec9fd8f1d186"
   },
   {
+   "path": "games/pg/translate/opl.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "dfb7ec820595de2d5a7e8cce5f6057a5a6ffd455",
+   "bytes": 9714,
+   "sha256": "0f5438d1b137f7b38fc51bb77c402f474a07e3cd64a01a0ca3683cace7dacccf"
+  },
+  {
    "path": "games/pg/translate/pc/blocks.h",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -11624,6 +11642,15 @@
    "git_object": "7fe860faeddbed878d80578fc597050cbc7e57f5",
    "bytes": 13553,
    "sha256": "391be6210a5885e9aa3c2c80ffd9b938dad297bfb17dd7de2a27309ff54a795b"
+  },
+  {
+   "path": "games/pg/translate/pc/oplref.cpp",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9ab6e306681aa08cbd7d0c71c6dc24ba9bad8cf2",
+   "bytes": 1094,
+   "sha256": "ff15fb4c311d927234bdb40b138911194ff8c79ea86a7231fa3cbbea3555a0ea"
   },
   {
    "path": "games/pg/translate/pc/pc.h",
@@ -11678,6 +11705,15 @@
    "git_object": "8a7163e14f43afea4e108bf7eb7662b55864a5ae",
    "bytes": 5644,
    "sha256": "992fafbd777f7f0672df96df72aeb27d221a5c768c2c59ce989b997e1bb26477"
+  },
+  {
+   "path": "games/pg/translate/rt/falcon/sound.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "56bee4e71130d15222769d675e84ca1263e9d62f",
+   "bytes": 17126,
+   "sha256": "b359fdf1163d942168039aea8ff81af0d5b7913e9f6ba31991dd6579e35a553b"
   },
   {
    "path": "games/pg/translate/rt/falcon/test.s",

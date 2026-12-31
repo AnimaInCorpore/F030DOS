@@ -5,6 +5,9 @@
 
 or routes of route.py, six at a time:  python translate/hatari.py ROUTE SECONDS [ROUTE SECONDS ...]
 
+SOUND=1 records the sound: NAME-sound1/sound.wav.  DSP=none: without it, as on a Falcon whose DSP is taken.
+SWITCH=0, 1, 8 or 9: SOUND.CFG says music only, both, nothing or effects only.
+MONITOR=rgb: a television.  Runs with one of these have a folder of their own, as turn-switch9.
 Steps are written to PG.KEY and played by rt/falcon/test.s inside the game.  Pictures, the game's own screen and
 what the program did go to build/falcon/test/NAME.  Target artefact: no DOS counterpart.
 """
@@ -17,6 +20,7 @@ import struct
 import subprocess
 import sys
 import time
+import wave
 
 import falcon
 from pcrun import write_png
@@ -27,6 +31,7 @@ PLACE = falcon.ROOT / os.environ.get("PLACE", "build/falcon/test")
 NOTMINE = ("hatari.py", "cycles.py", "lock.py", "route.py", "mouse.py", "compare.py", "blocks.py")
 LOADED = 0x410000                               # where TOS and the loader put the program here
 W, H = 640, 480
+COUNTERS = (("dsp", "opl_host_running", 20), ("events", "opl_dec_overflow", 2), ("lost", "test_lost", 20))      # file, place, bytes
 
 
 def build():
@@ -34,6 +39,26 @@ def build():
     if not f.exists() or any(x.stat().st_mtime > f.stat().st_mtime for x in [*falcon.HERE.glob("*.py"), *falcon.HERE.glob("rt/**/*.s")] if x.name not in NOTMINE):
         falcon.make(PLACE, defines=("TEST", *DEFINES))
     return PLACE / "C"
+
+
+def soundtrack(avi, wav):
+    """The sound of a recording as a file of its own.  Hatari does not finish the recording when it stops after
+    --run-vbls: the lengths of the lists are 0, so they are not looked at."""
+    kind = None
+    with open(avi, "rb") as f, wave.open(str(wav), "wb") as w:
+        while len(h := f.read(8)) == 8:
+            k, n = struct.unpack("<4sL", h)
+            at = f.tell()
+            if k in (b"RIFF", b"LIST"):
+                n = 4
+            elif k == b"strh":
+                kind = f.read(4)
+            elif k == b"strf" and kind == b"auds":
+                _, c, rate, _, _, bits = struct.unpack("<HHLLHH", f.read(16))
+                w.setparams((c, bits // 8, rate, 0, "NONE", ""))
+            elif k == b"01wb":
+                w.writeframesraw(f.read(n))
+            f.seek(at + n)
 
 
 def symbols():
@@ -134,6 +159,12 @@ class Session:
             shutil.rmtree(PLACE / f"own/{self.name}", ignore_errors=True)
             c = shutil.copytree(c, PLACE / f"own/{self.name}/C")
         (c / "PG/EXE/PG.KEY").write_bytes(b"".join(struct.pack(">4H", *x) for x in self.steps) + bytes(8))
+        if self.own and "SWITCH" in os.environ:     # the player's choice in the game's own set-up
+            x = bytearray((c / "PG/EXE/SOUND.CFG").read_bytes())
+            x[20] = int(os.environ["SWITCH"])
+            (c / "PG/EXE/SOUND.CFG").write_bytes(x)
+        if os.environ.get("DSP") == "none":  # TOS would wait for it for minutes
+            (c / "PG/EXE/OPLDATA.BIN").unlink(missing_ok=True)
         d = PLACE / self.name
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
@@ -150,19 +181,25 @@ class Session:
             cyc = "" if k not in self.cyc else "profile on\n" if self.cyc[k] else f"profile save {(d / p).as_posix()}.cyc\nprofile off\n"
             f.write_text((keep if k else f"b VBL = {vbls - 20} :once :trace :quiet :file {(d / 'last.ini').as_posix()}\n")
                          + cyc + (f"savebin {(d / p).as_posix()}.prof '($3f4).l' {4 * 65537}\n" if k in self.prof or k > self.n else "")
-                         + (f"savebin {(d / 'times').as_posix()}.bin '($3f0).l' 16000\n" if k > self.n else "")
+                         + (f"savebin {(d / 'times').as_posix()}.bin '($3f0).l' 16000\nsavebin {(d / 'writes').as_posix()}.bin '($3e8).l' {8 * 98304}\n" if k > self.n else "")
+                         + ("".join(f"savebin {(d / n).as_posix()}.bin '($3f4).l {sym[x] - sym['test_samples']:+d}' {size}\n" for n, x, size in COUNTERS) if k > self.n else "")
                          + (f"b ($3fc).w = {k + 1} :once :trace :quiet :file {(d / f'{k + 1:03d}.ini').as_posix()}\n" if k < self.n else ""))
         if debug:                           # more commands for the debugger, at the start
             with open(d / "000.ini", "a", newline="\n") as f:
                 f.write(debug)
         t = time.time()
-        r = subprocess.run(falcon.hatari(c, "--fast-forward", "true", "--run-vbls", str(vbls), "--parse", str(d / "000.ini"), "--sound", "off",
+        record = os.environ.get("SOUND")
+        more = (("--sound", "44100", "--avirecord", "true", "--avi-vcodec", "png", "--png-level", "1", "--avi-file", str(d / "run.avi")) if record else ("--sound", "off")) + more
+        r = subprocess.run(falcon.hatari(c, "--fast-forward", "true", "--run-vbls", str(vbls), "--parse", str(d / "000.ini"),
                                          "--log-file", str(d / "log.txt"), "--conout", "2", *more, monitor=monitor), capture_output=True, text=True, errors="replace",
                            env=os.environ | {"SDL_VIDEODRIVER": "dummy"})       # no window: a mouse that passes over one moves the pointer in the game
         o = r.stdout + r.stderr
         (d / "out.txt").write_text(o, encoding="utf-8")
         for f in d.glob("*.ini"):
             f.unlink()
+        if record and (d / "run.avi").exists():
+            soundtrack(d / "run.avi", d / "sound.wav")
+            (d / "run.avi").unlink()
         for f in d.glob("*.shown"):
             pal = b"".join(bytes((x[0] | x[0] >> 6, x[1] | x[1] >> 6, x[3] | x[3] >> 6)) for x in struct.iter_unpack("4B", f.with_suffix(".dac").read_bytes()))
             write_png(d / f"{f.stem}-game.png", f.read_bytes()[::-1], pal)
@@ -176,6 +213,11 @@ class Session:
                 k += 1
                 if i < len(self.times) and self.times[i]:
                     print(f"{k:03d} {self.names[k]}: {self.times[i] / 100:.1f} s")
+        if (d / "dsp.bin").exists() and (v := struct.unpack(">H3L2H", (d / "dsp.bin").read_bytes()[:18]))[2]:
+            print(f"the DSP: {v[2]} periods, {v[1] >> 12} of them late, {v[3]} errors" + (", THE PORT FAILED" if v[5] else "") + (", TOO MANY EVENTS" if any((d / "events.bin").read_bytes()) else ""))
+        if (d / "lost.bin").exists():
+            v = struct.unpack(">5L", (d / "lost.bin").read_bytes())
+            print("interrupts of the PC's clock given up, in 1/256 s:", ", ".join(f"{n} {x}" for n, x in zip(("before the game wants them", "for the DSP", "unknown", "with its flag off", "with the last one still at work"), v) if x) or "none")
         if "stopped" in o:
             v = [int(x, 16) for x in re.findall(r"\b[0-9a-f]{8}\b", o[o.index("stopped"):])[:26]]
             print("STOPPED at", self.place(v[0]), f"vector {v[1]}, d0-d7", *(f"{x:x}" for x in v[3:11]), "a0-a6", *(f"{x:x}" for x in v[11:18]), "stack", *(self.place(x) if self.base <= x < self.base + sym["last"] else f"{x:x}" for x in v[18:]))
@@ -186,7 +228,7 @@ class Session:
 def play(name, seconds, monitor):
     """One route, in this process."""
     import route
-    s = Session(name, True)
+    s = Session(name + "".join(f"-{k}{os.environ[k]}".lower() for k in ("SOUND", "SWITCH", "DSP", "MONITOR") if k in os.environ), True)
     route.ROUTES[name](s, s.shot)
     s.run(seconds * 60, monitor=monitor)
     print(f"{name}: {sum(1 for t in s.times if t)} of {len(s.steps)} steps")

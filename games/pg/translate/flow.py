@@ -5,7 +5,8 @@
 
 Code is followed from the entry point, from re/seeds.txt and from every address of code that the program itself
 holds: a relocated long in object 2, or a relocated immediate.  A switch goes through a table of relocated longs in
-object 1.  `python translate/flow.py` prints what is not understood.  Target artefact: no DOS counterpart.
+object 1.  The two sound drivers (drivers.py) are followed from their own tables of functions; what else of them an
+instruction names is data, but for the interrupt handlers.  `python translate/flow.py` prints what is not understood.  Target artefact: no DOS counterpart.
 """
 import pickle
 import re
@@ -13,12 +14,15 @@ import struct
 import sys
 from pathlib import Path
 
+import drivers
 import image
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "build/translate/flow.bin"
-LO, HI = 0x10000, 0x10000 + image.VSIZE[0]
-CODE = bytes(image.OBJ[0])
+LO, HI = 0x10000, 0x80000
+CODE = bytes(image.TEXT[LO:])
+PROGRAM = 0x73000                           # behind it only the drivers
+HAND = {drivers.V[k] + a: (drivers.V[k] + b, n) for k, h in drivers.HAND.items() for a, (b, n) in h.items()}
 REG32 = "eax ecx edx ebx esp ebp esi edi".split()
 REG16 = "ax cx dx bx sp bp si di".split()
 REG8 = "al cl dl bl ah ch dh bh".split()
@@ -79,6 +83,10 @@ class Flow:
 
 
 def decode(md, x86, v):
+    if v in HAND:                   # a loop done by hand (drivers.py) counts as one instruction, with its name in rep
+        i = I()
+        i.v, i.size, i.mn, i.ops, i.rep, i.to, i.table = v, HAND[v][0] - v, "byhand", [], HAND[v][1], None, None
+        return i
     ins = next(md.disasm(CODE[v - LO:v - LO + 15], v, 1), None)
     if ins is None:
         return None
@@ -146,6 +154,10 @@ def follow():
         if a >= 0x80000 and LO <= t < HI:
             f.entries.setdefault(t, f"data {a:x}")
             f.pointed.add(t)
+    for k, (_, _, _, fs) in enumerate(image.DRIVERS):
+        for o in (*fs, *drivers.VECTORS.get(k, ())):
+            f.entries[drivers.V[k] + o] = f"driver {drivers.FILES[k]}"
+            f.pointed.add(drivers.V[k] + o)
     owner = {}                      # byte -> instruction
     work = list(f.entries)
     immediates = {}
@@ -167,7 +179,7 @@ def follow():
             for o in i.ops:
                 if o[0] == "x" and i.mn[0] != "f":
                     f.odd.append((v, repr(i)))
-                if o[0] == "i" and len(o) > 3 and o[3] and LO <= image.vaddr(o[1]) < HI:
+                if o[0] == "i" and len(o) > 3 and o[3] and v < PROGRAM and LO <= image.vaddr(o[1]) < HI:
                     immediates.setdefault(image.vaddr(o[1]), v)
             if i.to is not None:
                 if i.mn == "call":
@@ -175,7 +187,7 @@ def follow():
                 work.append(i.to)
             elif i.mn == "jmp":
                 o = i.ops[0]
-                if o[0] == "m" and o[6] and (o[2] >= 0 and o[3] == 4 or o[2] < 0) and image.CODE <= o[4] < image.CODE + len(CODE):
+                if o[0] == "m" and o[6] and (o[2] >= 0 and o[3] == 4 or o[2] < 0) and image.iscode(o[4]):
                     t = image.vaddr(o[4])
                     if t not in f.tables:
                         e, tab = t, []
@@ -221,12 +233,12 @@ def switch_tables():
         tabs_at.add(image.vaddr(struct.unpack("<I", m[1])[0]))
     for m in re.finditer(rb"\xff\x24[\x85\x8d\x95\x9d\xad\xb5\xbd](....)", CODE, re.S):
         t = struct.unpack("<I", m[1])[0]
-        if image.CODE <= t < image.CODE + len(CODE):
+        if image.iscode(t):
             tabs_at.add(image.vaddr(t))
 
 
 def load():
-    if CACHE.exists() and CACHE.stat().st_mtime > max(Path(__file__).stat().st_mtime, (ROOT / "re/seeds.txt").stat().st_mtime):
+    if CACHE.exists() and CACHE.stat().st_mtime > max(x.stat().st_mtime for x in (Path(__file__), ROOT / "re/seeds.txt", Path(drivers.__file__), Path(image.__file__))):
         return pickle.loads(CACHE.read_bytes())
     sys.modules.setdefault("flow", sys.modules[__name__])
     switch_tables()
@@ -240,6 +252,6 @@ if __name__ == "__main__":
     import flow
     f = flow.load()
     cov = sum(i.size for i in f.insns.values())
-    print(f"{len(f.insns)} instructions, {cov} bytes of {image.VSIZE[0]}, {len(f.entries)} functions, {len(f.pointed)} by address, {len(f.tables)} tables")
+    print(f"{len(f.insns)} instructions, {cov} bytes, {sum(v >= PROGRAM for v in f.insns)} of them in the drivers, {len(f.entries)} functions, {len(f.pointed)} by address, {len(f.tables)} tables")
     for v, why in f.odd:
         print(f"  {v:x}: {why}")

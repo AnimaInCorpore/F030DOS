@@ -30,12 +30,13 @@ static u32 selbase[0x2000]; static int nsel;
 void setseg(int s, u16 sel) {
     R.s[s] = sel;
     if (sel == SEL_CS || sel == SEL_DS || sel < 4) R.base[s] = 0;
+    else if (sel == 0x40) R.base[s] = 0x400;      /* DOS/4GW has one for the BIOS's data */
     else if (sel == SEL_PSP || sel == SEL_ENV || (sel >= SEL_NEW && sel < SEL_NEW + 8 * nsel)) R.base[s] = selbase[sel >> 3];
     else fail("selector %x in segment register %d at %x", sel, s, R.at);
 }
 
 /* ---- time ------------------------------------------------------------------------ */
-static double t_next; static u32 divisor = 65536;
+static double t_next; u32 divisor = 65536;
 static int pending, inservice;
 u32 tick_count;                     /* IRQ0s raised */
 int manual_time, poll_now;          /* 1: IRQ0 only when the script asks, and keys and mouse with it */
@@ -49,6 +50,10 @@ int irq_pending(void) {
         if (pending >> k & 1) { pending &= ~(1 << k); inservice |= 1 << k; return 8 + k; }
     }
     return -1;
+}
+int irq_due(void) {                 /* would irq_pending() give one? */
+    for (int k = 0; k < 8 && pending && !irq_hold; k++) { if (inservice >> k & 1) return 0; if (pending >> k & 1) return 1; }
+    return 0;
 }
 /* keys and mouse moves wait for their time, in instructions */
 typedef struct { u64 when; int kind, a, b, c; } Ev;
@@ -65,6 +70,7 @@ void pc_event(u64 when, int kind, int a, int b, int c) {
 static int m_mask;
 static void mouse_tell(void) { if (m_mask) { ww(0x4F0, mbut); ww(0x4F2, mx); ww(0x4F4, my); } }
 static int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
+static double sb_done; static void sb_due(void);
 void hw_poll(void) {
     double period = ips * divisor / 1193182.0;
     if (!manual_time)
@@ -75,11 +81,53 @@ void hw_poll(void) {
         else if (e->kind == 1) { mx = clampi(e->a, m_x0, m_x1); my = clampi(e->b, m_y0, m_y1); if (e->c >= 0) mbut = e->c; mouse_tell(); }
         else if (e->kind == 3) { mbut = e->a; mouse_tell(); }
     }
+    if (sb_done && R.count >= sb_done && (!manual_time || poll_now)) sb_due();
     u64 n = manual_time ? R.count + 100000 : (u64)t_next + 1;
+    if (!manual_time && sb_done && sb_done + 1 < n) n = (u64)sb_done + 1;
     if (!manual_time && evi < evn && evq[evi].when < n) n = evq[evi].when;
     next_event = n;
 }
 void pc_tick(void) { pending |= 1; tick_count++; }
+
+/* ---- the card of the shipped SOUND.CFG: a Sound Blaster at 220h, IRQ 5, DMA channel 1 -------------- */
+typedef struct { u64 count; u32 rate, addr, len, at, tick; } Pcm;
+Pcm sb_log[1 << 16]; u32 sb_n; u8 sb_pcm[1 << 25]; u32 sb_npcm;      /* the blocks it played, and their bytes */
+u64 opl_when[1 << 20]; u32 opl_tick[1 << 20]; u16 opl_log[1 << 20]; u32 opl_n, served; static u8 opl_i, opl_t; static double opl_start;  /* register << 8 | value */
+static u8 sb_rst, sb_q[4], sb_nq, sb_cmd, sb_par[2], sb_np, sb_tc, dma_ff, dma_page; static u16 dma_addr, dma_cnt;
+static double sb_left;              /* what a pause has left of the block */
+static u8 sb_busy;                  /* while a block plays the card is busy now and then: a pause waits to see it */
+static void sb_due(void) { sb_done = 0; pending |= 1 << 5; }
+static void sb_start(u32 len) {
+    u32 rate = 1000000 / (256 - sb_tc), a = dma_page << 16 | dma_addr;
+    sb_done = R.count + ips * len / rate; sb_left = 0; next_event = 0;
+    if (sb_n < 1 << 16) sb_log[sb_n++] = (Pcm){R.count, rate, a, len, sb_npcm, served};
+    for (u32 k = 0; k < len && sb_npcm < sizeof sb_pcm; k++) sb_pcm[sb_npcm++] = mem[(a + k) & 0xFFFFFF];
+}
+static void sb_put(u8 v) {
+    static const u8 need[16] = {[0x1] = 2, [0x4] = 1, [0x8] = 2};
+    if (sb_np) { sb_par[--sb_np] = v; if (sb_np) return; }
+    else { sb_cmd = v; sb_np = v == 0x10 ? 1 : v == 0x48 ? 2 : need[v >> 4]; if (sb_np) return; }
+    switch (sb_cmd) {
+    case 0x40: sb_tc = sb_par[0]; return;
+    case 0x14: sb_start((sb_par[1] | sb_par[0] << 8) + 1); return;
+    case 0xD0: if (sb_done) { sb_left = sb_done - R.count; sb_done = 0; } return;
+    case 0xD4: if (sb_left) { sb_done = R.count + sb_left; sb_left = 0; next_event = 0; } return;
+    case 0xD1: case 0xD3: return;
+    case 0xE1: sb_nq = 2; sb_q[1] = 2; sb_q[0] = 1; return;       /* its version: 2.1 */
+    }
+    if (logging) printf("SB command %02x at %x\n", sb_cmd, R.at);
+}
+static u8 opl_status(void) {
+    R.count += (u64)(ips * 1e-6);     /* the bus takes its time */
+    double t = seconds() - opl_start; u8 v = 6;
+    if (opl_t & 1 && !(opl_t & 0x40) && t > 80e-6) v |= 0xC0;
+    if (opl_t & 2 && !(opl_t & 0x20) && t > 320e-6) v |= 0xA0;
+    return v;
+}
+static void opl_put(u8 v) {
+    if (opl_i == 4) { if (v & 0x80) opl_t = 0; else { opl_t = v; opl_start = seconds(); } }
+    if (opl_n < 1 << 20) { opl_when[opl_n] = R.count; opl_tick[opl_n] = served; opl_log[opl_n++] = opl_i << 8 | v; }
+}
 
 /* ---- ports ----------------------------------------------------------------------- */
 /* 640x480: 525 lines at 59.94 Hz, the retrace in lines 490 and 491 */
@@ -96,6 +144,11 @@ u8 port_in(u16 p) {
     case 0x3CC: return 0xE3;            /* colour: the CRTC is at 3D4h */
     case 0x3C9: { u8 v = dac[dac_r * 3 + dac_rc]; if (++dac_rc == 3) { dac_rc = 0; dac_r++; } return v; }
     case 0x3DA: return status1();
+    case 0x22A: return sb_nq ? sb_q[--sb_nq] : 0xFF;
+    case 0x22C: return sb_done && (sb_busy ^= 1) ? 0xFF : 0x7F;
+    case 0x22E: return sb_nq ? 0xFF : 0x7F;
+    case 0x388: case 0x228: return opl_status();
+    case 0x389: case 0x229: return 0;
     }
     odd_ports++; odd_port = p;
     if (logging) printf("IN %x at %x\n", p, R.at);
@@ -106,6 +159,16 @@ void port_out(u16 p, u8 v) {
     case 0x20: if (v == 0x20) inservice &= inservice - 1; else if ((v & 0xF8) == 0x60) inservice &= ~(1 << (v & 7)); next_event = 0; return;
     case 0x43: if ((v & 0xC0) == 0) pit_w = 0; return;
     case 0x40: if (!pit_w) { pit_v = v; pit_w = 1; } else { pit_v |= v << 8; pit_w = 0; divisor = pit_v ? pit_v : 65536; t_next = R.count + ips * divisor / 1193182.0; next_event = 0; } return;
+    case 0x21: return;
+    case 0x226: if (v) sb_rst = 1; else if (sb_rst) { sb_rst = 0; sb_nq = 1; sb_q[0] = 0xAA; sb_np = 0; sb_done = sb_left = 0; } return;
+    case 0x22C: sb_put(v); return;
+    case 0x0A: case 0x0B: return;       /* the mask, the mode: a block from memory */
+    case 0x0C: dma_ff = 0; return;
+    case 0x02: dma_addr = dma_ff ? (dma_addr & 0xFF) | v << 8 : (dma_addr & 0xFF00) | v; dma_ff ^= 1; return;
+    case 0x03: dma_cnt = dma_ff ? (dma_cnt & 0xFF) | v << 8 : (dma_cnt & 0xFF00) | v; dma_ff ^= 1; return;
+    case 0x83: dma_page = v; return;
+    case 0x388: case 0x228: opl_i = v; return;
+    case 0x389: case 0x229: opl_put(v); return;
     case 0x3C7: dac_r = v; dac_rc = 0; return; case 0x3C8: dac_w = v; dac_c = 0; return;
     case 0x3C9: dac[dac_w * 3 + dac_c] = v & 63; dac_writes++; if (++dac_c == 3) { dac_c = 0; dac_w++; } return;
     }
@@ -366,6 +429,7 @@ int pc_load(const char *dir, const u8 *code, u32 ncode, const u8 *data, u32 ndat
     memset(fh, 0, sizeof fh); memset(vram, 0, sizeof vram); memset(dac, 0, sizeof dac);
     pending = inservice = evi = evn = kq_r = kq_w = 0; k_second = -1; divisor = 65536; t_next = 0; next_event = 0; tick_count = 0;
     mx = 320 * 8; my = 240 * 8; mbut = 0; m_mask = 0; mouse_calls = key_calls = 0; vmode = 3; bank = 0; nopens = 0; dac_writes = 0; irq_hold = 0; nsel = 0; nblk = 0;
+    sb_n = sb_npcm = opl_n = served = 0; opl_i = opl_t = 0; sb_rst = sb_nq = sb_np = sb_tc = dma_ff = 0; sb_done = sb_left = 0; sb_busy = 0;
     snprintf(root, sizeof root, "%s", dir); strcpy(cwd, "PG/EXE");
     memcpy(mem + CODE, code, ncode); memcpy(mem + DATA, data, ndata);
     for (int k = 0; k < 256; k++) { u8 *b = mem + STUBS + k * 4; b[0] = 0xCD; b[1] = k; b[2] = 0xCF; ivt[k].sel = SEL_CS; ivt[k].off = STUBS + k * 4; }
@@ -387,4 +451,5 @@ int files_open(void) { int n = 0; for (int k = 0; k < 64; k++) n += fh[k].f != 0
 struct part hw_state[] = {P(ips), P(next_event), P(vram), P(dac), P(bank), P(dac_r), P(dac_w), P(dac_c), P(dac_rc), P(vmode), P(selbase), P(nsel),
     P(t_next), P(divisor), P(pending), P(inservice), P(tick_count), P(evq), P(evn), P(evi), P(kq), P(kq_r), P(kq_w), P(k_second),
     P(mx), P(my), P(mbut), P(m_x0), P(m_x1), P(m_y0), P(m_y1), P(m_mask), P(pit_w), P(pit_v), P(lowtop), P(hightop), P(heaptop), P(blk), P(nblk),
-    P(cwd), P(dta), P(found), P(nfound), {0, 0}};
+    P(cwd), P(dta), P(found), P(nfound), P(sb_done), P(sb_left), P(sb_rst), P(sb_q), P(sb_nq), P(sb_cmd), P(sb_par), P(sb_np), P(sb_tc), P(sb_busy),
+    P(dma_ff), P(dma_page), P(dma_addr), P(dma_cnt), P(opl_i), P(opl_t), P(opl_start), {0, 0}};

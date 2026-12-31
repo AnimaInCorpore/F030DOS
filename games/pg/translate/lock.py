@@ -54,7 +54,7 @@ class Over(Exception):
 
 class Lock(PC):
     def __init__(self, name="lock", fine=frozenset(), **k):
-        """fine: functions in which every block is an event; True for all."""
+        """fine: functions in which every block is an event; True for all.  sound=True: with the shipped SOUND.CFG."""
         self.fine = fine
         L = library()
         C.c_uint32.in_dll(L, "memtop").value = MEMTOP
@@ -65,20 +65,22 @@ class Lock(PC):
         L.lock_run.argtypes = [C.c_uint64]
         for n, v in (("plo", ORG), ("phi", struct.unpack_from(">I", self.bin, 4)[0]), ("TOP", TOP), ("memtop_l", MEMTOP), ("stack_hi", image.STACK + 16)):
             C.c_uint32.in_dll(L, n).value = v
-        for n in ("events", "tcount", "compared"):
+        for n in ("events", "tcount", "compared", "nests", "nest_events", "ticked"):
             setattr(self, n, C.c_uint64.in_dll(L, n))
         self.trail_ = (C.c_uint32 * 256).in_dll(L, "trail")
         self.ntrail = C.c_uint32.in_dll(L, "ntrail")
         self.ticks = C.c_uint32.in_dll(L, "tick_count")
         self.tick_every = C.c_uint32.in_dll(L, "tick_every")
+        self.divisor = C.c_uint32.in_dll(L, "divisor")
 
     def mark(self):
         """The events' places on both sides."""
         L = self.lib
         xk, xl, xn = (C.c_uint8 * 0x80000).in_dll(L, "xkind"), (C.c_uint8 * 0x80000).in_dll(L, "xlen"), (C.c_uint32 * 0x80000).in_dll(L, "xneed")
         tk, ta = (C.c_uint8 * 0x800000).in_dll(L, "tkind"), (C.c_uint32 * 0x800000).in_dll(L, "taddr")
-        own = (C.c_uint8 * 0x80000).in_dll(L, "own")
-        for x in (xk, xl, xn, tk, ta, own):
+        own, host = (C.c_uint8 * 0x80000).in_dll(L, "own"), (C.c_uint32 * 0x80000).in_dll(L, "host_of")
+        no = (C.c_uint8 * pcrun.MEMSIZE).in_dll(L, "nocmp")
+        for x in (xk, xl, xn, tk, ta, own, host, no):
             C.memset(x, 0, C.sizeof(x))
         n, m = len(self.info["events"]), len(self.info["pointed"])
         evtab = struct.unpack_from(">I", self.bin, 0)[0] - (ORG - 8)
@@ -87,9 +89,11 @@ class Lock(PC):
             tk[h >> 1], ta[h >> 1] = k, v
             xk[v], xl[v], xn[v] = k, size, need
             self.brk[v] = 1
-            self.label[v] = h
+            self.label[v] = host[v] = h
         for v in self.info["own"]:
             own[v] = 1
+        for a in build.stamped(self.info):
+            no[a] = 1
         for h, (v, need) in zip(struct.unpack_from(f">{len(self.info['places'])}I", self.bin, evtab + 4 * (n + m)), self.info["places"]):
             if self.fine is True or self.fine & set(self.info["owner"][v]):
                 tk[h >> 1], ta[h >> 1], xk[v], xn[v] = 3, v, 3, need
@@ -112,11 +116,12 @@ class Lock(PC):
         if self.lib.lock_run(n) < 0:
             raise (Over if self.lerr().startswith("the program ended") else Differ)(self.lerr())
 
-    # time is the timer's interrupts, a hundred a second
+    # time is the timer's interrupts, a hundred a second; with music 120
     def wait(self, ms):
-        end = self.ticks.value + ms // 10
-        while self.ticks.value < end:
+        while ms > 0:
+            t = self.ticks.value
             self.go(200)
+            ms -= (self.ticks.value - t) * self.divisor.value / 1193.182
 
     # ---- where it went wrong
     def trail(self, n=12):
@@ -159,15 +164,17 @@ if __name__ == "__main__":
     import time
 
     import route
-    args = sys.argv[1:]                 # -f name,name: every block of these functions; -f all
+    args = sys.argv[1:]                 # -s: with sound; -f name,name: every block of these functions; -f all
     fine = frozenset()
+    sound = args[:1] == ["-s"]
+    args = args[sound:]
     if args[:1] == ["-f"]:
         fine = True if args[1] == "all" else frozenset(int(x, 16) for x in args[1].split(","))
         args = args[2:]
     names = args or list(route.ROUTES)
     ok = True
     for n in names:
-        p = Lock(f"lock-{n}", fine)
+        p = Lock(f"lock-{n}{'-s' * sound}", fine, sound=sound)
         p.tick_every.value = 100
         p.start()
         t = time.time()
@@ -181,7 +188,8 @@ if __name__ == "__main__":
             p.png(pcrun.OUT / f"lock-{n}-end.png")
             ok = False
         (OUT / "cov").mkdir(exist_ok=True)
-        (OUT / f"cov/{n}").write_bytes(bytes(p.cov))
-        (OUT / f"cov/{n}.events").write_bytes(bytes((C.c_uint32 * 0x80000).in_dll(p.lib, "ecount")))
-        print(f"{n}: {r}\n  {p.events.value} events, {p.R.count / 1e6:.0f} million instructions, {p.tcount.value / 1e6:.0f} of the 68030, {p.compared.value / 1e6:.1f} million bytes compared, stack to {C.c_uint32.in_dll(p.lib, 'stack_lo').value:x}, {p.ticks.value / 100:.0f} s of play, {time.time() - t:.0f} s")
+        c = n + "-s" * sound
+        (OUT / f"cov/{c}").write_bytes(bytes(p.cov))
+        (OUT / f"cov/{c}.events").write_bytes(bytes((C.c_uint32 * 0x80000).in_dll(p.lib, "ecount")))
+        print(f"{n}: {r}\n  {p.events.value} events, {p.R.count / 1e6:.0f} million instructions, {p.tcount.value / 1e6:.0f} of the 68030, {p.compared.value / 1e6:.1f} million bytes compared, stack to {C.c_uint32.in_dll(p.lib, 'stack_lo').value:x}, {p.ticks.value} ticks, {p.nests.value} calls from interrupts with {p.nest_events.value} events, {time.time() - t:.0f} s")
     sys.exit(not ok)

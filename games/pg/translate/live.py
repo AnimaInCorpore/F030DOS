@@ -23,6 +23,11 @@ CCUSE = {"o": O, "no": O, "b": C, "ae": C, "e": Z, "ne": Z, "be": C | Z, "a": C 
          "l": S | O, "ge": S | O, "le": Z | S | O, "g": Z | S | O}
 
 
+def pushed(fl):
+    """These flags as PUSHF has them."""
+    return sum(b for a, b in ((C, 1), (Z, 0x40), (S, 0x80), (O, 0x800)) if fl & a)
+
+
 def reg(k, size=4):
     if size == 4:
         return 7 << 3 * k
@@ -99,8 +104,8 @@ def effect(i):
         n = o[0][5] if o[0][0] == "m" else o[0][2]
         return rd(o[0]) | (reg(EAX, 2) if n == 1 else reg(EAX, n) | reg(EDX, n)), (reg(EAX, 2) if n == 1 else reg(EAX, n) | reg(EDX, n)) | ARITH
     if m[0] == "j" and m != "jmp":
-        if m == "jecxz":
-            return reg(ECX), 0
+        if m in ("jecxz", "jcxz"):
+            return reg(ECX, 4 if m[1] == "e" else 2), 0
         return CCUSE[m[1:]], 0
     if m == "jmp":
         return (rd(o[0]) if i.to is None else 0), 0
@@ -132,7 +137,7 @@ def effect(i):
     if m == "popal":
         return SP4, ALLREGS
     if m == "pushfd":
-        return SP4, SP4                     # only for the interrupt flag
+        return SP4, SP4                     # for the interrupt flag; where the others are read, too: Live.stacked
     if m == "popfd":
         return SP4, ARITH | SP4
     if m in F.STRINGS:
@@ -160,6 +165,10 @@ def effect(i):
         return rd(o[1]), reg(o[0][1], o[0][2])
     if m == "out":
         return rd(o[0]) | rd(o[1]), 0
+    if m == "byhand":
+        if i.rep == "rt_opl":               # the register, the value; ah is a counter, al the card's answer
+            return reg(EBX, 1) | reg(ECX, 1), ARITH | reg(EAX, 2)
+        return reg(EBP), ARITH | reg(EAX) | reg(EBX) | reg(ECX) | reg(EDX)
     if m in ("cld", "std", "cli", "sti", "wait", "nop", "int3", "hlt", "sidt", "fninit"):
         return (addr(o[0]) if o and o[0][0] == "m" else 0), 0
     if m in ("stc", "clc"):
@@ -329,7 +338,8 @@ class Live:
         rets = {w: [n for g in s for n in callers[g]] + [c + f.insns[c].size for g in s if g in f.pointed for c in icalls] for w, s in ends.items()}
         rets = {w: sorted(set(n)) for w, n in rets.items()}
         outside = ALLREGS                   # a function called from outside: everything may count
-        while work:
+        self.stacked = {}                   # a pushfd whose flags some popfd of its function brings back to be read: which
+        while work or self.flags_stacked(out, inq, work):
             v = work.pop()
             inq.discard(v)
             i = f.insns[v]
@@ -360,6 +370,23 @@ class Live:
                         inq.add(w)
                         work.append(w)
         self.out, self.inn = dict(out), dict(inn)
+
+    def flags_stacked(self, out, inq, work):
+        """With all known but this: which flags each pushfd has to keep.  Is there something new to follow?"""
+        f = self.f
+        for g in self.functions.values():
+            fl = 0
+            for w in g.body:
+                if f.insns[w].mn == "popfd":
+                    fl |= out[w] & ARITH
+            for w in g.body:
+                if f.insns[w].mn == "pushfd" and fl & ~self.stacked.get(w, 0):
+                    self.stacked[w] = self.stacked.get(w, 0) | fl
+                    self.eff[w] = self.eff[w][0] | fl, self.eff[w][1]
+                    if w not in inq:
+                        inq.add(w)
+                        work.append(w)
+        return bool(work)
 
     def must_write(self, eff):
         """What each function writes on every way through it, seen from its caller."""

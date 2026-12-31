@@ -14,9 +14,10 @@ rt_icall:
         and.w #$fffe,d7
         movea.l d7,a0
         cmpi.w #$4ef9,(a0)
-        bne.s .near
+        bne rt_odd                      ; build.py: the functions that have not even room for a number; else here:
         jmp (a0)
-.near:  moveq #0,d7                     ; no room for a jump, the next function begins within: its number
+rt_number:
+        moveq #0,d7                     ; no room for a jump, the next function begins within: its number
         move.w (a0),d7
         bclr #15,d7
         beq.s .one
@@ -26,21 +27,89 @@ rt_icall:
 .one:   movea.l (pointed.l,d7.l*4),a0
         jmp (a0)
 
+; The PC's flags on the stack.  rt_if, $ff or 0, stands for its interrupt flag: the Falcon's interrupts go on, and
+; only what stands for the PC's looks at it.
 rt_pushf:                               ; d6: the interrupt flag, all that is asked for
-        move.w sr,d6
-        and.w #$700,d6
-        cmp.w #$600,d6
-        scs d6
-        and.l #1,d6
-        ror.w #7,d6                     ; $200
-        rts
+        moveq #0,d6
+        tst.b (rt_if).l
+        beq.s .off
+        move.w #$200,d6
+.off:   rts
 rt_popf:
         btst #9,d6
-        bne.s .on
-        ori.w #$700,sr
+        sne (rt_if).l
         rts
-.on:    andi.w #$fbff,sr
+rt_pushff:                              ; with carry, zero, sign and overflow, for the few places that read them again
+        move.w ccr,d7
+        moveq #0,d6
+        move.b d7,d6
+        and.w #$c,d6                    ; N and Z are bits 7 and 6 there
+        lsl.w #4,d6
+        lsr.w #1,d7
+        bcc.s .nc
+        addq.w #1,d6
+.nc:    lsr.w #1,d7
+        bcc.s .nv
+        or.w #$800,d6
+.nv:    tst.b (rt_if).l
+        beq.s .off
+        or.w #$200,d6
+.off:   rts
+rt_popff:
+        btst #9,d6
+        sne (rt_if).l
+        move.w d6,d7
+        lsr.w #4,d7
+        and.w #$c,d7
+        lsr.w #1,d6
+        bcc.s .nc
+        or.w #$11,d7
+.nc:    btst #10,d6                     ; bit 11 before the shift
+        beq.s .nv
+        addq.w #2,d7
+.nv:    move.w d7,ccr
         rts
+
+; DOS: AIL_register_driver, 0x6587F, begins: its argument, a sound driver, lies in memory as the game has loaded it.  The
+; translation knows it at one place: it has to be this driver, there.  Then the jumps to its functions get where
+; rt_icall looks for them.  driver_tab: build.py.
+rt_driver:
+        lea (drivers_tab).l,a0
+        move.l -4(a6),d7
+.find:  tst.l (a0)
+        beq.s .no
+        cmp.l (a0),d7
+        beq.s .here
+        lea 16(a0),a0
+        bra.s .find
+.here:  movea.l a5,a1                   ; the sum over its longs
+        suba.l d7,a1
+        move.l 4(a0),d7
+        lsr.l #2,d7
+        moveq #0,d6
+.sum:   rol.l #1,d6
+        add.l -(a1),d6
+        subq.l #1,d7
+        bne.s .sum
+        cmp.l 8(a0),d6
+        bne.s .no
+        movea.l 12(a0),a0
+.jump:  move.l (a0)+,d7
+        beq.s .done
+        movea.l d7,a1
+        move.l (a0)+,d6
+        cmp.l #$10000,d6
+        bcs.s .near
+        move.w #$4ef9,(a1)+
+        move.l d6,(a1)
+        bra.s .jump
+.near:  move.w d6,(a1)
+        bra.s .jump
+.done:  movec cacr,d6
+        or.w #$0808,d6                  ; what was written is code
+        movec d6,cacr
+        rts
+.no:    illegal                         ; a driver that was not translated
 
 ; ---- movs
 STRSRC  macro

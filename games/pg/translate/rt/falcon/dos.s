@@ -204,7 +204,7 @@ new_handle:
 dos_openf:
         move.l  FR_EDX(a3),d6
         bsr     path_at
-        lea     sound_cfg(pc),a0        ; the driver it names is one for the PC: there is none
+        lea     sound_cfg(pc),a0        ; sound.s
         move.l  a1,a2
 .same   move.b  (a0)+,d0
         beq.s   .sound
@@ -216,17 +216,11 @@ dos_openf:
         move.l  a1,-(a7)
         GEMDOS  $3d,8                   ; Fopen
         bra     new_handle
-.sound  clr.l   virtual_at
+.sound  bsr     sound_config
+        clr.l   virtual_at
         move.l  #VIRTUAL,d0
         bra     new_handle
 sound_cfg: dc.b "SOUND.CFG",0
-; what the game's own SOUND.EXE writes for "No Sound"
-virtual_file:
-        dc.b    $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$71,0,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$71,0,8
-        ds.b    31
-        dc.b    4
-        ds.b    59-53
-VIRTUALSIZE equ *-virtual_file
         even
 dos_create:
         move.l  FR_EDX(a3),d6
@@ -346,12 +340,12 @@ dos_read:
 .out    rts
 .nothing clr.l  FR_EAX(a3)
         bra.s   .done
-.virtual move.l #VIRTUALSIZE,d0
+.virtual move.l #CFGSIZE,d0
         sub.l   virtual_at,d0
         cmp.l   d5,d0
         bls.s   .all
         move.l  d5,d0
-.all    lea     virtual_file(pc),a2
+.all    lea     config,a2
         add.l   virtual_at,a2
         add.l   d0,virtual_at
         move.l  d0,FR_EAX(a3)
@@ -440,7 +434,7 @@ dos_seek:
         bne.s   .end
         add.l   virtual_at,d1
         bra.s   .set
-.end    add.l   #VIRTUALSIZE,d1
+.end    add.l   #CFGSIZE,d1
 .set    move.l  d1,virtual_at
         move.l  d1,d0
         bra.s   .at
@@ -461,9 +455,13 @@ dos_ioctl:
 .no     moveq   #-32,d0
         rts
 
-; The timer's vector is all that the game asks for: what it is given is host.s's.
+; The timer's vector: what the game gives is done by host.s.  The sound card's: sound.s calls it.
 dos_vector:
-        cmp.b   #8,FR_EAX+3(a3)
+        cmp.b   #$0d,FR_EAX+3(a3)
+        bne.s   .clock
+        move.l  FR_EDX(a3),sb_vector
+        bra.s   .fine
+.clock  cmp.b   #8,FR_EAX+3(a3)
         bne.s   .fine
         cmp.l   #$1d21f3,FR_EDX(a3)     ; its own, or the one it found
         seq     d0
@@ -473,7 +471,10 @@ dos_vector:
         rts
 dos_getvec:
         clr.l   FR_EBX(a3)
-        clr.w   rt_es
+        cmp.b   #$0d,FR_EAX+3(a3)
+        bne.s   .none
+        move.l  sb_vector,FR_EBX(a3)
+.none   clr.w   rt_es
         moveq   #0,d0
         rts
 

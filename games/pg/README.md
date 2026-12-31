@@ -13,21 +13,24 @@ those images; generated listings, DOS images and probes belong under `work/`.
 **The game is playable on the Falcon in Hatari**, from the credits to the
 desktop: all menus, the scenarios, the map with movement, fights, purchases and
 refitting, the computer's turns, the campaign, saving and loading, in 640×480
-with 256 colours on a VGA monitor or a television. **It is silent, needs 14 MB
-and has never run on a real Falcon.**
+with 256 colours on a VGA monitor or a television, with music and sound effects.
+**It needs 14 MB and has never run on a real Falcon.**
 
 ```text
 python translate/falcon.py play
 ```
 
 builds it from the installed game in `game/` and starts it in Hatari. The result is
-`build/falcon/game/C/PG`: the player's game folder with `EXE/PGF030.PRG` and
-`EXE/PGF030.DAT` added; copied to a Falcon's hard disk, `PGF030.PRG` starts it.
+`build/falcon/game/C/PG`: the player's game folder with `EXE/PGF030.PRG`,
+`EXE/PGF030.DAT` and `EXE/OPLDATA.BIN` added; copied to a Falcon's hard disk, `PGF030.PRG` starts it.
 **Undo is the PC's Escape, Help is F1.** The folder contains the game and a translation
 of its program: it is for its owner's use and never to be published.
 
-It is a translation of the program's 386 code to 68030 code, checked beside the
-running original, not a rewrite. How it works, what was tested and what is
+It is a translation of the program's 386 code and of its two sound drivers to 68030 code,
+checked beside the running original, not a rewrite. The DSP plays the music with the
+synthesizer of [F030OPL2](https://github.com/AnimaInCorpore/F030OPL2), which must lie beside this
+repository; a program built with it is under GPL-3.0. Which of music and effects are on is read from
+the game's `SOUND.CFG`, as its own set-up writes it. How it works, what was tested and what is
 unproven is in [analysis/translation.md](analysis/translation.md). It needs Python
 with numpy, gcc, and the tools and the patched Hatari of F030Arcade.
 

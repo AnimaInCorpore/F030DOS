@@ -22,6 +22,7 @@ from pathlib import Path
 import build
 import emit
 import image
+import opl
 from build import HERE, OUT, assemble, translated
 from pcrun import BP, GAME, PC, SP
 
@@ -38,7 +39,7 @@ ORG = 0x100000
 TOPOFF = 0x170000           # from the start of the program to the PC's address 0: it lies where the PC has nothing
 LINEAR = 0x500000           # the PC's memory: the game takes 2.7 MB behind its data
 LOWEST = 0x10000            # the PC's conventional memory that is kept
-FILES = ("host", "dos", "video")
+FILES = ("host", "dos", "video", "sound")
 
 
 def snapshot():
@@ -75,15 +76,8 @@ def moves(a, b):
 
 
 def jumps(d):
-    """rt_icall's jumps as a table for host_start: build.jumps(), but by name."""
-    pointed = d["pointed"]
-    info = {"pointed": pointed, "events": []}
-    fake = struct.pack(">I", build.ORG) + bytes(4) + struct.pack(f">{len(pointed)}I", *(1 << 20 | k for k in range(len(pointed))))
-    out = ["jumps_tab:"]
-    for a, x in build.jumps(fake, info):
-        n = f"f{pointed[struct.unpack('>I', x[2:])[0] & 0xFFFFF]:05x}" if len(x) == 6 else f"{struct.unpack('>H', x)[0]}"
-        out.append(f" dc.l B-${build.TOP - a:x},{n}")
-    return [*out, " dc.l 0"]
+    """rt_icall's jumps as a table for host_start."""
+    return ["jumps_tab:", *(f" dc.l B-${a:x},{f'f{x:05x}' if x >= 0x10000 else x}" for a, x in build.places(d) if x is not None), " dc.l 0"]
 
 
 def make(place=PLACE, defines=()):
@@ -91,13 +85,14 @@ def make(place=PLACE, defines=()):
     t = time.time()
     sp, bp, mem = snapshot()
     out = []
+    synth, space = opl.source()
     place.mkdir(parents=True, exist_ok=True)
     files = FILES + (("test",) if "TEST" in defines else ())
     for org in (ORG, ORG + 0x10000):
         lines = ["        mc68030", f"B equ ${org + TOPOFF:x}", f"A3L equ ${emit.A3L:x}", f"MAINSP equ ${sp:x}", f"MAINEBP equ ${bp:x}", *(f"{x} equ 1" for x in defines),
                  f"        org ${org:x}", "        jmp host_start", *d["text"], (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(),
-                 *((HERE / f"rt/falcon/{q}.s").read_text() for q in files), "        cnop 0,4", "pointed:", *(f" dc.l f{v:05x}" for v in d["pointed"]), *jumps(d),
-                 "rt_es: dc.w 0", "rt_df: ds.b 1", " cnop 0,4", "last:"]
+                 *((HERE / f"rt/falcon/{q}.s").read_text() for q in files), *synth, "        cnop 0,4", "pointed:", *(f" dc.l f{v:05x}" for v in d["pointed"]), *jumps(d), *build.driver_tables(d),
+                 *space, "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " cnop 0,4", "last:"]
         out.append(assemble("falcon", lines))
         if org == ORG:
             shutil.copy(OUT / "falcon.lst", place / "falcon.lst")
@@ -112,6 +107,7 @@ def make(place=PLACE, defines=()):
     if not (c / "PG/EXE/PANZER.EXE").exists():
         shutil.copytree(GAME, c / "PG", dirs_exist_ok=True)
     (c / "PG/EXE/PGF030.DAT").write_bytes(struct.pack(">4s8L", b"PGF1", ORG, size, len(m), TOPOFF, LINEAR, low, end, end - a) + code[:size] + m + mem[:low][::-1] + mem[a:end][::-1])
+    opl.image(c / "PG/EXE/OPLDATA.BIN")
     o = place / "loader.o"
     subprocess.run([str(build.VASM), "-quiet", "-Felf", "-m68030", "-o", str(o), str(HERE / "rt/falcon/loader.s")], check=True)
     subprocess.run([VLINK, str(o), "-b", "ataritos", "-tos-flags", "7", "-e", "_main", "-o", str(c / "PG/EXE/PGF030.PRG")], check=True)
@@ -121,7 +117,7 @@ def make(place=PLACE, defines=()):
 
 def hatari(c, *more, memory=14, monitor="vga"):
     return [HATARI, "--machine", "falcon", "--cpulevel", "3", "--cpuclock", "16", "--cpu-exact", "true", "--mmu", "false", "--videl-contention", "true",
-            "--dsp", os.environ.get("DSP", "none"), "--ttram", "0", "--memsize", str(memory), "--monitor", monitor, "--tos", TOS, "--fast-boot", "true", "--patch-tos", "true",
+            "--dsp", os.environ.get("DSP", "emu"), "--ttram", "0", "--memsize", str(memory), "--monitor", monitor, "--tos", TOS, "--fast-boot", "true", "--patch-tos", "true",
             "--confirm-quit", "off", *more, "--harddrive", str(c), "--auto", "C:\\PG\\EXE\\PGF030.PRG"]
 
 

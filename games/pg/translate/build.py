@@ -12,7 +12,9 @@ import sys
 import time
 from pathlib import Path
 
+import drivers
 import emit
+import flow
 import image
 import live
 
@@ -23,7 +25,7 @@ VASM = Path(os.environ.get("VASM", ROOT.parents[2] / "F030Arcade/third_party/vas
 ORG = 0x10000
 MEMTOP = 0x800000                   # the PC's memory; what the Falcon can give, too
 TOP = 0x1000000                     # B in the test
-SOURCES = "flow", "live", "emit", "image", "build"
+SOURCES = "flow", "live", "emit", "image", "drivers", "build"
 
 
 def translated():
@@ -41,7 +43,8 @@ def translated():
         if k == 2 and i.mn == "call":       # the driver looks at the stack alone
             need = 0 if i.to is None else need
         ev.append((l, v, k, i.size, need & live.ALLREGS))
-    d = {"text": text, "events": ev, "errors": {k: list(v) for k, v in e.where.items()}, "bad": {v: k for k, w in e.where.items() for v in w},
+    code = {b for i in L.f.insns.values() for b in range(i.v, i.v + i.size)}
+    d = {"code": code, "text": text, "events": ev, "errors": {k: list(v) for k, v in e.where.items()}, "bad": {v: k for k, w in e.where.items() for v in w},
          "pointed": sorted(v for v in L.f.pointed if v in e.b and v not in e.native), "own": sorted(L.f.insns),
          "places": [(v, L.inn.get(v, 0) & live.ALLREGS) for v in e.places], "owner": {v: sorted(L.owner[v]) for v in e.places}}
     OUT.mkdir(parents=True, exist_ok=True)
@@ -93,22 +96,52 @@ def by_hand(d):
     return {**d, "text": out, "events": [e for e in d["events"] if e[0] not in gone] + [(f"L{v:05x}", v, 4, 0, 0) for v in LEFT], "places": [p for p in d["places"] if f"L{p[0]:05x}" not in gone]}
 
 
-def jumps(b, info):
-    """(host address, bytes): where each function called by its address lies on the PC, a jump to its translation, or its number
-    when another function begins within the six bytes (rt_icall)."""
-    at = struct.unpack_from(f">{len(info['pointed'])}I", b, struct.unpack_from(">I", b, 0)[0] - (ORG - 8) + 4 * len(info["events"]))
-    last, out = 1 << 32, []
-    for v, k, h in sorted((v, k, h) for k, (v, h) in enumerate(zip(info["pointed"], at))):
-        a = (TOP - image.linear(v) - 6) & ~1
+def places(info, part=0):
+    """(distance from B, function or number): where each function called by its address lies on the PC, stands a jump to
+    its translation (a vaddr), or its number in `pointed` (less than 10000h) when another function begins or data lie
+    within the six bytes (rt_icall).  part: 0 the program, 1 and 2 the sound drivers, whose jumps rt_driver sets when they are loaded."""
+    code = info["code"]
+    lo, hi = ((image.PARTS[0][0], flow.PROGRAM), *((v, v + n) for v, _, n in image.PARTS[1:]))[part]
+    last, out, pointed = 0, [], info["pointed"]
+    for v, k in sorted((v, k) for k, v in enumerate(pointed) if lo <= v < hi):
+        a = TOP - (TOP - image.linear(v) - 6 & ~1)
         if a == last:                   # a byte apart
-            assert out[-1][0] == a and info["pointed"][k - 1] == v - 1, f"{v:x}"
-            out[-1] = a, struct.pack(">H", 0x8000 | k - 1)
+            assert out[-1][0] == a and pointed[k - 1] == v - 1, f"{v:x}"
+            out[-1] = a, 0x8000 | k - 1
             continue
-        x = struct.pack(">HI", 0x4EF9, h) if a + 6 <= last else struct.pack(">H", k)
-        assert a + len(x) <= last, f"{v:x}"
-        out.append((a, x))
+        end = v + a - image.linear(v)
+        whole = a - 6 >= last and all(b in code for b in range(v, end))
+        assert whole or a - 2 >= last, f"{v:x}"
+        if not whole and not {end - 1, end - 2} <= code:        # not even that
+            out.append((a, None))
+            continue
+        out.append((a, v if whole else k))
         last = a
     return out
+
+
+def jumps(b, info, part=0):
+    """(host address, bytes)."""
+    at = struct.unpack_from(f">{len(info['pointed'])}I", b, struct.unpack_from(">I", b, 0)[0] - (ORG - 8) + 4 * len(info["events"]))
+    at = dict(zip(info["pointed"], at))
+    return [(TOP - a, struct.pack(">HI", 0x4EF9, at[x]) if x >= 0x10000 else struct.pack(">H", x)) for a, x in places(info, part) if x is not None]
+
+
+def driver_tables(info):
+    """For rt_driver: the drivers' places, sizes, sums and jumps."""
+    name = lambda x: f"f{x:05x}" if x >= 0x10000 else x
+    out = [" cnop 0,4", "drivers_tab:", *(f" dc.l ${drivers.AT[k]:x},${image.DRIVERS[k][0]:x},${drivers.checksum(k):x},.d{k}" for k in range(2)), " dc.l 0"]
+    for k in range(2):
+        out += [f".d{k}:", *(f" dc.l B-${a:x},{name(x)}" for a, x in places(info, k + 1) if x is not None), " dc.l 0"]
+    # the functions without a place for either
+    odd = [(a, v) for k in range(3) for a, x in places(info, k) if x is None for v in info["pointed"] if TOP - (TOP - image.linear(v) - 6 & ~1) == a]
+    out += ["rt_odd:", *(l for a, v in odd for l in (f" cmpa.l #B-${a:x},a0", f" beq f{v:05x}")), " bra rt_number"]
+    return out
+
+
+def stamped(info):
+    """The linear addresses where the drivers have jumps in the translation: no difference there counts."""
+    return sorted(TOP - 1 - (TOP - a) - j for k in (1, 2) for a, x in places(info, k) if x is not None for j in range(6 if x >= 0x10000 else 2))
 
 
 def build(name="pg"):
@@ -118,9 +151,9 @@ def build(name="pg"):
     ext = sorted({l[6:-3] for l in text if l.startswith(" jsr (")})
     lines = ["        mc68030", f"B equ ${TOP:x}", f"        org ${ORG - 8:x}", " dc.l evtab,last", *text, (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(),
              *(f"{x}:" for x in ext), " illegal", " cnop 0,4", "evtab:", *(f" dc.l {l}" for l, *_ in d["events"]), "pointed:", *(f" dc.l f{v:05x}" for v in d["pointed"]),
-             *(f" dc.l L{v:05x}" for v, _ in d["places"]), "last:", "rt_es: dc.w 0", "rt_df: ds.b 1", " cnop 0,4"]
+             *(f" dc.l L{v:05x}" for v, _ in d["places"]), *driver_tables(d), "last:", "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " cnop 0,4"]
     b = assemble(name, lines)
-    pickle.dump({k: d[k] for k in ("events", "pointed", "own", "bad", "places", "owner")}, open(OUT / f"{name}.pick", "wb"))
+    pickle.dump({k: d[k] for k in ("events", "pointed", "code", "own", "bad", "places", "owner")}, open(OUT / f"{name}.pick", "wb"))
     print(f"{len(d['events'])} events, {len(b)} bytes, {round(time.time() - t, 1)} s")
     return b
 

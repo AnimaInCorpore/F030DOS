@@ -3,7 +3,9 @@
  * Both run from one event to the next: the entry of a function, an INT, a port, a call into the display driver.
  * At each the sequence must agree, the registers that are still needed must agree, and every byte that either side
  * wrote must be the same.  What the translation does not contain (DOS, the driver) is run by the reference alone and
- * its effects are copied over, as are those of the timer's interrupts, which come at events and not by the clock.
+ * its effects are copied over.  Interrupts, the timer's and the sound card's, come at events and not by the clock.  What
+ * the sound library's timer calls and the effects driver's handler run on both sides in the same way, from event to
+ * event; the library's own handler, which rt/falcon/host.s stands for, is the reference's alone.
  * Shape after games/uw2/translate/pc/lock.c.  Target artefact: no DOS counterpart. */
 #include "pc.h"
 #include <setjmp.h>
@@ -19,10 +21,19 @@ u32 plo, phi;                       /* the translation */
 u8 tkind[HOST / 2]; u32 taddr[HOST / 2];                /* by address: 1 a function begins, 2 the reference alone, 3 a block, 4 the end of what is written by hand */
 u8 xkind[VMAX], xlen[VMAX]; u32 xneed[VMAX];            /* by vaddr: the same, the instruction's length, registers needed */
 u8 own[VMAX];                       /* instructions that are in the translation */
+u32 host_of[VMAX];                  /* the address of an event or a block in the translation */
+u8 nocmp[MEMSIZE];                  /* where the translation has jumps in the sound drivers */
+/* DOS: 0x651F3, the sound library's timer interrupt: it calls what is due at 652A0h, on a stack of its own */
+#define AIL_CALLS 0x652A0
+#define AIL_BACK 0x652A6
+#define AIL_STACK 0x1E77A8
+#define AIL_TOP 0x1E7BA8
+static const u32 HANDLER[3] = {0x78654, 0x786AC, 0x7872B};      /* the effects driver's (drivers.py) */
 u32 stack_lo, stack_hi;             /* linear; never compared */
 u32 tdirty[DIRTYMAX], ntdirty, tseen[MEMSIZE], tgen = 1, tdirty_at[MEMSIZE];
 char lerr[1024];
-u64 events, tcount; u32 trail[256], ntrail, tick_every = 400;
+u64 events, tcount, nests, nest_events, ticked;         /* nests: parts of interrupts run on both sides */
+u32 trail[256], ntrail, tick_every = 400;
 extern u32 dirty_at[];
 u32 pcs[65536]; u16 npcs;            /* the last instructions of the 68030 */
 u32 ecount[VMAX];                  /* how often both sides came to an event */
@@ -75,6 +86,7 @@ void lock_hook(unsigned int pc) {
 void lock_exit(int n) { bad = 5; strayed = 0; longjmp(out, 2); }      /* Musashi meets what the 68030 does not have */
 #define T(r) m68k_get_reg(0, M68K_REG_##r)
 #define TS(r, v) m68k_set_reg(M68K_REG_##r, v)
+#define TS_(r, v) m68k_set_reg(r, v)
 static u32 r32(u32 a) { return __builtin_bswap32(*(u32 *)(host + a)); }
 static void w32(u32 a, u32 v) { *(u32 *)(host + a) = __builtin_bswap32(v); }
 static int lfail(const char *f, ...) { va_list v; va_start(v, f); vsnprintf(lerr, sizeof lerr, f, v); va_end(v); return -1; }
@@ -95,15 +107,24 @@ static int regs_same(u32 need, u32 at, const char *when) {
 }
 
 /* ---- the reference --------------------------------------------------------------- */
-extern int brkmask, manual_time, poll_now; void pc_tick(void);
-static int tick(void) {             /* one timer interrupt, start to end; keys and mouse come with it */
-    if (!R.intf) return 0;
-    u32 sp = R.r[SP], ip = R.ip; int bm = brkmask; brkmask = 0;
+extern int brkmask, manual_time, poll_now; void pc_tick(void); int irq_due(void);
+static int nested, brknow = 1; static u32 end_ip, end_sp;       /* an interrupt's part on both sides, and where it ends */
+static int nest(u32 ip, u32 sp);
+/* A timer interrupt, and the sound card's if there is one, start to end; keys and mouse come with it.  both: the
+ * translation is at the same place and does its part, too. */
+static int tick(int both) {
+    if (!R.intf || nested) return 0;
+    u32 sp = R.r[SP], ip = R.ip; int bm = brkmask;
     poll_now = 1; pc_tick(); next_event = 0;
     for (int n = 0; n < 3000000; n++) {
-        if (pc_run(1) == STOP_ERROR) return lfail("reference: %s", err);
+        int call = both && pc_at() == AIL_CALLS && R.r[SI] < 0x40;      /* the seventeenth hands on to the PC's clock */
+        brkmask = both ? 4 : 0;
+        int r = pc_run(1);
+        if (r == STOP_ERROR) return lfail("reference: %s", err);
         poll_now = 0;
-        if (n && R.r[SP] == sp && R.ip == ip) { brkmask = bm; return 1; }
+        if (call && nest(code_l(AIL_BACK), R.r[SP] + 4) < 0) return -1;
+        if (r == STOP_BREAK && nest(ip, sp) < 0) return -1;
+        if (R.r[SP] == sp && R.ip == ip && !irq_due()) { brkmask = bm; return 1; }
     }
     return lfail("the interrupt at %x did not return", pc_at());
 }
@@ -116,9 +137,9 @@ static int ref_native(void) {       /* the reference alone: the instruction it s
         if (r == STOP_ERROR) return lfail("reference: %s", err);
         if (r == STOP_EXIT) return lfail("the program ended with %d", R.info);
         if (R.ip == to && R.r[SP] == sp) break;
-        if (n == 2000000) { n = 0; if (tick() < 0) return -1; brkmask = 0; if (++k > 200) return lfail("what is called at %x does not come back", at); }
+        if (n == 2000000) { n = 0; if (tick(0) < 0) return -1; brkmask = 0; if (++k > 200) return lfail("what is called at %x does not come back", at); }
     }
-    brkmask = 1;
+    brkmask = brknow;
     return 0;
 }
 u32 pend[DIRTYMAX]; static u32 npend;   /* written by interrupts while the reference waited */
@@ -133,7 +154,8 @@ static int ref_next(void) {
         if (n % 10 != 9 && n < 10) continue;
         for (u32 k = 0; k < ndirty; k++) { keep[nkeep] = dirty[k]; keepat[nkeep++] = dirty_at[dirty[k]]; }
         dirty_clear();
-        if (tick() < 0) return -1;
+        if (nested) return lfail("the interrupt waits for ever at %x", pc_at());
+        if (tick(0) < 0) return -1;
         memcpy(pend + npend, dirty, ndirty * 4); npend += ndirty; dirty_clear();
         if (n > 200000 || npend > DIRTYMAX / 2 || nkeep + 0x40000 > DIRTYMAX) return lfail("the reference waits for ever at %x", pc_at());
     }
@@ -167,10 +189,11 @@ static int t_next(void) {
     return 0;
 }
 u64 compared;                       /* bytes: so that a harness that looks at nothing shows */
-static int comparable(u32 i) { return i < memtop_l && !(i >= stack_lo && i <= stack_hi); }
+static int comparable(u32 i) { return i < memtop_l && !(i >= stack_lo && i <= stack_hi) && !nocmp[i] && i - AIL_STACK >= AIL_TOP - AIL_STACK; }
 u32 mism[4];
 static int compare(void) {
-    if (R.r[SP] < stack_lo + 0x100) stack_lo = R.r[SP] - 0x100;     /* every function's entry is an event: the stack's lowest place */
+    if (R.r[SP] < stack_lo + 0x100 && R.r[SP] > AIL_TOP) stack_lo = R.r[SP] - 0x100;    /* every function's entry is an event: the stack's lowest place */
+    if (!host[phi + 3] != !R.intf) return lfail("interrupts are %s in the translation at %x, not in the reference", host[phi + 3] ? "on" : "off", pc_at());
     for (u32 k = 0; k < ndirty; k++) { u32 i = dirty[k];
         if (!comparable(i) || !own[dirty_at[i]]) continue;
         compared++;
@@ -182,47 +205,82 @@ static int compare(void) {
     return 0;
 }
 /* both at the entry of the function whose translation begins at pc */
+static u32 start_a3;
 void lock_start(u32 pc, u32 a3) {
+    start_a3 = a3;
     static int init; if (!init) { m68k_init(); m68k_set_cpu_type(M68K_CPU_TYPE_68030); init = 1; }
     for (u32 i = 0; i < memtop_l; i++) host[hostof(i)] = mem[i];
     w32(0, 0xF000); w32(4, pc); w32(0xF000, 0x5550); m68k_pulse_reset();
     TS(SR, 0x2300); TS(A7, 0xF000); TS(A5, TOP); TS(A3, a3); TS(PC, pc);
     for (int k = 0; k < 8; k++) tset(k, R.r[k]);
     TS(A6, TOP - R.r[SP] - 4);
-    manual_time = 1; dirty_on = 1; dirty_clear(); ntdirty = 0; tgen++; events = 0; ntrail = 0; bad = 0; brkmask = 1; lerr[0] = 0; npend = 0;
+    manual_time = 1; dirty_on = 1; dirty_clear(); ntdirty = 0; tgen++; events = 0; ntrail = 0; nested = 0; back = 0; brknow = 1; nests = nest_events = ticked = 0;
+    for (int k = 0; k < 3; k++) brk[HANDLER[k]] |= 4;
+    bad = 0; brkmask = 1; lerr[0] = 0; npend = 0;
     stack_lo = R.r[SP] - 0x100;
+}
+static int one(void) {              /* from this event to the next.  1: the interrupt's part ends here; -1: something differs */
+    u32 at = pc_at(), pc = T(PC); u8 k = xkind[at];
+    trail[ntrail++ & 255] = at; ecount[at]++; events++;
+    if (k == 2) {
+        u32 r0[8]; memcpy(r0, R.r, sizeof r0);
+        if (regs_same(xneed[at], at, "at") < 0) return -1;
+        if (treg(SP) != R.r[SP]) return lfail("at %x: esp is %x in the translation, not %x", at, treg(SP), R.r[SP]);
+        if (ref_native() < 0) return -1;
+        copy_over();
+        for (int j = 0; j < 8; j++) if (j != SP && (R.r[j] != r0[j] || j == AX)) tset(j, R.r[j]);
+        TS(SR, (T(SR) & 0xFF00) | R.cf | R.of << 1 | R.zf << 2 | R.sf << 3 | R.cf << 4);
+        TS(PC, pc + 6);
+        TS(D6, 0xBAD0BAD1), TS(D7, 0xBAD2BAD3), TS(A0, 0xBAD4BAD5), TS(A1, 0xBAD6BAD7), TS(A2, 0xBAD8BAD9);   /* scratch: the Falcon's side may use them */
+        host[phi] = R.s[ES] >> 8; host[phi + 1] = (u8)R.s[ES];                  /* rt_es */
+        if (xkind[pc_at()]) {   /* the reference is at its next event already */
+            if (tkind[T(PC) >> 1] && taddr[T(PC) >> 1] == pc_at()) return 0;
+            npend = 0;
+        } else if (ref_next() < 0) return -1;
+    } else if (ref_next() < 0) return -1;
+    if (t_next() < 0) return -1;
+    at = pc_at(); pc = T(PC);
+    if (nested) {
+        int a = R.ip == end_ip && R.r[SP] == end_sp, b = pc == back;
+        if (a != b) return lfail("the interrupt's part ends in the %s alone: the reference is at %x, the translation at pc %x", a ? "reference" : "translation", at, pc);
+        if (a) {
+            if (code_v(end_ip) != AIL_BACK) host[phi + 3] = R.intf ? 0xFF : 0;      /* IRET gets it back; there is none here */
+            return compare() < 0 ? -1 : 1;
+        }
+    }
+    if (taddr[pc >> 1] != at) return lfail("order: the reference comes to %x, the translation to %x (pc %x)", at, taddr[pc >> 1], pc);
+    if (compare() < 0) return -1;
+    if (xkind[at] == 4) tset(CX, R.r[CX]), tset(DX, R.r[DX]);       /* the end of what is written by hand: left undefined */
+    if (xkind[at] & 1) {
+        if (xkind[at] == 1 && treg(SP) - 4 != R.r[SP]) return lfail("entry of %x: esp is %x in the translation, not %x", at, treg(SP) - 4, R.r[SP]);
+        if (regs_same(xneed[at], at, "entry of") < 0) return -1;
+    }
+    return 0;
+}
+#define NBACK 0x8000u               /* where the translation comes back to from one: nothing is there */
+static int nest(u32 ip, u32 sp) {
+    static const int ALL[] = {M68K_REG_D0, M68K_REG_D1, M68K_REG_D2, M68K_REG_D3, M68K_REG_D4, M68K_REG_D5, M68K_REG_D6, M68K_REG_D7,
+        M68K_REG_A0, M68K_REG_A1, M68K_REG_A2, M68K_REG_A3, M68K_REG_A4, M68K_REG_A5, M68K_REG_A6, M68K_REG_A7, M68K_REG_SR, M68K_REG_PC};
+    u32 keep[18], vars = r32(phi), at = pc_at(), e = code_v(ip), a7 = T(A7); u64 e0 = events; int r;
+    if (xkind[at] != 1) return lfail("the interrupt calls %x, which is no function here", at);
+    for (int k = 0; k < 18; k++) keep[k] = m68k_get_reg(0, ALL[k]);
+    copy_over();                    /* what the handler has done before */
+    host[phi] = R.s[ES] >> 8; host[phi + 1] = (u8)R.s[ES]; host[phi + 2] = R.df ? 0xFF : 0; host[phi + 3] = R.intf ? 0xFF : 0;
+    TS(A5, TOP); TS(A3, start_a3);                          /* what is written by hand has other things there */
+    for (int k = 0; k < 8; k++) tset(k, R.r[k]);
+    TS(A6, TOP - R.r[SP] - 4); TS(A7, a7 - 4); w32(a7 - 4, NBACK); TS(PC, host_of[at]);
+    TS(D6, 0xBAD0BAD1), TS(D7, 0xBAD2BAD3), TS(A0, 0xBAD4BAD5), TS(A1, 0xBAD6BAD7), TS(A2, 0xBAD8BAD9);
+    nested = 1; back = NBACK; end_ip = ip; end_sp = sp; brk[e] |= 2; brkmask = brknow = 3;
+    while (!(r = one())) if (events - e0 > 2000000) return lfail("the interrupt's part at %x does not end", at);
+    nested = 0; back = 0; brk[e] &= ~2; brknow = 1; nests++; nest_events += events - e0; events = e0;
+    for (int k = 0; k < 18; k++) TS_(ALL[k], keep[k]);
+    w32(phi, vars);
+    return r < 0 ? -1 : 0;
 }
 int lock_run(u64 n) {               /* 0: went n events; -1: something differs (lerr) */
     while (n--) {
-        u32 at = pc_at(), pc = T(PC); u8 k = xkind[at];
-        trail[ntrail++ & 255] = at; ecount[at]++;
-        if (tick_every && events % tick_every == tick_every - 1) { if (tick() < 0) return -1; copy_over(); }
-        events++;
-        if (k == 2) {
-            u32 r0[8]; memcpy(r0, R.r, sizeof r0);
-            if (regs_same(xneed[at], at, "at") < 0) return -1;
-            if (treg(SP) != R.r[SP]) return lfail("at %x: esp is %x in the translation, not %x", at, treg(SP), R.r[SP]);
-            if (ref_native() < 0) return -1;
-            copy_over();
-            for (int j = 0; j < 8; j++) if (j != SP && (R.r[j] != r0[j] || j == AX)) tset(j, R.r[j]);
-            TS(SR, (T(SR) & 0xFF00) | R.cf | R.of << 1 | R.zf << 2 | R.sf << 3 | R.cf << 4);
-            TS(PC, pc + 6);
-            TS(D6, 0xBAD0BAD1), TS(D7, 0xBAD2BAD3), TS(A0, 0xBAD4BAD5), TS(A1, 0xBAD6BAD7), TS(A2, 0xBAD8BAD9);   /* scratch: the Falcon's side may use them */
-            host[phi] = R.s[ES] >> 8; host[phi + 1] = (u8)R.s[ES];                  /* rt_es */
-            if (xkind[pc_at()]) {   /* the reference is at its next event already */
-                if (tkind[T(PC) >> 1] && taddr[T(PC) >> 1] == pc_at()) continue;
-                npend = 0;
-            } else if (ref_next() < 0) return -1;
-        } else if (ref_next() < 0) return -1;
-        if (t_next() < 0) return -1;
-        at = pc_at(); pc = T(PC);
-        if (taddr[pc >> 1] != at) return lfail("order: the reference comes to %x, the translation to %x (pc %x)", at, taddr[pc >> 1], pc);
-        if (compare() < 0) return -1;
-        if (xkind[at] == 4) tset(CX, R.r[CX]), tset(DX, R.r[DX]);       /* the end of what is written by hand: left undefined */
-        if (xkind[at] & 1) {
-            if (xkind[at] == 1 && treg(SP) - 4 != R.r[SP]) return lfail("entry of %x: esp is %x in the translation, not %x", at, treg(SP) - 4, R.r[SP]);
-            if (regs_same(xneed[at], at, "entry of") < 0) return -1;
-        }
+        if (tick_every && events % tick_every == tick_every - 1) { int r = tick(1); if (r < 0) return -1; ticked += r; copy_over(); }
+        if (one() < 0) return -1;
     }
     return 0;
 }

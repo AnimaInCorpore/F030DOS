@@ -1,76 +1,34 @@
-# Audio: what is known and how F030OPL2 fits
+# Audio: the game's files, its drivers and what became of them
 
-Status: `TBD` — nothing here has been measured on the Falcon, and no DOS-side
-OPL register capture exists yet. This note records the assets, the measured
-driver structure, an assessment of `../F030OPL2`, and the capture plan.
+Status: `RESOLVED` for the shipped setting, Sound Blaster with FM music: on the Falcon the game's own two drivers run translated, the
+music on F030OPL2's synthesizer. How, and what was compared, is in [translation.md](translation.md#sound). `TBD` for every other card.
+Measured 2026-12-31 on the reference PC of `translate/` with the unpatched files.
 
-## Assets (unpatched base tree)
+## Files (unpatched base tree)
 
 | Item | Files |
 |---|---|
-| Music | 18 Miles XMIDI files, `game/SOUND/ST1_GR1.XMI` .. `ST9_GR4.XMI`: nine songs, each in a `GR1` and a `GR4` arrangement (which card family each targets is **not yet established**) |
-| AdLib bank | `game/EXE/STDPATCH.AD`, 4,662 bytes: a Miles timbre library. Header entries are `{patch u8, bank u8, offset u32}`; the first reads `00 00 78 05 00 00`, offset `0x578` |
-| General MIDI banks | `game/EXE/GM1.BNK`, `GM2.BNK` (23,907 and 24,273 bytes) |
-| Drivers | `A32ADLIB.DLL`, `A32SBFM.DLL`, `A32SBDG.DLL`, `A32MT32*.DLL`, the Gravis, Pro Audio, Tandy and speaker drivers: Miles AIL32 `.DLL`s selected by `SOUND.CFG` |
-| Other sound files | `game/SOUND/*.VOC` (Creative Voice effects) and `*.WAR` (type not yet identified) |
-| Configuration | the shipped `SOUND.CFG` names `a32sbfm.dll` and `a32sbdg.dll` (Sound Blaster FM and digital); under it the oracle ends in Mel fatal error 25 (no MIDI card detected), see `analysis/executable.md` |
+| Music | 18 Miles XMIDI files, `game/SOUND/ST1_GR1.XMI` .. `ST9_GR4.XMI`: nine songs in two arrangements. The game adds the ending by the word at +0x32 of its settings (`0x69C47`); with the FM driver it is `GR1` |
+| Repeats | songs 1, 5 and 6 have one pair of the XMIDI controllers 116 and 117 (a loop and its end), the others no controller from 110 to 120 |
+| Timbres | `game/EXE/STDPATCH.AD`, 4,662 bytes, a Miles library for FM: header entries `{patch u8, bank u8, offset u32}`. `GM1.BNK` and `GM2.BNK` (23,907 and 24,273 bytes) are for other cards |
+| Effects and speech | `game/SOUND/`: 10 `*.VOC` and 15 `*.WAR`. **Both are Creative Voice files**, 8 bits, 22 at 10,989 Hz (time constant 0xA5) and 3 at 8,000 Hz (0x83) |
+| Drivers | Miles AIL32 `.DLL`s, LX files of one object: `A32SBFM.DLL` (FM music) and `A32SBDG.DLL` (effects) are the shipped choice |
 
-## Runtime structure measured so far
+## `SOUND.CFG`
 
-The game uses the Miles AIL timer service. Measured in the oracle (details and
-addresses in `analysis/executable.md`, "Startup stall: no mouse driver"):
-16 timer slots (status 0 free / 1 stopped / 2 running, period in microseconds),
-a master timer in slot 16 that hooks INT 8 and programs the PIT, and per-slot
-callbacks. One slot ran at 100 Hz (period 10,000 µs) and another at 4 Hz. The
-game's own `Delay` tick is a separate registered callback. A DOS-faithful music
-port must reproduce when the sequencer is stepped relative to this timer, not
-only the note data.
+59 bytes, written by the game's `SOUND.EXE`: ten bytes for music and ten for effects (port, IRQ, DMA, type), the two switches at +0x14, then the
+drivers' names. In the byte at +0x14 bit 0 is set when effects are wanted, and bit 3 when there is to be no music: 1 is both and as shipped, 0 music only, 9 effects only, 8 neither.
 
-## F030OPL2 assessment (2026-10-05)
+## At run time
 
-`../F030OPL2` emulates a nine-voice OPL2 on the Falcon DSP at 49.17 kHz, with a
-68030-side register decoder, a real-time MIDI player and a register-trace
-player (`W <µs> <t|g> <reg> <val>`). Its own notes report the DSP output
-bit-exact against its integer host model, no late periods on the 20 densest
-songs of a 244-song corpus, and a worst period of about 94% of the DSP budget
-on its rhythm stress stream. **The 244 songs span five games (Falcon 3,
-Underworld 1 and 2, Panzer General, Ultima 4); an earlier summary here
-mis-stated them as 244 Panzer General songs.** Panzer General contributes the
-18 files above.
+- The library's timer interrupt (`0x651F3`) keeps 17 slots with a period in microseconds each. The last one stands for the PC's own clock: 18.2 times a
+  second it calls the old INT 8. With sound the game's timer runs at 120 interrupts a second, without at 100.
+- The FM driver writes a register at `+0x13B6`: port 0x228 or 0x388, a wait, the value, a longer wait.
+- The effects' driver plays blocks of up to 9,000 bytes from two buffers in DOS memory by DMA, one command 0x14 each, and gives the next one at the card's interrupt.
+- **Speech lasts as long as the picture beside it.** After the credits `016.WAR` is fed once for each picture of an animation without any wait, and
+  stopped after the last one. A fast PC goes on after half a second; the Falcon and the reference PC slowed down to 1.6 million instructions a second play seconds of it.
 
-**A good match for:** the synthesiser back end. Same chip class as
-`A32ADLIB.DLL` and `A32SBFM.DLL`, nine voices, a decoder that accepts stamped
-register writes, and a PCM flag path (its player calls it "silent PCM flags"; whether it can carry the VOC effects is unchecked).
+## Open
 
-**Not yet a match for:** how the game sounds.
-
-- The test is self-consistency, not fidelity: the DSP model is block-rate (32
-  frames) for envelopes and the low-frequency oscillator and is documented as
-  not chip exact; it was never compared against a real OPL2 or an emulator
-  register trace. No audio has been auditioned.
-- Its instruments are ScummVM's General MIDI AdLib bank, not `STDPATCH.AD`.
-- `xmi2mid.py` drops XMIDI controllers 110-120 (loop, branch and callback
-  controls) and does not unroll loops; whether Panzer General's files use
-  them is unchecked.
-- Timing against the AIL timer callbacks above is unchecked.
-- No physical Falcon validation, and the emulator DSP needs the calibrated
-  Hatari (see `../F030Method/analysis/sibling-port-lessons.md`).
-
-## Plan (not started)
-
-1. Capture the game's own OPL register writes in the DOS oracle: QEMU provides
-   an `adlib` device (`-device adlib`, YM3812); generate an AdLib `SOUND.CFG`
-   with the shipped `SOUND.BAT` instead of the no-sound one, then log writes to
-   ports `0x388/0x389` (the shared TCG trace's I/O logging is the first candidate; no method is
-   proven yet) with timestamps.
-   Verify that the oracle's own capture is correct before using it.
-2. Replay that stream through F030OPL2's `trace` mode: it yields the game's true
-   timbres and timing without a Miles engine, and is the ground truth against
-   which a General MIDI or `STDPATCH.AD` engine can be compared.
-3. Load `STDPATCH.AD` into the F030OPL2 engine in place of the General MIDI
-   bank; `scummvm/audio/miles_adlib.cpp` already parses the format.
-4. Decide `GR1` versus `GR4` from the capture, and check the XMI controllers
-   the converter drops.
-5. Digital effects (VOC) and any Sound Blaster DMA path are a separate item;
-   they share the DSP with the OPL, and SSI-DMA colour conversion cannot be used
-   at the same time.
+- Other cards: Roland MT-32, General MIDI, Gravis, Pro Audio Spectrum, Tandy, the PC's speaker.
+- F030OPL2 is not exact to the chip: envelopes and vibrato go in steps of 32 frames. It has never been compared with a real OPL2, and neither has this port.
