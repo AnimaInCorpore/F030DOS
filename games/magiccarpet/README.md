@@ -15,10 +15,11 @@ the small CD-side tree.
 - **Flight:** mouse, arrow keys, roll, pitch, speed, height and walls work tick by tick as in the original. The JavaScript
   reference (`jsCarpet/flight.mjs`) and the 68030 code (`src/flight.s`) agree with recordings of the running DOS game in every
   value: [analysis/functions/flight.md](analysis/functions/flight.md).
-- **Landscape:** four original levels at 256x200, 11 to 14 pictures a second in Hatari, 9 over a dense wood:
+- **Landscape:** four original levels at 256x200, 11 to 14 pictures a second in Hatari, 8 to 9 over a dense wood:
   [FEASIBILITY.md](FEASIBILITY.md), [analysis/landscape.md](analysis/landscape.md).
 - **Things on it,** with their shadows: place, size and picture as in the original. The model of them has every pixel right in 112 pictures of the
-  original in flight: [analysis/functions/sprites.md](analysis/functions/sprites.md). They stand still so far.
+  original in flight: [analysis/functions/sprites.md](analysis/functions/sprites.md). They stand still so far. For speed, far trees are a little
+  wider and shorter than the original's while the view leans.
 - **Missing:** moving things, sky picture, panel, spells, sound: not a game yet. Nothing has run on a physical Falcon.
 
 `make -C bench show LEVEL=2` flies over a level. This uses the 1994 CD, whose `CARPET.EXE -custom -level N` starts a level

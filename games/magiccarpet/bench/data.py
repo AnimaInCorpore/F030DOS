@@ -6,7 +6,7 @@
   data.py build OUT                     OUT/LAND.DAT and OUT/reference.pickle
   data.py dsp DSP.LOD OUT               OUT/land_dsp.bin and OUT/land_dsp.i
 
-LAND.DAT, big endian: "MCL3", then 32-bit places of: the DSP's memory (command, address, count,
+LAND.DAT, big endian: "MCL4", then 32-bit places of: the DSP's memory (command, address, count,
 words; 0 ends), the palettes (64 light rows of 16 colours each) and their number, the map (a corner a long: the type, which only
 the 68030 looks at, and 24 bits as in dsp.asm), the pictures and
 their number, the sky's colour twice, the places of the pictures (x, y, z, yaw, roll, turn of the
@@ -14,10 +14,11 @@ sea, pitch), a sine table, the four quadrants, an arctangent table, the player's
 direction), the number of all places: after the flight's come some that the original was seen from;
 what things.py has: the things (words: the next one in the cell, x, y, z, kind, direction, step, flags),
 the cells' first ones (a word y, x of the cell and one for the thing) and their number, the kinds
-(words: first picture, height; bytes: way of choosing the picture, way of mixing; a word 0), where a
+(words: first picture, height; bytes: way of choosing the picture, way of mixing; a word for small ()), where a
 picture is (a long each, 0 if no thing of the level can need it: words width, height, for each row the
-first opaque pixel and the one after the last, then the pixels), 256 colours in 33 rows of light, the
-types of ground without shadows and the two tables of pictures for a direction.
+first opaque pixel and the one after the last, then the pixels, for kinds with small pictures as colours, 0 = clear), 256 colours in 33 rows of light, the
+types of ground without shadows and the two tables of pictures for a direction, the small pictures of small ().
+The flags have their top bit set if the kind has small pictures and the thing stands on the ground.
 """
 import json
 import math
@@ -36,6 +37,7 @@ GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "c
 WORDS = 192                             # a tile: 6 columns of 32 words
 ROOM = (0, 0x400, 0x800), (0, 0x1000, 0x3ea9), (1, 0xd48, 0x4000)      # X or Y memory for tiles
 PALETTES = 32
+SMALLEST, FOGGED, SMALL_TABLE = 9, 19, 1024     # small (): sizes from here on, those in the fog; bytes
 PLACES = [(a, s) for s, low, top in ROOM for a in range(low, top - WORDS + 1, WORDS)]
 
 
@@ -185,16 +187,9 @@ def picture(level, eye):
     along = 0 if column[0] else 1
     waves = [wave(first[along] + column[along] * i) for i in range(40)]
     waves += [wave(first[1 - along] - row[1 - along] * j) for j in range(21)]
-    # The sky is filled down to the row where even ground at height 0 is sure to be seen: that reaches 18 cells
-    # at least.  To the sides it begins lower on the screen, as a point's depth is less than its distance: by 207 to
-    # 162 at the middle of a side; 55 * sine is for the corners, which the roll brings nearer to the horizon.
-    tilt = abs(level.sine[roll])
-    down = eye["z"] * ((207 << 8) + (55 * tilt >> 8)) // (18 * 256) + (tilt * (W // 2) >> 8)
-    down -= eye.get("pitch", 0) << 8
-    sky = max(0, min(H, H // 2 + 4 + int((down << 8) / level.sine[roll + 512])))
     ends = [(first[1] & 255) << 8 | first[0] & 255] + [(a & 255) << 16 | b & 255 for a, b in
                                                       (column, (-40 * column[0] - row[0], -40 * column[1] - row[1]))]
-    return struct.pack(">80I", *[n & 0xffffff for n in numbers + waves], *ends, sky)
+    return struct.pack(">79I", *[n & 0xffffff for n in numbers + waves], *ends)
 
 
 def seen(level, out, count):
@@ -215,6 +210,42 @@ def seen(level, out, count):
     return eyes[::max(1, len(eyes) // count)][:count]
 
 
+def small(t, colours):
+    """Pictures of the trees that a level has many of, ready in all the sizes that far ones are drawn in: things.s,
+    thing_small.  For things.s, K_SMALL: kind -> where its table is; and the tables, a place for each size (T, height
+    of the thing) and for its shadow, first as it is, then for the fog, with the pictures.  A row: its first column and
+    columns - 1, words, then a colour for each, 0 = clear, for the fog 2 * its number; or -1.  They are the pixels
+    that the original draws when the view does not lean."""
+    many = t.many()
+    out = bytearray(SMALL_TABLE * len(many))
+
+    def rows(film, w, h, columns, count, turned, words):
+        across, down = (w << 16) // columns, (h << 16) // count
+        for r in range(count):
+            y = ((count - 1 - r if turned else r) * down >> 16) * w
+            line = [film[y + (c * across >> 16)] for c in range(columns)]
+            on = [c for c, v in enumerate(line) if v]
+            if not on:
+                out.extend(b"\xff\xff")
+                continue
+            line = line[on[0]:on[-1] + 1]
+            out.extend(struct.pack(">%dH" % (2 + len(line)), on[0], len(line) - 1, *(v and words[v] for v in line)))
+    for n, k in enumerate(many):
+        w, h, films = t.picture(t.kinds[k][0])
+        assert len(films) == 1 and 4 * w <= 5 * h and all(colours[v] for v in set(films[0]) - {0})
+        for high in range(SMALLEST, things.SMALL + 1):
+            wide = w * high // h
+            where = SMALL_TABLE * n + 8 * high
+            struct.pack_into(">I", out, where + 4, SMALL_TABLE + len(out))
+            struct.pack_into(">I", out, where + 4 + SMALL_TABLE // 2, SMALL_TABLE + len(out))
+            rows(films[0], w, h, wide, high >> 2, True, [1] * 256)
+            for fog in (False, True)[:1 + (high <= FOGGED)]:
+                struct.pack_into(">I", out, where + SMALL_TABLE // 2 * fog, SMALL_TABLE + len(out))
+                out.extend(struct.pack(">H", wide + 1))
+                rows(films[0], w, h, wide + 1, high + 1, False, [2 * c for c in range(256)] if fog else colours)
+    return {k: SMALL_TABLE * (n + 1) for n, k in enumerate(many)}, bytes(out)
+
+
 def standing(level):
     """The things of the level and what is needed to draw them, for LAND.DAT."""
     t = things.Things(level, GAME)
@@ -227,20 +258,26 @@ def standing(level):
         assert not t.mixed(x), "a kind that mixes with the ground"
         assert t.kinds[x[6]][3] * 162 < 65 * 250 * t.picture(first)[1], "columns to a pixel of the picture: 8 bits in things.s"
         pictures |= set(range(first, first + {0x11: 8, 0x12: 16, 0x13: 5, 0x14: 3}.get(how, 1))) if how in (0, 1, 0x11, 0x12, 0x13, 0x14, 0x15) else {first + x[8]}
+    colours = palette(GAME)
+    sets, ready = small(t, [falcon(c) for c in colours])
     where, stock = [0] * 529, bytearray()
     for n in sorted(pictures):
         w, h, film = t.picture(n)
         rows = [[x for x in range(w) if film[0][y * w + x]] for y in range(h)]
         where[n] = 529 * 4 + len(stock)
         stock += struct.pack(">2H", w, h)
+        users = {x[6] for x in here if t.kinds[x[6]][0] == n}
+        assert not users & set(sets) or users <= set(sets), "a picture for things with and without small ones"
         for y, r in enumerate(rows):
-            stock += bytes((r[0], r[-1] + 1) if r else (0, 0)) + film[0][y * w:y * w + w]
+            line = film[0][y * w:y * w + w]
+            stock += bytes((r[0], r[-1] + 1) if r else (0, 0)) + (
+                struct.pack(">%dH" % w, *(v and falcon(colours[v]) for v in line)) if users & set(sets) else line)
         stock += bytes(-len(stock) % 4)
-    colours = palette(GAME)
     light = [falcon(colours[level.table[row * 256 + c]]) for row in range(32) for c in range(256)] + [falcon(c) for c in colours]
-    return dict(things=b"".join(struct.pack(">3H2h3H", x[1], x[3], x[4], x[5], x[6], x[7], x[8], x[0] & 0xffff) for x in t.list),
+    return dict(things=b"".join(struct.pack(">3H2h3H", x[1], x[3], x[4], x[5], x[6], x[7], x[8], x[0] & 0x7fff | (
+                    x[6] in sets and t.ground(x[3], x[4]) == x[5]) << 15) for x in t.list),
                 first=b"".join(struct.pack(">2H", *f) for f in sorted(t.first.items())), number=len(t.first),
-                kinds=b"".join(struct.pack(">2H2BH", k[0], k[3], k[6], k[4], 0) for k in t.kinds[:kinds]),
+                kinds=b"".join(struct.pack(">2H2BH", k[0], k[3], k[6], k[4], sets.get(n, 0)) for n, k in enumerate(t.kinds[:kinds])), small=ready,
                 pictures=struct.pack(">529I", *where) + bytes(stock), light=struct.pack(">%dH" % len(light), *light),
                 ways=bytes(t.bare) + bytes(t.ways5) + bytes(t.ways3))
 
@@ -277,7 +314,7 @@ def build(out):
     eyes += seen(level, out, SEEN)
     sky = falcon(colours[level.table[0]])
 
-    stand, blob = standing(level), bytearray(88)
+    stand, blob = standing(level), bytearray(92)
 
     def put(slot, data, align=4):
         while len(blob) % align:
@@ -293,10 +330,10 @@ def build(out):
     put(44, b"".join(quadrant(level, q) for q in range(4)))
     put(48, struct.pack(">257H", *(int(math.atan(i / 256) * 1024 / math.pi) for i in range(257))))      # MC94_1:793ec
     put(52, struct.pack(">3HH", *level.place))
-    for slot, what in ((60, "things"), (64, "first"), (72, "kinds"), (76, "pictures"), (80, "light"), (84, "ways")):
+    for slot, what in ((60, "things"), (64, "first"), (72, "kinds"), (76, "pictures"), (80, "light"), (84, "ways"), (88, "small")):
         put(slot, stand[what])
     struct.pack_into(">I", blob, 68, stand["number"])
-    blob[:4] = b"MCL3"
+    blob[:4] = b"MCL4"
     struct.pack_into(">I", blob, 56, len(eyes))
     struct.pack_into(">I", blob, 12, len(palettes))
     struct.pack_into(">2I", blob, 28, PICTURES, sky << 16 | sky)

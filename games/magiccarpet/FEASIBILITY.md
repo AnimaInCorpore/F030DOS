@@ -3,12 +3,12 @@
 ## Verdict
 
 **It works, at 11 to 14 pictures a second at 256x200,** with original level data, texture, smooth light,
-and the original's trees, people, creatures and balls with their shadows. **Over a dense wood it falls to 9, for moments below 4.** The DSP
+and the original's trees, people, creatures and balls with their shadows. **Over a dense wood it falls to 8 or 9, for moments below 6.** The DSP
 finds the ground's pixels, the 68030 draws them and the figures.
 
 - Where few things are in view, the DSP limits the speed and figures cost next to nothing: the 68030 had time left.
 - Over a wood the 68030 has no time left, and each thing counts.
-- 30 ms of game a picture make it 7.3 to 10.9 pictures a second.
+- 30 ms of game a picture make it 9.3 to 11.2 pictures a second.
 
 Still missing: things that move, spells, the sky picture, reflections, the panel and the game itself. How fast the whole game would be is
 therefore open.
@@ -21,10 +21,10 @@ physical Falcon;** Descent's study allows for up to 1.2 times slower there.
 
 | Level | Pictures a second | Without the things | A picture | Slowest | 68030 draws | Sky | 68030 waits | DSP without sending | With 30 ms of game |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 12.7 | 12.7 | 79 ms | 131 ms | 43 ms | 14 ms | 18 ms | 70 ms | 92 ms |
-| 2 | 13.8 | 14.6 | 73 ms | 119 ms | 46 ms | 16 ms | 8 ms | 61 ms | 95 ms |
-| 5 | 8.8 | 13.8 | 114 ms | 274 ms | 89 ms | 14 ms | 6 ms | 67 ms | 137 ms |
-| 9 | 12.5 | 12.5 | 80 ms | 155 ms | 47 ms | 16 ms | 14 ms | 69 ms | 97 ms |
+| 1 | 12.7 | 12.7 | 79 ms | 129 ms | 43 ms | 13 ms | 20 ms | 70 ms | 90 ms |
+| 2 | 14.3 | 14.6 | 70 ms | 118 ms | 42 ms | 16 ms | 10 ms | 61 ms | 91 ms |
+| 5 | 11.2 | 13.8 | 89 ms | 179 ms | 63 ms | 11 ms | 12 ms | 67 ms | 108 ms |
+| 9 | 12.5 | 12.5 | 80 ms | 154 ms | 47 ms | 15 ms | 15 ms | 69 ms | 95 ms |
 
 The flights are my own, 384 units above the ground; the slowest pictures are those close to a
 slope that fills the view.
@@ -34,28 +34,45 @@ down too:
 
 | Level | Pictures a second | Without the things | A picture | Slowest | 68030 waits |
 |---|---:|---:|---:|---:|---:|
-| 1 | 13.0 | 13.9 | 77 ms | 181 ms | 18 ms |
-| 2 | 14.3 | 14.4 | 70 ms | 174 ms | 22 ms |
-| 5 | 13.3 | 14.2 | 75 ms | 159 ms | 19 ms |
-| 9 | 11.4 | 11.4 | 88 ms | 147 ms | 16 ms |
+| 1 | 13.3 | 14.0 | 75 ms | 184 ms | 21 ms |
+| 2 | 14.4 | 14.4 | 70 ms | 180 ms | 24 ms |
+| 5 | 14.0 | 14.2 | 72 ms | 153 ms | 22 ms |
+| 9 | 11.4 | 11.4 | 88 ms | 146 ms | 17 ms |
 
 A tick of the original's flight takes the 68030 0.3 ms ([analysis/functions/flight.md](analysis/functions/flight.md)).
 
 ### What the things cost
 
-My flight over level 5 goes through its woods: 42 things and shadows a picture in the mean, 125 in the worst one counted; 480 rows
-and 6,600 pixels in the mean. In 12 pictures around the worst one the 68030 needs 199 ms a picture for them:
+My flight over level 5 goes through its woods in the first 100 of its 300 pictures. How fast they were with each way of drawing the trees:
+
+| Level 5 | Pictures a second | In the woods | The rest | Slowest | With 30 ms of game |
+|---|---:|---:|---:|---:|---:|
+| All trees as the original draws them (commit `b0b9fe5`) | 8.8 | 5.7 | 12.0 | 275 ms | 7.3 |
+| Far trees from ready pictures | 11.2 | 8.6 | 13.2 | 179 ms | 9.3 |
+
+**Ready pictures.** Nearly all trees of a level share two pictures of 122x103 pixels. `data.py` makes each of them, and its shadow, in every size from 9
+to 48 pixels high, as 16-bit colours, for sizes in the fog as numbers: 115 KB for both. The 68030 works out the foot once for the tree and its
+shadow and copies the rows: no steps in the picture, no table of light. A tree that is nearer still has its picture scaled, but from
+16-bit colours too. In a level view all pixels are those of the original's way; when the view leans, a far tree keeps its rows and
+columns instead of getting 1 / cosine as many rows and cosine as many columns. Side by side I can hardly tell them apart.
+
+In 12 pictures around the worst one the 68030 now needs about 110 ms a picture for the things, before 199 ms:
 
 | Part | ms |
 |---|---:|
-| Pixels: about 50 clocks for one that is drawn, 35 for a clear one | 101 |
-| Rows, 1,700 a picture | 51 |
-| Place and size of 125 things and shadows | 29 |
-| Rows at the upper and lower edge | 9 |
-| The rest | 10 |
+| Far trees and their shadows: pixels, 34 clocks for one that is drawn, 29 for a clear one | 36 |
+| their rows, about 110 clocks each | 17 |
+| their set-up | 10 |
+| Near trees and all else: pixels | 26 |
+| their rows | 10 |
+| place and size, and going through the cells' lists | 9 |
 
-The first version took 247 ms. It worked out and drew a row in one loop, which did not fit into the 68030's
-instruction cache: 1,000 clocks a row before its first pixel. Two loops, first all rows, then all pixels, brought that to 340.
+What else was tried:
+
+- Sizes up to 64, above 32 only every second one: 11.3 instead of 11.2 pictures a second for 35 KB. Not kept.
+- Leaving out what is hidden: 15 of 1,274 things were hidden as a whole. Not worth a test.
+- The first version of all worked out and drew a row in one loop, which did not fit into the 68030's
+  instruction cache: 1,000 clocks a row before its first pixel. Two loops, first all rows, then all pixels, brought that to 340.
 
 ### Two ways to send a picture
 
@@ -82,8 +99,9 @@ eight short rows instead of in each, and a table replaces most divisions.
 
 **Pictures:** `make check` draws all 445 of a level, 145 of them from the original's places, and searches each for pixels that nothing drew, ground or sky. On
 levels 1, 2, 5 and 9 there is none, and no unit is lost. It compares 75 of them pixel by pixel with a model in Python: 17 to 28 %
-differ, nearly all by the texel or light row next to it, as the light is taken in pieces. 0.2 to 0.3 % differ by
-more. Of the things' 230,000 pixels 296 are not exactly the model's, nearly all beside the edge of a hill in front
+differ, nearly all by the texel or light row next to it, as the light is taken in pieces. 0.2 to 0.4 % differ by
+more. Of the things' 233,000 pixels 355 are not exactly the model's, nearly all beside the edge of a hill in front. That model draws far trees as the
+68030 does; 0.4 % of all pixels on level 2 and 2.6 % on level 5 are not what the original's way gives
 ([analysis/functions/sprites.md](analysis/functions/sprites.md)). The model itself is held against the original's screens ([analysis/landscape.md](analysis/landscape.md)).
 
 ## Why it suits this game
@@ -114,13 +132,15 @@ Sending adds 6 to 11 ms: the interrupts, and waiting for the link where the stre
 **Ideas, not tried:**
 
 - The 68030 could turn and project the corners in the time it still waits.
-- The sky is filled down to where no ground can hide it any more, 166 to 198 rows in the mean. Hills hide most of that: 20 to 70
-  would do. The DSP could tell the row; that saves the 68030 time, the DSP none.
+
+**Done since:** the sky was filled down to where no ground could hide it any more, 166 to 198 rows in the mean. Now the DSP tells how low the
+outermost corners of the ground lie, and the 68030 fills down to a line through the lowest, which leans with the view. 2 ms less a picture
+over level 5; it shows only where the 68030 has no time left.
 
 ## Open
 
-- **Woods.** Ideas, not tried: pictures of far trees made smaller beforehand; leaving out what a hill in front hides.
-- **Memory.** The program takes 3,720 KB of the 4,096. The films inside the pictures (people walking, water) would take 0.8 to 1 MB more if
+- **Woods.** The 68030 is still the limit there, with 116 ms a picture where the DSP needs 67.
+- **Memory.** The program takes 3,780 KB of the 4,096. The films inside the pictures (people walking, water) would take 0.8 to 1 MB more if
   all steps were kept, so figures stand still so far.
 - **DSP memory.** 134 tiles fit; level 1 needs 126, levels 2, 5 and 9 need 101, 81 and 74. The whole
   sheet has 152. The other levels and what the game changes while it runs (castles, craters)

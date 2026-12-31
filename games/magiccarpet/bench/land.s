@@ -30,7 +30,7 @@ LINE_BYTES	equ	WIDTH*2
 PAGE_BYTES	equ	LINE_BYTES*HEIGHT
 PAGES		equ	3
 CODE_BYTES	equ	160*1024		; two of them
-DATA_BYTES	equ	900*1024		; LAND.DAT at most
+DATA_BYTES	equ	960*1024		; LAND.DAT at most
 PALETTES	equ	32			; each has 64 light rows of 256 pairs, a long each
 PAIRS		equ	16			; the longest piece
 FLUSH		equ	33			; as in dsp.asm
@@ -55,6 +55,7 @@ D_KINDS		equ	72			; K_...
 D_PICTURES	equ	76			; a place for each: words width, height, a row: bytes from, to, pixels
 D_LIGHT		equ	80			; 33 rows of 256 colours
 D_WAYS		equ	84			; types of ground without shadows, pictures for a direction
+D_SMALL		equ	88			; pictures of far trees, for thing_small
 D_QUADS		equ	44			; what depends on the quadrant, Q_SIZE bytes each:
 Q_FIRST		equ	0			; the far row's first corner from the eye's, x, y,
 Q_COLUMN	equ	8			; P_COLUMN, P_ROW,
@@ -70,8 +71,7 @@ P_WAVES		equ	15*4			; a picture: 15 numbers, 61 waves,
 P_START		equ	P_WAVES+61*4		; the far row's first corner,
 P_COLUMN	equ	P_START+4		; steps x, y to the next one,
 P_ROW		equ	P_COLUMN+4		; and from a row's end to the next row
-P_SKY		equ	P_ROW+4			; rows that may show the sky
-PICTURE		equ	P_SKY+4
+PICTURE		equ	P_ROW+4
 
 HOST		equ	$ffffa202		; status; data long at HOST+2
 HOST_DATA	equ	2
@@ -246,7 +246,7 @@ load_data				; d0 = 0, else a0 = message
 	bsr	read_file
 	lea	text_missing,a0
 	move.l	game,a1
-	cmpi.l	#"MCL3",(a1)
+	cmpi.l	#"MCL4",(a1)
 	bne.s	.bad
 	ifd	TEST
 	lea	text_config,a0
@@ -378,7 +378,13 @@ run
 	bsr	dsp_answer			; one is complete
 	tst.l	d0
 	bmi	.dead
+	move.l	d0,-(sp)
+	bsr	dsp_answer
+	lsl.l	#8,d0
+	asr.l	#8,d0
+	move.l	d0,sky_edge
 	bsr	record_stop
+	move.l	(sp)+,d0
 	bsr	take
 	ifd	TEST
 	bsr	time
@@ -396,6 +402,10 @@ run
 	bsr	time
 	move.l	d0,mark_time
 	endc
+	move.l	game,a0
+	move.l	take_view,a1
+	move.l	draw_page,a2
+	bsr	things_ready
 	bsr	fill_sky
 	ifd	TEST
 	bsr	time
@@ -410,9 +420,6 @@ run
 	ori.w	#$0900,d0			; and empty at first: the DMA writes past it
 	movec	d0,cacr
 	move.l	game,a0
-	move.l	take_view,a1
-	move.l	draw_page,a2
-	bsr	things_ready
 	bsr	draw_pairs
 	movec	cacr,d0
 	bclr	#8,d0
@@ -645,30 +652,6 @@ make_numbers
 	move.l	d0,(a1)+
 	move.l	Q_COLUMN(a4),(a1)+
 	move.l	Q_COLUMN+4(a4),(a1)+
-	move.l	(a5,d6.l*4),d1			; how far down the sky may be seen
-	bpl.s	.right
-	neg.l	d1
-.right	move.l	d1,d0
-	mulu.l	#55,d0
-	lsr.l	#8,d0
-	addi.l	#207<<8,d0
-	mulu.l	eye_z-eye(a0),d0
-	divu.l	#18*256,d0
-	lsr.l	#1,d1
-	add.l	d1,d0
-	move.l	eye_pitch-eye(a0),d1
-	lsl.l	#8,d1
-	sub.l	d1,d0
-	lsl.l	#8,d0
-	divs.l	512*4(a5,d6.l*4),d0
-	addi.l	#VIEW/2+4,d0
-	bpl.s	.some_sky
-	moveq	#0,d0
-.some_sky
-	cmpi.l	#VIEW,d0
-	ble.s	.sky
-	move.l	#VIEW,d0
-.sky	move.l	d0,(a1)+
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 .waves						; d1 + 1 from phase d2 on, d5 apart
@@ -909,7 +892,6 @@ controls
 order
 	move.l	game,a4
 	lea	numbers,a3
-	move.l	P_SKY(a3),order_sky
 	move.l	view_next,order_view
 	moveq	#0,d0
 	move.w	order_page,d0
@@ -969,14 +951,78 @@ order
 	dbra	d2,.numbers
 	rts
 
-fill_sky				; the rows that may show it
-	move.l	take_sky,d0
-	beq.s	.none
-	move.l	draw_page,a0
-	move.l	d0,d1
-	lsl.l	#8,d1
-	add.l	d1,d1
-	add.l	d1,a0				; from the bottom
+; The sky, down to a line that leans with the view, below the lowest of the ground's far corners.
+; N/A - platform replacement: the original clears its picture as a whole
+SKY_BLOCK	equ	40			; bytes at a time
+fill_sky
+	lea	now,a6
+	move.l	N_VIEW(a6),a0
+	move.l	S_EYE+6*4(a0),d0		; pitch
+	lsl.l	#8,d0
+	add.l	d0,d0
+	add.l	sky_edge,d0
+	cmpi.l	#400*512,d0
+	ble.s	.not_above
+	move.l	#400*512,d0
+.not_above
+	cmpi.l	#-400*512,d0
+	bge.s	.not_below
+	move.l	#-400*512,d0
+.not_below
+	lsl.l	#8,d0
+	move.l	N_ROLL_COS(a6),d1
+	asr.l	#8,d1
+	divs.l	d1,d0
+	move.l	#(VIEW/2+2)*512,d2		; d2 = its row in the middle of the view << 16
+	sub.l	d0,d2
+	lsl.l	#7,d2
+	moveq	#0,d0				; d0 = rows from the middle to a side << 16
+	moveq	#0,d1				; d1 = 65536 / its slope << 16
+	move.l	N_SLANT(a6),d3
+	cmpi.l	#256,d3
+	bhs.s	.leans
+	addi.l	#$10000,d2			; as good as level
+	bra.s	.level
+.leans	move.l	d3,d0
+	lsl.l	#7,d0
+	moveq	#1,d4
+	divu.l	d3,d4:d1
+.level	move.l	d1,sky_step
+	move.l	d2,d7				; d7 = rows of sky all the way
+	sub.l	d0,d7
+	bpl.s	.some
+	moveq	#-1,d7
+.some	clr.w	d7
+	swap	d7
+	addq.w	#1,d7
+	add.l	d2,d0				; d0 = rows of sky, all or a part
+	ble	.none
+	addi.l	#$ffff,d0
+	clr.w	d0
+	swap	d0
+	cmpi.w	#VIEW,d0
+	ble.s	.rows
+	move.w	#VIEW,d0
+.rows	cmp.w	d0,d7
+	ble.s	.whole_rows
+	move.w	d0,d7
+.whole_rows
+	sub.w	d7,d0
+	move.w	d0,-(sp)			; the others
+	moveq	#0,d3				; how far it goes in the first of these << 16
+	move.w	d7,d3
+	swap	d3
+	sub.l	d3,d2
+	muls.l	d1,d1:d2
+	move.w	d1,d2
+	swap	d2
+	addi.l	#(WIDTH/2)<<16,d2
+	move.l	d2,-(sp)
+	move.l	draw_page,a5
+	move.l	d7,d0
+	lsl.l	#8,d0
+	add.l	d0,d0
+	add.l	d0,a5
 	move.l	game,a1
 	move.l	D_SKY(a1),d1
 	move.l	d1,d2
@@ -984,19 +1030,83 @@ fill_sky				; the rows that may show it
 	move.l	d1,d4
 	move.l	d1,d5
 	move.l	d1,d6
-	move.l	d1,d7
 	move.l	d1,a1
 	move.l	d1,a2
 	move.l	d1,a3
 	move.l	d1,a4
+	tst.b	N_LEFT(a6)
+	sne	d0
 	move.l	d1,a6
+	move.w	d7,-(sp)			; the whole rows, from the last one up
+	beq.s	.no_whole
+	move.l	a5,a0
+	move.b	d0,-(sp)
+	move.w	2(sp),d0
 	subq.w	#1,d0
+	move.l	d1,d7
 .row	rept	10				; 480 bytes
 	movem.l	d1-d7/a1-a4/a6,-(a0)
 	endr
 	movem.l	d1-d7/a1,-(a0)			; and 32
 	dbra	d0,.row
-.none	rts
+	move.b	(sp)+,d0
+.no_whole
+	addq.l	#2,sp
+	move.l	d1,d7
+	move.l	(sp)+,d1			; what is left of a row, << 16
+	tst.w	(sp)
+	beq.s	.done
+	tst.b	d0
+	beq.s	.on_the_left
+.on_the_right
+	move.l	d1,d2
+	swap	d2
+	sub.l	sky_step,d1
+	move.l	sky_part(pc,d2.w*4),d2
+	lea	LINE_BYTES(a5),a5
+	move.l	a5,a0
+	jsr	sky_blocks(pc,d2.w)
+	subq.w	#1,(sp)
+	bne.s	.on_the_right
+.done	addq.l	#2,sp
+.none	lea	HOST.w,a5
+	rts
+.on_the_left
+	move.l	d1,d2
+	swap	d2
+	sub.l	sky_step,d1
+	move.l	sky_part(pc,d2.w*4),d2
+	move.l	a5,a0
+	swap	d2
+	add.w	d2,a0
+	swap	d2
+	lea	LINE_BYTES(a5),a5
+	jsr	sky_blocks(pc,d2.w)
+	subq.w	#1,(sp)
+	bne.s	.on_the_left
+	bra.s	.done
+
+sky_blocks					; down from a0, all of a row or its last blocks
+	movem.l	d3-d7/a1-a3,-(a0)
+	rept	LINE_BYTES/SKY_BLOCK
+	movem.l	d3-d7/a1-a4/a6,-(a0)
+	endr
+	rts
+	; for -1 to WIDTH pixels: bytes, and where to begin in sky_blocks
+SKY_PART macro
+	ifgt	(\1)-LINE_BYTES/SKY_BLOCK
+	dc.w	LINE_BYTES,0
+	else
+	dc.w	(\1)*SKY_BLOCK,4*(1+LINE_BYTES/SKY_BLOCK-(\1))
+	endc
+	endm
+	SKY_PART 0
+sky_part
+PIXELS_OF_SKY	set	0
+	rept	WIDTH+2
+	SKY_PART (PIXELS_OF_SKY+1+SKY_BLOCK/2-1)/(SKY_BLOCK/2)
+PIXELS_OF_SKY	set	PIXELS_OF_SKY+1
+	endr
 
 ; What the DSP has sent, from the second unit on.  A command's first word is a distance
 ; from .even, its second one the pixel or the palette.  All of it fits into the instruction
@@ -1090,7 +1200,6 @@ take
 	move.l	order_code,a0
 	move.l	a0,draw_code
 	move.l	order_base,draw_page
-	move.l	order_sky,take_sky
 	move.l	order_view,take_view
 	add.l	d0,units
 	st	draw_bad
@@ -1459,8 +1568,8 @@ part		ds.l	1			; and how long ago for the last picture
 mouse_x		ds.w	1
 mouse_y		ds.w	1
 old_mouse	ds.l	1
-order_sky	ds.l	1			; rows of sky of the picture on order,
-take_sky	ds.l	1			; and of the one that is drawn
+sky_edge	ds.l	1			; no sky below this: pixels * 512 before pitch and roll
+sky_step	ds.l	1			; pixels a row that its edge moves << 16
 game		ds.l	1
 	ifd	TEST
 start_time	ds.l	1

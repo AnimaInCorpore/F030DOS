@@ -100,18 +100,8 @@ def shot(path, at):
 
 
 def left_out(job):
-    """Pixels nothing drew: with the model's ground all around, or below the rows that the sky fills.
-    A cell just at the limit of 20 cells may be missing, as the DSP's numbers are finer than the model's."""
-    path, at, eye = job
-    got, holes = shot(path, at), 0
-    sky = struct.unpack(">I", data.picture(LEVEL, eye)[-4:])[0]
-    ground = land.draw(LEVEL, eye, lambda *p: True, False, (5120 - 4) ** 2)
-    for i, c in enumerate(got):
-        if c == MARK:
-            y, x = divmod(i, W)
-            holes += y >= sky or ground[i] and all(ground[b * W + a] for a in (x - 1, x, x + 1) for b in (y - 1, y, y + 1)
-                                                   if 0 <= a < W and 0 <= b < H)
-    return holes
+    """Pixels that neither the sky nor anything else has covered."""
+    return shot(*job[:2]).count(MARK)
 
 
 def darker(c, light):
@@ -160,11 +150,12 @@ def compare(job):
     """Pixels of the ground unlike the model, and those that neither the texel beside it, nor one light row more or
     less, nor the next pixel explains; pixels of things, those that are not exactly the model's, and those that the next
     pixel does not explain either (the ground of a nearer cell begins a pixel earlier or later); the same of shadows, which
-    may also lie on the ground of the next pixel."""
+    may also lie on the ground of the next pixel; pixels where far trees and their shadows are not drawn as by the original."""
     path, at, eye = job
-    got, r = shot(path, at), [0] * 9
-    want = land.draw(LEVEL, eye, lambda *p: p, None, things=lambda out, cell, kind: THINGS.draw(
-        out, eye, cell, kind, thing, lambda p, light: ("shadow", p, light)))
+    got, r = shot(path, at), [0] * 10
+    want, original = (land.draw(LEVEL, eye, lambda *p: p, None, things=lambda out, cell, kind: THINGS.draw(
+        out, eye, cell, kind, thing, lambda p, light: ("shadow", p, light), small)) for small in (True, False))
+    r[9] = sum(a != b for a, b in zip(want, original))
     for i, c in enumerate(got):
         e = want[i]
         y, x = divmod(i, W)
@@ -228,13 +219,15 @@ def check(args):
         got = pool.map(compare, jobs, 1)
     lost = sum(r["errors"] for r in runs)
     worst = max(range(len(got)), key=lambda i: got[i][2])
-    t = [sum(g[i] for g in got) for i in range(9)]
+    t = [sum(g[i] for g in got) for i in range(10)]
     print("%d pictures, %d lost units, %d pixels left out; %d compared: %.2f%% of the ground unlike the model, %.3f%% not "
           "explained by the texel, light row or pixel beside it, worst picture %d with %.2f%%"
           % (count, lost, sum(holes), len(jobs), 100 * t[1] / t[0], 100 * t[2] / t[0], worst * args.every, 100 * got[worst][2] / (W * H)))
     print("things: %d pixels, %d not the model's, %d of them not explained by the pixel beside it; shadows: %d pixels, "
           "%d darker or brighter than the ground allows, %d not explained"
-          % tuple(t[3:]))
+          % tuple(t[3:9]))
+    print("far trees: %d pixels, %.2f%% of all, are not what the original's way of drawing them gives when the view leans"
+          % (t[9], 100 * t[9] / (len(jobs) * W * H)))
     if any(holes):
         print("pixels left out in pictures", [i for i, k in enumerate(holes) if k][:20])
     if lost or any(holes):

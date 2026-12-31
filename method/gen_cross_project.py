@@ -1596,6 +1596,14 @@ disagree by construction. *(CMN, 2026-10-07.)*
   loop cost 1,000 clocks a row before the first pixel. Working out all rows first, 16 bytes each into a list, then drawing the list, took 340: each loop
   stays in the cache and keeps its values in registers. First and last pixel that is not clear, stored in front of each row's pixels, let one
   pointer walk both. Hatari's profiler with its count of cache misses showed it; the instructions alone do not. Hatari only. Evidence: MC `FEASIBILITY.md`.
+- **Pictures ready in every size pay where many things share a few pictures.** Magic Carpet's woods are two pictures of 122x103 pixels. Both in all 40 sizes
+  from 9 to 48 pixels high, each with its shadow, only between the first and last pixel of a row that is not clear, take 115 KB in 16-bit colours. A row then costs 110
+  instead of 340 clocks and a pixel 34 instead of 50, and thing and shadow are placed once: 8.6 instead of 5.7 pictures a second in the woods. Sizes are whole pixels, so a level view
+  loses nothing. Measure by size first: three quarters of the things were at most 24 pixels high, and what is hidden as a whole was 1 %. Hatari only.
+  Evidence: MC `src/things.s` `thing_small`, `bench/data.py` `small`, `FEASIBILITY.md`.
+- **Give a shortcut its own model in the test, not a tolerance.** Those trees no longer match the original's pixels while the view leans. Counted against the
+  original, 37 % of the things' pixels were wrong and nothing could be concluded; against a model of the shortcut 1.6 % were, nearly all in views that lean by more than 30 degrees, where a
+  sine did not fit into 16 bits. Count the shortcut's difference from the original apart. Evidence: MC `bench/things.py` `Things.far`, `bench/run.py`.
 - **A sender that cannot test for the end must be watched where nothing is written, too.** Magic Carpet's DSP program looked at its transmit ring once
   a row of pixels; two of 900 pictures with little ground in view lost units, as many cells without pixels passed between two looks. Bound the
   time between looks, not the output, and have the test compare units sent and received.

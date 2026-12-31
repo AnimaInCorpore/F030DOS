@@ -6,6 +6,7 @@ Left out: the ways of mixing with the ground (Things.mixed says for which kinds)
 
 A thing is (flags, next, previous, x, y, z, kind, direction, step): what record_flight.py keeps of each.
 """
+import collections
 import os
 import struct
 import sys
@@ -15,6 +16,7 @@ import land
 THINGS, KINDS, KIND, ROOM = 0x7463, 0x25e678, 14, 0xa4         # in the state; the kinds of pictures
 WAYS5, WAYS3, BARE = 0x25af54, 0x25af64, 0x25a930       # BARE: types of ground without shadows
 HIDDEN, NEAREST = 0x21, 0x40
+MANY, SMALL = 30, 48                    # far trees: things of a kind that make it worth while, and the largest size
 UPRIGHT = {0x15} | set(range(0x16, 0x25))
 
 
@@ -81,6 +83,7 @@ class Things:
         m = level.memory
         self.kinds = [struct.unpack_from("<HIHHBBBB", m, KINDS - land.LOW + KIND * k) for k in range(400)]
         self.ways5, self.ways3, self.bare = (m[a - land.LOW:a - land.LOW + n] for a, n in ((WAYS5, 16), (WAYS3, 16), (BARE, 256)))
+        self.small = ()
         self.list, self.steps = [], {}          # of the films: picture -> step, 0 if it is not there
 
     def start(self):
@@ -98,6 +101,7 @@ class Things:
         for n, t in enumerate(things):
             if n and t[0] & 4 and not t[2]:
                 self.first[(t[4] >> 8) << 8 | t[3] >> 8] = n
+        self.small = self.many()
 
     def look(self, thing, eye):
         """Number of the picture and whether it is mirrored: from where the thing is seen."""
@@ -117,6 +121,11 @@ class Things:
 
     def mixed(self, thing):
         return self.kinds[thing[6]][4] not in (0, 1)
+
+    def many(self):
+        """The kinds that the level has many of, always with the same picture: trees."""
+        kinds = collections.Counter(t[6] for t in self.list if t[0] & 4 and not t[0] & HIDDEN)
+        return [k for k, n in sorted(kinds.items()) if n >= MANY and self.kinds[k][6] in (0, 1)]
 
     def ground(self, x, y):
         """Height of the ground at a place, on the triangle that is drawn there (0x24ae00)."""
@@ -198,9 +207,34 @@ class Things:
                     line.append((((count - 1 - r if upright is None else r) * down >> 16) * w + (u + c * across >> 16), y, x0 + c))
             yield line
 
-    def draw(self, out, eye, cell, ground, colour, darker):
+    def far(self, thing, eye, shadow):
+        """A far tree or its shadow as ../src/things.s, thing_small, draws it: rows as from rows (), and its light row; or
+        None.  Not the original's way: the picture keeps the rows and columns that it has in a level view, and is
+        placed by its foot.  In a level view it comes to the same."""
+        placed = self.placed(thing, eye)
+        if thing[6] not in self.small or not placed or self.ground(thing[3], thing[4]) != thing[5] or placed[6] - 1 > SMALL:
+            return None
+        number, _, _, X, Y, wide, high, light = placed
+        w, h, _ = self.picture(number)
+        roll = eye["roll"] & 0x7ff
+        sr, cr = self.level.sine[roll], self.level.sine[roll + 512]
+        tan, step, way = (abs(sr) << 8) // (cr >> 8), sr * cr >> 16, 1 if sr <= 0 else -1
+        top = Y - (X * (tan >> 1) * way * 2 >> 16)
+        if shadow:
+            wide, high, light = wide - 1, high - 1 >> 2, 32 + (light >> 2)
+            x0 = X - (wide >> 1) << 16
+        else:
+            top, x0 = top - high, (X - (wide >> 1) << 16) - high * step
+        across, down, rows = (w << 16) // wide, (h << 16) // high, []
+        for r in range(high):
+            x, at = x0 + r * step >> 16, ((high - 1 - r if shadow else r) * down >> 16) * w
+            line = [(at + (c * across >> 16), top + r + way * ((x + c) * tan >> 16), x + c) for c in range(max(0, -x), min(wide, eye["w"] - x))]
+            rows.append([p for p in line if 0 <= p[1] < eye["h"]])
+        return rows, light
+
+    def draw(self, out, eye, cell, ground, colour, darker, small=False):
         """The things of a cell on ground of a type, each after its shadow: colour(number in the palette, light row),
-        darker(what is there, light row)."""
+        darker(what is there, light row).  small: the far trees as things.s has them."""
         n, w = self.first.get(cell, 0), eye["w"]
         while n:
             for shadow in (False,) if self.bare[ground] else (True, False):
@@ -208,7 +242,8 @@ class Things:
                 if placed:
                     film, light = self.picture(placed[0])[2], placed[7]
                     picture = film[self.steps.get(placed[0], 0) % len(film)]
-                    for line in self.rows(placed, eye):
+                    lines = small and self.far(self.list[n], eye, shadow)
+                    for line in lines[0] if lines else self.rows(placed, eye):
                         for at, y, x in line:
                             if picture[at]:
                                 p = y * w + x

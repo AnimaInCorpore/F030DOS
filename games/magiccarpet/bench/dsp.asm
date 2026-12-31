@@ -24,7 +24,8 @@
 ;   1 LOADX addr,count,words    2 LOADY addr,count,words
 ;   3 PICTURE  15 numbers, waves (40 + 21), 840 corners, far row first, and for 20 rows
 ;              of cells two words with a bit a cell, from the left: something stands there
-;              the commands over the SSI, then -> its units, FLUSH not counted
+;              the commands over the SSI, then -> its units, FLUSH not counted, and how far
+;              up the ground reaches at least (lowest), pixels * 512 before pitch and roll
 ;   4 IDLE     the same without sending, to time the DSP by itself
 ;   5 INIT     once, when the program is there as a whole
 ;
@@ -85,6 +86,9 @@ FLUSH		equ	33
 WIDE		equ	256
 HIGH		equ	200
 SCALE		equ	162		; sqrt (WIDE^2 + HIGH^2) / 2, as the original
+EDGE		equ	$287000		; 18 cells: the outermost corners of the ground that is
+					; drawn are farther, at 20 or at the sides of the grid
+BESIDE		equ	192*512		; half the view's diagonal, and to the next corner
 LIMIT		equ	$020000		; change of light a piece may have,
 KEEP		equ	$020000		; and how far off loaded colours may be
 
@@ -195,6 +199,8 @@ stepu		ds	1
 stepv		ds	1
 standp		ds	1		; the row's cells with things,
 rowkey		ds	1		; 40 * row << 8
+lowest		ds	1		; of the far corners in the view, how far up,
+keepl		ds	1
 
 		org	y:$80
 raws		ds	4
@@ -590,6 +596,8 @@ _s
 		move	#>1,x0
 		move	x1,y:<lsent
 		move	x0,y:<total		; the padding
+		move	#>$7fffff,x0
+		move	x0,x:lowest
 		move	#>XRING,r3
 		move	r3,r7
 		move	r3,y:<mark
@@ -706,6 +714,8 @@ _drain		move	r7,a
 _last		jclr	#6,x:<<M_SR,_last
 _answer		jclr	#1,x:<<M_HSR,_answer
 		movep	x1,x:<<M_HTX
+_answer2	jclr	#1,x:<<M_HSR,_answer2
+		movep	x:lowest,x:<<M_HTX
 		jmp	main
 
 ; =============================================================================
@@ -784,6 +794,9 @@ _still
 		move	#>$1c2000,x1		; 15 cells
 		cmp	x1,b	#>$2d2000,a	; 19
 		jle	_near
+		move	#>EDGE,x1
+		cmp	x1,b
+		jsge	far_edge
 		sub	b,a	#>$787878,y0	; 1 / the difference / 8
 		jle	_fogged
 		move	a1,x1
@@ -844,6 +857,24 @@ _cull
 _next		nop
 _corner
 		move	r0,x:mapp
+		rts
+
+; Where the ground ends: no sky is seen below the lowest of its outermost corners.
+; Keeps x0, y1, a, b.  Target artefact, for land.s, fill_sky
+far_edge
+		move	x0,x:keepl
+		move	x:vx0,x1
+		move	x:q,y0
+		mpy	x1,y0,a	#>BESIDE,x0
+		abs	a	x:hh,x1
+		cmp	x0,a	x:lowest,x0
+		jgt	_no
+		mpy	x1,y0,a
+		cmp	x0,a
+		jge	_no
+		move	a,x:lowest
+_no		move	x:keepl,x0
+		move	#>$2d2000,a
 		rts
 
 ; =============================================================================

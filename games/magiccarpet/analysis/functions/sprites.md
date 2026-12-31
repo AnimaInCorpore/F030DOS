@@ -5,7 +5,7 @@ started with `CARPET.EXE -custom -level N`. In the original these are pictures t
 
 | Status | Functions |
 |---|---|
-| **Verified** in the Python model against DOS, and on the 68030 (in Hatari) against the model | `1c600` (kinds without mixing), `1ad60` (the two slopes a carpet can have, and upright), `18580` (its result), the cells' turn in `19050` |
+| **Verified** in the Python model against DOS, and on the 68030 (in Hatari) against the model | `1c600` (kinds without mixing), `1ad60` (the two slopes a carpet can have, and upright; far trees are drawn differently on purpose), `18580` (its result), the cells' turn in `19050` |
 | **Verified** in the model only | `3be50`, `3c9f0`, `40dfd`, `40e88`, `40f71`: the films inside the pictures |
 | **Missing** | a JavaScript reference; what the things do (`2dce0`); mixing with the ground |
 
@@ -50,12 +50,16 @@ which is 87 to 93 % in these pictures ([landscape.md](../landscape.md)).
 | Level | Pixels of things | Not the model's | Of them not beside an edge | Shadows | Not a shadow of the ground there, or beside it |
 |---|---:|---:|---:|---:|---:|
 | 1 | 25,306 | 81 | 27 | 3,523 | 20 |
-| 2 | 25,504 | 70 | 12 | 3,175 | 22 |
-| 5 | 178,461 | 132 | 54 | 20,275 | 249 |
+| 2 | 25,854 | 79 | 13 | 3,155 | 13 |
+| 5 | 181,137 | 182 | 73 | 20,132 | 228 |
 | 9 | 626 | 13 | 0 | 44 | 0 |
 
 Those I looked at lie where a nearer hill begins a pixel earlier or later than in the model and covers the thing, or does not: a known
 difference of the ground. Nothing has run on a physical Falcon.
+
+Here the model draws **far trees as the 68030 does** (`Things.far`), not as the original. The check also counts where the two ways differ: 16,340
+pixels on level 2 and 98,830 on level 5, 0.4 and 2.6 % of the 75 pictures; none on level 1, where only three such trees are in view, all with a level view, and none on level 9, which has none. In the two pictures of level 5
+with a level view all 9,328 pixels of things are the original's.
 
 ## State
 
@@ -105,6 +109,12 @@ foot moves by a quarter of width + height with the roll.
 
 68030 `thing_place`, `thing_rows`, `thing_pixels`; Python `Things.rows`. Rounding: the products are shifted first and negated then.
 
+**Far trees** go another way on the Falcon (`thing_small`; Python `Things.far`, `data.py` `small`): things of a kind that the level has 30 or more of, always with the
+same picture, that stand on the ground and are at most 48 pixels high. Their pictures and shadows are ready in all sizes, with the pixels
+that the original takes for a level view. When the view leans by an angle a, the original gives a picture height / cos a rows and width * cos a columns;
+the ready one keeps height and width, so it is wider and shorter by that factor, 4.5 % at the 17 degrees of the test flight. Its foot lies where the
+original's does. Leaning rows and columns are the same.
+
 ## 18580
 
 Makes a table of the screen's lines for the slope before each picture. The table's entries are x * slope >> 16; the 68030 (`things_ready`) and
@@ -125,11 +135,12 @@ Python `film`. Not on the Falcon yet: see below.
 | 256x200 in true colour instead of 320x200 in 256 colours: scale 162 instead of 188 | intended |
 | a colour of the light table is converted once, 33 rows of 256; no colours are lost with things | intended |
 | shadow: (32 - light / 4) / 32 of red, green and blue instead of the table's nearest colour | intended, the factor is at most 1/64 off the table's best |
+| far trees, up to 48 pixels high, come from pictures made ready in all sizes; no difference in a level view, else 1 / cosine of the roll wider and shorter | intended, for speed: 8.6 instead of 5.7 pictures a second in the woods of level 5 |
 | films stand at their first step | **missing**: all steps would take 0.8 to 1 MB, and memory is full |
 | things stand where they are when the level starts; none moves, comes or goes | **missing**, waits for `2dce0` |
 | kinds that mix with the ground (+ a above 1) | **missing**; levels 1, 2, 5 and 9 have none, `data.py` stops at one |
 | the other six slopes in `1ad60` | none is reached by a carpet |
-| choice of picture, place, size, order, clear pixels | none |
+| choice of picture, place, size, order, clear pixels | none, but for the far trees |
 
 ## Open
 
