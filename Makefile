@@ -32,7 +32,7 @@ OUTER_PATH := $(subst $(PYBIN):,,$(PATH))
 export PATH := $(PYBIN):$(PATH)
 
 .PHONY: list pybin check status release comanche comanche060 f29 por wc1 uw2 descent \
-	run-comanche run-f29 run-por run-wc1 run-uw2 run-descent
+	descent-flight run-comanche run-f29 run-por run-wc1 run-uw2 run-descent run-descent-flight
 
 list:
 	@echo "comanche  make comanche   -> games/comanche/release/comanche.tos  (needs your install in games/comanche/assets/)"
@@ -42,6 +42,7 @@ list:
 	@echo "wc1       make wc1        -> games/wc1/release/wc1.tos            (WC1DATA: make -C games/wc1 data)"
 	@echo "uw2       make uw2        -> games/uw2/build/falcon/uw2-falcon-smoke.tos (presenter smoke harness)"
 	@echo "descent   make descent    -> games/descent/build/disk/BENCH.TOS + build/logic/falcon/LOGIC.TOS (feasibility study; needs your disc image and the released source)"
+	@echo "descent   make descent-flight -> games/descent/build/flight/disk/FLIGHT.TOS + FLIGHT.DAT (level 1 to fly in; needs your disc image and ../F030TREX)"
 	@echo "tie       cd games/tie && python translate/falcon.py build -> build/falcon/game/hd/C/TIEF030.PRG, TIEF030.DAT (the game; from the player's files, not to be published)"
 	@echo "          and python work/falcon_film.py build -> build/falcon/build-vga/C/TIE.TOS (opening, registration, menu and Tech Room written by hand)"
 	@echo "pg        cd games/pg && python translate/falcon.py build -> build/falcon/game/C/PG/EXE/PGF030.PRG, PGF030.DAT (the game; from the player's files, not to be published)"
@@ -86,6 +87,10 @@ descent:
 	$(MAKE) -C games/descent/logic all ARCADE=$(ARCADE)
 run-descent:
 	$(MAKE) -C games/descent/bench show ARCADE=$(ARCADE)
+descent-flight:
+	$(MAKE) -C games/descent/flight all ARCADE=$(ARCADE)
+run-descent-flight:
+	$(MAKE) -C games/descent/flight show ARCADE=$(ARCADE)
 
 check:
 	python3 tools/publication.py check

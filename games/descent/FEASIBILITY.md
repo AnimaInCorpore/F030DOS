@@ -30,6 +30,13 @@ a picture, would come on top here, too:
 - 128x120, every pixel doubled: 7.6; the four later levels 4.2 to 6.3
 - 256x200 in the four later levels: 3.3 to 4.6
 
+A renderer of another kind was tried on 2026-12-31: the DSP writes the code that draws
+the picture. By itself it is a little slower, with finer light, but it leaves the 68030 half of
+its time, so level 1 with a stand-in for logic and light runs at **6.8 pictures a second instead
+of 5.1** (7.5 with light as coarse as today's). It
+has 14 colours a texture and a part of the level so far (see "Code for the 68030 written by
+the DSP").
+
 Below 5 pictures a second the original does not skip time but runs in slow motion:
 it counts at most 1/5 s a picture. At 256x200 level 1 would run about 5 % too slowly on
 average. The small picture is fast enough clearly in levels 1 and 15, barely in 7 and 24,
@@ -422,6 +429,61 @@ The route is the one F030TREX uses.
   tried it. Not so with shaded textures: their stream is 56 KB a picture at 256x200,
   65 KB at 256x240.
 
+### Code for the 68030 written by the DSP
+
+*2026-12-31.* F030TREX's torus demo draws with 68030 code that the DSP makes for each picture
+(`OPTIMIZATION.md` 3.22 and 3.23 there). `flight/` does it with level 1: a small demo to
+[fly in](flight/README.md). The textures lie in the DSP's memory with 14 colours each, which the
+68030 has in registers; a pixel is one `move.w Rn,(a6)+`. The 68030 reads no texels.
+
+The same 300 pictures of the calm fly-through at 256x200, the same Hatari (F030Arcade
+`6754f703`), 16 MHz, RGB, 4 MB for the new renderer and 14 MB for today's:
+
+| | ms a picture | Pictures a second | 68030 drawing | Waiting for the DSP | Slowest |
+|---|---:|---:|---:|---:|---:|
+| Today: shaded textures ahead, pairs | 131.6 | 7.60 | 123.2 | 2.1 | 177 |
+| Code from the DSP, light every 16 pixels | 128.3 | 7.79 | 61.5 | 66.5 | 163 |
+| **Code from the DSP, finer light** | **144.0** | **6.95** | **60.9** | **82.7** | 188 |
+| the DSP by itself, nothing sent | 121.3 | | | | 149 |
+| Today, with 66 ms for logic and light (*added up*) | 198 | 5.1 | | | |
+| Code from the DSP, light every 16 pixels, with 66 ms of waiting | 133.5 | 7.49 | 61.5 | 5.7 | 168 |
+| **Code from the DSP, finer light, with 66 ms of waiting** | **146.9** | **6.81** | 60.9 | 19.6 | 192 |
+
+On VGA the new renderer takes 154.8 ms, 158.9 with the 66 ms; today's was not timed there.
+
+- **Light every 16 pixels was too coarse to fly with.** Where a wall's light changes by several
+  levels in 16 pixels, it had stripes, as today's renderer has. Now 63 % of the pixels lie in
+  pieces of 16 that change by a level at most and are lit as a whole; 18 % in pieces of up to two
+  levels, lit in halves; and 19 % in steeper ones, where each pair of pixels has its own light
+  and `move.w d16(sp),(a6)+` takes the colour straight from the palette in memory. That needs two
+  units instead of one, but no palette in registers. It costs 16 ms a picture, 13 with the 66 ms.
+  Palettes for every 4 pixels cost 25 ms. Other limits than one and two levels changed the time
+  by 2 ms at most.
+- **By itself it is 9 % slower than today's,** with one light for 16 pixels 3 % faster. A picture is
+  53,600 units of 16 bits, 107 ms on the link at 2 us each. Far cells keep the DSP busy and near
+  walls the link, one after the other, so the picture takes longer than either. A ring four times
+  as large saved 2 % before the light was finer.
+- **With the game it gains a third,** because the 68030 draws in half the time and has the
+  rest for the logic while the DSP makes the next picture. The 66 ms are 59 of logic and
+  7 of light, as measured above, but here the 68030 only reads the clock for that long. *Not
+  measured:* the logic's own use of the bus beside the DMA, and moving light, which has to be
+  sent to the DSP. The played level is harder to draw than this way, too: today it takes 206 ms, not 198.
+- **The picture is no worse.** Against the reference in the game's own colours, 38 pictures: rms
+  error 6.4 of 255 instead of 10.2, and 0.4 % of the pixels off by more than 48 instead of 1.1 %. The
+  14 colours alone cost 2.2 on average, 7.3 in the worst texture. The new loop also takes the light
+  in the middle of a piece and not at its start, which today's could do as well.
+- **It loads 1,880 palettes a picture;** at 186 clocks (F030TREX's figure) that is 22 ms of the
+  68030's time. With 2,240 for light every 16 pixels, drawing every other row backwards would have
+  saved 22 % of them, loading only the registers that change 13 % of the registers. Both were counted,
+  not built.
+- **The DSP's memory is the limit.** Level 1 has 89 textures and 285 cells; there is room for 32
+  textures and 83 cells. A whole level needs textures and cells to be exchanged on the way. One
+  texture is 704 words. *Not tried.* Robots and shots would have to be drawn by the 68030 as
+  before, or bring textures of their own.
+- **Confidence:** as for the DMA above, and lower. A lost unit is a wrong instruction; the program
+  checks for it before it runs a picture, and none was lost in Hatari. The emulator lets the DMA in only
+  between two instructions, which holds the link up during each palette; a Falcon may be faster there.
+
 ### Against the earlier estimate
 
 The estimate assumed 2.75 to 3.5 us a pixel. The upper figure is met with light
@@ -566,6 +628,13 @@ The benchmark (see `bench/README.md`):
 make -C bench check   # every picture without holes, some against a reference,
                       # by host port, by DMA and from shaded textures
 make -C bench run     # the timing table
+```
+
+The code from the DSP (see `flight/README.md`):
+
+```sh
+make -C flight check  # 700 places against a reference, and random flights
+make -C flight time
 ```
 
 The game logic (see `logic/README.md`; needs the released source in

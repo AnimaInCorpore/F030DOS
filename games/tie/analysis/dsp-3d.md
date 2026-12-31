@@ -1,7 +1,8 @@
 # What the DSP can do for the 3D view
 
-2026-12-30, with the figures of [recorded flights](renderer.md#in-flight) since the same day. The flight has no Falcon code yet; the
-Tech Room's ships do, first [on the 68030 alone](#what-the-68030-does-alone), now [on the DSP](#what-the-dsp-does-in-the-tech-room). Three kinds of statement are kept apart:
+2026-12-30, with the figures of [recorded flights](renderer.md#in-flight) since the same day; 2026-12-31 the flight's own program. The
+Tech Room's ships were first drawn [on the 68030 alone](#what-the-68030-does-alone), then [on the DSP](#what-the-dsp-does-in-the-tech-room); now it
+draws the flight's view in the game, [in 256 colours](#scene). There is also [a trial in 16-bit colours](#the-trial-in-16-bit-colours), without the game round it. Three kinds of statement are kept apart:
 **measured** (by a script here or by a sibling port, in Hatari unless a real Falcon is named), **read** (from the
 DOS code, [renderer.md](renderer.md)) and **inferred**.
 
@@ -152,6 +153,106 @@ If a picture does not fit, it is made in two or three parts from the same list; 
 not sent (−21 ms; 42 % of what was sent was never seen); the stars on the DSP (−11); the turned pictures expand a line once, then walk it (−7); flat pictures and
 empty space line by line while the DSP makes the next (−1).
 
+### The trial in 16-bit colours
+
+**A second version of the flight's view**, made on the same day without knowing of the one above: `src/target/falcon/flight/`, `work/flight16_dsp.py`, `work/falcon_flight16.py`. **The game uses the version
+under [Scene](#scene)**; this one is a trial with recorded states. The next three parts are about it, and what they decide counts for it alone. Its times come from another build of Hatari and
+from 266 other frames, so the two versions cannot be compared by these tables.
+
+### How the runs should come: host port or sound DMA
+
+**Measured 2026-12-31**, `work/send_trial.py` (F030Arcade's Hatari 2.6.1-devel, `6754f703`, 16 MHz, RGB, 320×200 in 16-bit colours): the runs of all
+models in frames of nine new recordings (3,318 frames flown, both pictures; `dos_flight.py check`: no pixel wrong), drawn by the 68030 in four ways. All 36 pictures are
+pixel for pixel those of the model. In ms for the 68030, the frame with the median / 95 % / most pixels of ships:
+
+| Way | fighters | large ships |
+|---|---:|---:|
+| host port, three words a run, the 68030 steps the shade | 2.5 / 4.6 / 13.9 | 3.3 / 34.6 / 41.4 |
+| **host port, one word for each piece of one shade** | 1.9 / 3.1 / 6.7 | 2.5 / 16.2 / 19.3 |
+| sound DMA, a word for two pixels, as Magic Carpet has it | 1.4 / 3.1 / 10.7 | 1.8 / 26.6 / 32.3 |
+| the same, time on the line beside it (2 µs for 16 bits) | 1.4 / 3.0 / 12.4 | 1.8 / 31.4 / 38.4 |
+| sound DMA, the pieces | 1.6 / 2.6 / 6.2 | 2.1 / 14.9 / 17.9 |
+
+- **Pieces over the host port are the way to go.** Near large ships they halve the time of stepping the shade, and pixels by sound DMA take longer both to
+  send and to draw. Sending the pieces by DMA saves the 68030 1.4 ms at most and needs the sound hardware's matrix.
+- Magic Carpet's reason for DMA is missing here: there each pixel has its own texel, here a shade lasts for many.
+- Not in it: the DSP's own work (it sent a ready list), the check of the look, erasing, sprites, stars, instruments. All four ways leave out the error that DOS carries
+  along a line, so its pattern of two shades is missing. Whether that looks right has to be judged on a picture.
+
+### What the DSP does in the flight
+
+**Measured 2026-12-31** (F030Arcade's Hatari 2.6.1-devel, `6754f703`, 16 MHz, RGB, 320×200 in 16-bit colours; never on a real Falcon):
+[`flight.asm`](../src/target/falcon/flight/flight.asm) makes a scene from the meshes to the runs, hidden surfaces and cockpit's outline included, and the 68030
+([`scene.s`](../src/target/falcon/flight/scene.s)) fills them. This is the trial with ready lists for the DSP, in the repository until `255083c`; whole frames are [in the next part](#what-the-68030-does-in-the-flight).
+It drew the 266 frames of eight recorded flights that have their own memory: every pixel is covered by what covers it in DOS, plain colours are equal, shades are at most half a shade off
+([the ledger](functions/flight.md#dsp)). In ms:
+
+| | median | 90 % | 95 % | longest | mean |
+|---|---:|---:|---:|---:|---:|
+| **from the first word to the last pixel, the whole machine** | 14.6 | 52.9 | 71.6 | 112.6 | 22.5 |
+| the DSP's part alone, when a word takes the host 34 of its clocks (`flight16_dsp.py check`) | 13.0 | | 51.6 | 80.6 | 18.4 |
+| of it the scan | 6.1 | | 34.4 | 57.8 | 10.0 |
+
+65 % of the frames take 20 ms at most, 85 % 40 ms. Near fighters the mean is 15 to 18 ms, near large ships 24 to 81.
+**Not in it:** the game, choosing the meshes and turning the objects' axes (the 68030 sent ready numbers), a mesh that is wanted for the first time, stars, turning
+sprites and planets into the back buffer, the target's small display, the instruments.
+
+- **Memory decides, not speed.** The meshes of a frame take 3,100 to 5,400 double words in the median of most flights, and 2,795 were left. Those sent again in
+  each frame were about half of the time to the scan. But the records of edges, 3,840 double words, are needed by few frames: 53 of 640 in the median. Now
+  both share one area: the 68030 says how far the records may go, a quarter more than in the frame before, and has the rest for meshes. If that is not enough the DSP
+  says so before it draws, and the frame is sent once more. 201 of the 266 frames then need no mesh again. With that, and meshes loaded in one go, the median fell from 26 to 15 ms, the mean from 33 to 22.
+- What does not fit goes through a room left over the records, one mesh after the other, while the others stay: throwing out the oldest would throw out each just before it is
+  wanted. The 13 frames with more than 40 ms to the scan all send meshes again, 8,600 to 18,200 words; without any it is 18 ms at most. Tighter meshes are the next step there: a face's corners take a
+  double word each and hold two numbers of seven bits.
+- **Waiting for each word costs 1 ms** in the mean against asking only at the beginning of a run (`-DSCENE_FAST`: 21.5 instead of 22.5; right in Hatari too). So the
+  default waits, until a real Falcon has shown that it need not.
+- No single place in the DSP's program takes more than 9 % of its time (`flight16_dsp.py profile`); there is no hot loop to unroll.
+
+**How it looks:** 16 shades a ramp, taken without DOS's error along the line, have edges that show on large ships. 16 bits allow a colour between two shades: 32 pieces a ramp instead of
+16 make 259 words of 190 in the mean frame and give an even slope. That is what the program sends.
+
+### What the 68030 does in the flight
+
+**Measured 2026-12-31** (the same Hatari and settings; never on a real Falcon): `python work/falcon_flight16.py check` gives the Falcon the game's state at the
+beginning of a frame - camera, object table, shots, crafts, the tables of the types - and the mission's models and pictures as they are in the game's files. The rest is the
+program's: objects, choice of meshes, axes, moving parts, lights, sprites, planets, order, stars. **All 266 frames are right**, by the rules of the
+[ledger](functions/flight.md#dsp), stars included. In ms, each column sorted by itself:
+
+| | median | 90 % | 95 % | longest | mean |
+|---|---:|---:|---:|---:|---:|
+| **a whole frame**, from the camera to the last star | 54.9 | 105.5 | 134.5 | 260.1 | 62.9 |
+| until the scan begins | 39.1 | 84.3 | 106.2 | 192.8 | 48.4 |
+| the scan and filling | 7.1 | 25.9 | 40.6 | 68.4 | 11.7 |
+| stars | 2.8 | 3.3 | 3.4 | 3.7 | 2.9 |
+| the 68030's part before the scan alone, without a DSP (`alone`) | 35.9 | 80.4 | 93.2 | 176.4 | 45.1 |
+
+45 % of the frames take 50 ms at most, 81 % 80 ms, 96 % 150 ms. Near fighters the mean is 51 ms, near large ships 78, in the flight with missiles 86.
+**In it, unlike in a flight:** each frame is drawn three times and the last one counts, so the DSP has the meshes that stay, and all meshes and pictures are made.
+**Not in it:** the game, the target's small display, the instruments, taking the old stars away (`stars_clear`), a mesh that is wanted for the first time.
+
+Where the time goes, mean of 213 frames of all eight recordings, Hatari's profiler, first pass included:
+
+| | ms |
+|---|---:|
+| `copy_turned`: pictures turned into the back buffer | 19.4 |
+| `scene_draw`: taking the runs and filling them, waiting for the DSP included | 12.4 |
+| `scene_load`: meshes for the DSP, waiting included | 12.4 |
+| `mesh_send`, `mesh_place`: which mesh, and where in the DSP | 8.2 |
+| `image`, `way_make`, `stretch_new`, `sprites_draw`: the pictures' edges and gaps | 4.7 |
+| `components`, `tree`, `seen`, `in_sight`: what of a model is seen, in which order | 6.4 |
+| stars | 2.9 |
+
+- **The 68030 decides now, not the DSP**, and of its work the turned pictures are the largest part: glows, explosions, nebulae. In `b4m4im` a frame's pictures have about as many runs as pixels, 1,145 and 1,130, so
+  the work is for each run and each line, not for each pixel. What helped, from 46 to 19 ms in `b4m4im`: a row's runs are read once and not for every line that repeats it; runs that end up
+  narrower than a point drop out there; a table of 16-bit colours for each picture; a line is walked once, and which stretches are painted is noted on the way instead of
+  searched for afterwards; pictures well inside the view skip all clipping.
+- **In the longest frame half of the time is turned pictures** (48 %, first pass included): `b8m6dm-ships` 140 has a group of explosions, large and one over the other. **The crowded ones have meshes that do not
+  fit:** in 23 of the 51 frames of `b13m8aw` more than 6,500 words go to the DSP, 17,800 at most; where the meshes stay it is 400 to 1,200.
+- **The stars went to the DSP**: 2.9 instead of 9.6 ms. It turns, mirrors and divides 768 places; the 68030 tests and paints the 150 to 200 that are in the view.
+- A gap for a mesh: within a frame the gaps only get smaller. So a size that found none is not looked for again: 3.5 instead of 7.5 ms.
+- Waiting for every word costs 1 ms here too (`-DSCENE_FAST`: 61.9 instead of 62.9).
+- The first complete version took 95.8 ms in the mean and 513.8 at most.
+
 ## What the siblings show
 
 | Port | Work of the DSP | Measured |
@@ -175,10 +276,11 @@ empty space line by line while the DSP makes the next (−1).
 | Transform, back faces, light, projection | DSP | multiplications; up to 1,357 vertices and 837 faces a frame. The meshes of a mission can stay in its memory if they fit (to be counted) |
 | Order | both: components by the 68030 with the BSP in the record, faces by the DSP with the BSP in the mesh | the exact test of the original (`0x1BBF4`) needs the face that is open at that pixel, its plane and two points |
 | Hidden surfaces, cockpit | DSP, front to back with a bit a pixel, the cockpit set first | proven in the chase, and it writes every pixel once like the original |
-| Spans to the 68030 | host port, {place, length, colour, step}; runs of one to four pixels as place and colours. The Tech Room sends finished groups instead, see above | a few words a span, not the pixels |
-| Flat fill | 68030 for short runs, blitter for the long ones of large ships | 5.7 against 16.6 cycles a pixel |
-| Gouraud fill | 68030, from a ramp; long runs in pieces of one shade | needs a trial: 77 % of all faces are Gouraud |
-| Stars, sprites, instruments | 68030 | dots and bitmaps |
+| Spans to the 68030 | host port, a place and then a word for each piece of one shade. The Tech Room sends finished groups instead, see above | [measured](#how-the-runs-should-come-host-port-or-sound-dma): half the time of a step a pixel near large ships |
+| Flat fill | 68030; the blitter for the long runs of large ships is not tried yet | 5.7 against 16.6 cycles a pixel |
+| Gouraud fill | DSP finds the pieces of one half shade, the 68030 fills them | the same trial, and [the look](#what-the-dsp-does-in-the-flight): 77 % of all faces are Gouraud |
+| Stars | DSP finds the places, the 68030 paints them | [measured](#what-the-68030-does-in-the-flight): 2.9 instead of 9.6 ms |
+| Sprites, planets, instruments | 68030 | bitmaps. Turned they are the largest part of its time |
 
 **Rough size (inferred, not a promise):** every recorded frame at the siblings' costs: 23.5 µs a face that shows, 2.2 µs a run,
 1.49 µs a Gouraud pixel (Underworld's, with a texel) and 0.36 µs any other (5.7 cycles), in ms, median / 95 % / most:
@@ -192,9 +294,9 @@ Not in it: stars, turning the sprites, instruments, the faces that do not show, 
 ~~"Three ships of 80 pixels and one of 160 are about 9,000 pixels and 1,200 runs … So 20 ms"~~ (2026-12-30, before the recording) assumed far more
 than a fight shows: in 95 % of the frames near fighters the ships have at most 1,574 pixels, because they are mostly farther away.
 
-## The open choice: depth of the picture
+## The depth of the picture
 
-**Closed 2026-12-31: 256 colours**, see [Scene](#scene). What was written before:
+**Closed 2026-12-31: 256 colours**, see [Scene](#scene). The [trial](#the-trial-in-16-bit-colours) had decided for 16 bits. What was written before:
 
 | | 256 colours, planar | 16-bit |
 |---|---|---|
@@ -203,16 +305,17 @@ than a fight shows: in 95 % of the frames near fighters the ships have at most 1
 | A pixel | shared by eight planes, so short runs and Gouraud need a chunky buffer and a conversion | one word |
 | In the siblings | no port fills polygons like this | all of the ports above |
 
-Recommended (inferred): **16-bit for the flight view**, 256 colours for films and menus as now. A short trial of both with the same
-span list should decide it; the reference in JavaScript stays at 256 colours in both cases.
+**The trial's decision, 2026-12-31: 16-bit for the flight view**, 256 colours for films and menus as now. The runs are filled as they come, without a conversion, and the ramps get shades
+between DOS's. The reference in JavaScript stays at 256 colours. The palette effects have still to be made again.
 
 ## Traps the siblings found
 
 - TOS keeps its DSP loader at `P:$7EA9` to `$7F40`; clear the BCR after `Dsp_ExecBoot`, or external memory has wait states.
 - Unmodified Hatari runs the DSP at twice its speed. Only the patched one counts here.
-- The route over SSI and DMA takes the sound hardware's matrix, and it does not save the copy.
+- The route over SSI and DMA takes the sound hardware's matrix, and it does not save the copy. For TIE it is not faster either, see
+  [the trial](#how-the-runs-should-come-host-port-or-sound-dma).
 - The chase keeps x of a span in a byte: 320 columns need another format.
-- The word-by-word host port without a ready test is not proven on a real Falcon; an untested read lost words in Underworld II.
+- The word-by-word host port without a ready test is not proven on a real Falcon; an untested read lost words in Underworld II. The flight's 16-bit trial asks for each word.
 
 ## Before reuse
 
@@ -227,6 +330,12 @@ F030TREX or from Underworld II's `faces.asm`.
    [functions/flight.md](functions/flight.md). Two things matter for the split: the original decides between two meshes by the faces that are
    **open at that pixel** (`0x1BBF4`), so an order made once a frame can differ from it; and pictures (glows, explosions, planets)
    go through the same hidden surfaces, as holes that show a second buffer.
-3. ~~The trial of the two depths with the recorded spans, 68030 only.~~ Not needed: 256 colours do, see [Scene](#scene).
+3. ~~The trial of the two depths with the recorded spans, 68030 only.~~ Not needed: 256 colours do, see [Scene](#scene). The trial was made all the same, `work/send_trial.py`, and led to
+   [a version in 16-bit colours](#the-trial-in-16-bit-colours).
 4. ~~The DSP program for one ship, in the Tech Room, where the 68030's version is the yardstick~~ **DONE 2026-12-30**, `src/target/falcon/film/ship.asm`, `dsp.s`,
-   [functions/tech.md](functions/tech.md#dsp): 66 of 66 ships in every frame. ~~Then for a scene: several objects, the near plane, erasing, the cockpit.~~ **DONE 2026-12-31**, [Scene](#scene).
+   [functions/tech.md](functions/tech.md#dsp): 66 of 66 ships in every frame. ~~Then for a scene: several objects, the near plane, erasing, the cockpit.~~ **DONE 2026-12-31**, [Scene](#scene). And in 16-bit colours, `src/target/falcon/flight/`,
+   [the trial](#what-the-dsp-does-in-the-flight).
+5. In the 16-bit trial: ~~the 68030's half of a frame, by the reference: objects, choice of meshes, axes, moving parts, what `flight16_dsp.mjs` does now; stars, and sprites and planets turned into the back buffer.~~ **DONE
+   2026-12-31**, [above](#what-the-68030-does-in-the-flight): the recorded frames come from the game's state alone, 54.9 ms in the median, 62.9 in the mean.
+6. There, tighter meshes. Step 5 shows that the crowded frames need them: nearly half of those of `b13m8aw` send meshes again, 6,500 to 17,800 words.
+7. There, the turned pictures, 19 of 63 ms: whether the DSP can walk the lines and the 68030 only paint, as with the stars. Not tried.

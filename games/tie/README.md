@@ -51,6 +51,10 @@ pixel and in its 256 colours: ships, bolts, explosions, planets and stars behind
 (patched Hatari `c01bdebf…`, 16 MHz, VGA), without the game's own logic and the instruments. In 640×480 it is 93 ms in the median and 174 in the mean, and 294 of 313 pictures are the same; the others differ by one pixel
 at the edge of an outline, one of them by three more. The DSP does the vertices, light, hidden surfaces and pixels.
 
+**A second version of that view, in 16-bit colours,** is a trial beside the program (`src/target/falcon/flight/`); the game does not use it. The DSP makes ships, lines, sprites and the cockpit's
+outline, every pixel where the original has it, with shades half as far apart. 266 frames of recorded flights, drawn from the game's state alone, with stars, planets and turned sprites, take 54.9 ms
+in the median, 62.9 in the mean and 260 at most (patched Hatari `6754f703`, 16 MHz, RGB; other frames than above, so not to be compared). [dsp-3d.md](analysis/dsp-3d.md#the-trial-in-16-bit-colours)
+
 Not in this program: the last two parts of the opening (the game's own logo and the credits) and the rooms behind the other doors; the whole game above has them. Ten of the
 films ask for more than the machine has and end 0.4 to 3.8 s behind DOS, with every picture ([films.md](analysis/functions/films.md#pace)). Never run on a real Falcon. Records:
 [film.md](analysis/functions/film.md), [title.md](analysis/functions/title.md), [films.md](analysis/functions/films.md), [register.md](analysis/functions/register.md), [menu.md](analysis/functions/menu.md),
@@ -80,6 +84,9 @@ python work/falcon_film.py views         every ship from random sides, against t
 python work/ship_dsp.py check            the DSP program alone, in Hatari's DSP core, against the reference
 python work/flight_dsp.py check          and the one for the flight (6 s)
 python work/falcon_flight.py check       the flight's view on the Falcon against the recorded flights (1 min)
+python work/flight16_dsp.py check        the 16-bit trial's DSP program alone, against the reference
+python work/falcon_flight16.py check     and its frames on the Falcon, from the game's state: every pixel, and how long they take
+python work/falcon_flight16.py show      the same frames one after the other in Hatari, with the game's colours; a key ends it
 python work/falcon_film.py live          all rooms with mouse and keys, against the reference
 python work/falcon_film.py pace          its times beside those of DOS; also with --scene
 ```

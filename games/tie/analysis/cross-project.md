@@ -975,6 +975,20 @@ publish sites. It is not a refutation, and reporting it as "the value is fine"
 would have retired a live bug. When the suspect value lives in a window, only a
 watchpoint or a breakpoint can be in the window with it.
 
+### Whole pictures as fixtures: count each kind of pixel
+
+Keep the program's screen together with everything it was drawn from (view, objects, animation counters), draw the same view with a model,
+and count right pixels **for each kind of thing drawn**, not for the picture. Magic Carpet's figures reached 86,466 of 86,466 that way, over four
+levels, and each step before that pointed at one hidden rule:
+
+- 15 to 20 % right for walking people only: pictures can hold a film of their own (FLC frames after the pixels), stepped once a round
+  and only if seen. A still picture in a file is no proof that nothing in it moves.
+- All shapes right, brighter colours wrong: full light bypassed the light table, whose "neutral" row is not neutral.
+- 49 wrong pixels at a statue's foot: shadows, thought to be switched off, were on.
+
+An overall figure of 90 % hides all three. Give the known differences (here the ground's rounding) their own count, so that the rest can be required to be
+exact. Evidence: MC `analysis/functions/sprites.md`, `tools/check_pictures.py`.
+
 ### The oracle can be the bug
 
 Every technique above treats the DOS oracle as the authority. It is, until a
@@ -1548,6 +1562,45 @@ disagree by construction. *(CMN, 2026-10-07.)*
   textured faces holds eight textures of 64x64 beside a synthesiser: three to a word of memory, a byte each, and two more in
   bytes that other tables leave free. Three words go in for each corner of a face and only pixels come out.
   Hatari only. Evidence: UW2 `translate/rt/falcon/faces.asm`, `rt/faces.s`.
+- **Or let the DSP write the 68030 instructions that draw the picture.** Colours lie in registers, `movem.l` loads another tile
+  or light, `move` writes one or two pixels, and the code arrives by record DMA, 2 µs for 16 bits. The 68030 then only runs it and
+  is idle for 44 to 50 % of the time in Magic Carpet's landscape at 256x200; the DSP is the limit, 77 to 102 ms a picture. It needs textures of 14
+  colours that fit in the DSP's memory. Short rows make each change of light dear: keep the loaded colours while the light is within one
+  step of them. Hatari only. Evidence: MC `FEASIBILITY.md`, Descent `flight/README.md`, method from F030TREX.
+- **Or pairs of colour numbers, where rows are short and the 68030 waits.** Two in a word go to loops that stay in the instruction cache and look both
+  colours up at once; a change of light is one command. Magic Carpet's landscape went from 102, 77 and 99 to 82, 69 and 78 ms a picture, fewer looks at the ring and a
+  table of reciprocals included. The table of pairs takes 1 KB for a palette at one light, so let textures share palettes: 32 of 16 colours for 126
+  tiles are even nearer to the original than 14 colours for each tile. Hatari only. Evidence: MC `FEASIBILITY.md`, F030TREX `OPTIMIZATION.md` 3.23a.
+- **What the DSP does not draw can still have its place in the DSP's stream.** Magic Carpet draws figures between the cells of its ground, far to near. The
+  68030 sends the DSP one bit a cell, 40 longs a picture; the DSP writes a marker into its commands after such a cell, and the 68030 draws the figures
+  there. No depth buffer, no sorting, and next to no cost where nothing stands. Hatari only. Evidence: MC `src/things.s`, `bench/dsp.asm`.
+- **Cut a loop that draws rows in two when it outgrows the 68030's 256 bytes of instruction cache.** Set-up and pixels of a scaled picture in one
+  loop cost 1,000 clocks a row before the first pixel. Working out all rows first, 16 bytes each into a list, then drawing the list, took 340: each loop
+  stays in the cache and keeps its values in registers. First and last pixel that is not clear, stored in front of each row's pixels, let one
+  pointer walk both. Hatari's profiler with its count of cache misses showed it; the instructions alone do not. Hatari only. Evidence: MC `FEASIBILITY.md`.
+- **Which way out of the DSP is best depends on how long a colour lasts.** Sound DMA with two pixels a word pays where each pixel has its own texel (Magic Carpet, Descent).
+  Faces without texture do better over the host port with a word for each piece of one shade: TIE Fighter's recorded frames near large ships, 27,671 pixels in 827
+  runs, take the 68030 16 ms that way, 35 when it steps the shade itself, 27 with pairs from memory, whose 15,703 words are 31 ms on the line besides.
+  Try it with the runs of recorded frames before the DSP program is written: a DSP that sends a ready list is 30 lines. Hatari only. Evidence: TIE `work/send_trial.py`, `analysis/dsp-3d.md`.
+- **Pictures ready in every size pay where many things share a few pictures.** Magic Carpet's woods are two pictures of 122x103 pixels. Both in all 40 sizes
+  from 9 to 48 pixels high, each with its shadow, only between the first and last pixel of a row that is not clear, take 115 KB in 16-bit colours. A row then costs 110
+  instead of 340 clocks and a pixel 34 instead of 50, and thing and shadow are placed once: 8.6 instead of 5.7 pictures a second in the woods. Sizes are whole pixels, so a level view
+  loses nothing. Measure by size first: three quarters of the things were at most 24 pixels high, and what is hidden as a whole was 1 %. Hatari only.
+  Evidence: MC `src/things.s` `thing_small`, `bench/data.py` `small`, `FEASIBILITY.md`.
+- **Give a shortcut its own model in the test, not a tolerance.** Those trees no longer match the original's pixels while the view leans. Counted against the
+  original, 37 % of the things' pixels were wrong and nothing could be concluded; against a model of the shortcut 1.6 % were, nearly all in views that lean by more than 30 degrees, where a
+  sine did not fit into 16 bits. Count the shortcut's difference from the original apart. Evidence: MC `bench/things.py` `Things.far`, `bench/run.py`.
+- **A sender that cannot test for the end must be watched where nothing is written, too.** Magic Carpet's DSP program looked at its transmit ring once
+  a row of pixels; two of 900 pictures with little ground in view lost units, as many cells without pixels passed between two looks. Bound the
+  time between looks, not the output, and have the test compare units sent and received.
+- **On the DSP56001, -1 times -1 is +1, which 24 bits cannot hold.** `move b,x0` limits it to $7fffff, `move b1,x0` takes the bits and gives -1. A
+  table of sines reaches -1 exactly, so a product of two needs the limiter. In Magic Carpet's sea a trough became a bright crest, in few pictures only:
+  comparing every sixth picture showed it in one of 150. Evidence: MC `bench/dsp.asm`.
+- **Three corners in one line open a gap if 1 / rows is cut off.** The triangle between them has no area and is dropped; its neighbours then walk the
+  same line with different steps, 1/8 exactly on one side, 1/3 and 1/5 a little short on the other, and where the line meets a pixel exactly
+  they disagree by one. Start each edge 1/512 pixel further right. It was one of 600 pictures compared in MC `bench/dsp.asm`: search
+  every picture for pixels nothing drew, not a sample. A test that fills the page with a marker colour also has to compare the marker's rows with
+  those that the program itself fills with sky: a horizon worked out for the middle of the screen left old pixels at the sides.
 - **Playing pixels into memory by sound DMA saves nothing.** They have to be copied out again, and that costs what reading the port costs,
   while DMA slows the bus. Cycles for a 16-bit pixel with DMA off, playing, and playing and recording: host port 16.6, 16.9,
   17.7; `move.l` from memory to memory 14.6, 18.7, 21.0; `movem.l` 10.6, 13.3, 14.7; filling 5.7, 6.3, 7.1. It would pay only for a
@@ -1615,6 +1668,12 @@ disagree by construction. *(CMN, 2026-10-07.)*
   program can answer `INT 33h` from a script. UW2's opening, 58 functions and 90 s in one
   run, needed no debugger. Runs in DOSBox Staging without a window. Evidence: UW2
   `work/dostap/uwtap.s`, `work/dos_tap.py`.
+- **Let the running original record itself, call by call.** Put a small recorder into memory the game leaves alone, lead the `call`s around the
+  function in question through it, and have it copy the function's state before and after to a buffer that is read out at the end. The game runs
+  at full speed, and thousands of real inputs and results a minute become fixtures. Set the input at the place where the game itself keeps the mouse and the keys, from a list with a
+  seed; make rare cases common by changing the world beforehand (walls in 15 % of the cells). Keep what each picture was drawn from beside
+  the picture: it showed that a function between the state and the renderer moved the eye. Check that nothing wrote over the
+  recorder. Evidence: MC `tools/record_flight.py`, `analysis/functions/flight.md`: 4,931 moves, JavaScript and 68030 equal in all.
 - **DOSBox Staging 0.83 is an oracle for DOS/4GW games.** Its HTTP interface reads and writes
   guest memory while the game runs, and its own MSCDEX passes CD checks that stop the same game in
   QEMU. Plant stops only after the loader has relocated the program: the extender copies the
@@ -1627,6 +1686,15 @@ disagree by construction. *(CMN, 2026-10-07.)*
   Then prove that nothing is missing: draw each frame from its runs over the screen before and demand that every other change has a named cause.
   In TIE that found sprites whose corners were noted upside down, and ended with 0 unexplained pixels in 11,289 frames. Any count can be made later
   from the log; a counter answers one question. Evidence: TIE `work/dos_flight.py`, `analysis/renderer.md`.
+- **Give the target machine the original's state and nothing else, then compare every pixel.** TIE's Falcon frames start from the recorded object
+  table and compute the rest. In 266 frames that found a table read eight entries too short, a missing picture and sprites of size 0 that still paint one point; a trial with ready lists had
+  passed with all three. Give each colour a number of its own in the test, so that no two shades look alike. Evidence: TIE `work/flight_world.mjs`, `work/falcon_flight16.py`.
+- **Turned sprites: work for each run, not for each line of the screen.** Read a row's runs once, drop there those that end up narrower than a point, keep final 16-bit colours
+  for each picture, and note the painted stretches while painting instead of searching the buffer. 46 to 19 ms a frame (Hatari only). Evidence: TIE `src/target/falcon/flight/picture.s`.
+- **Points can go to the DSP even if the 68030 has to paint them.** 768 stars turned, mirrored and divided there, 150 to 200 of them painted: 2.9 instead of 9.6 ms (Hatari only). Evidence:
+  TIE `src/target/falcon/flight/stars.s`.
+- **What the last frame needed must not be able to stick at nothing.** Room taken as a share of the last frame's, and doubled if it was too small, stays 0 after an empty frame:
+  add before you multiply. Evidence: TIE `src/target/falcon/flight/trial.s`.
 - **Keep the original's whole memory for some frames, and let the reference draw in it.** It then starts from
   what the original really had, stale tables included, and every step can be compared with its values up to the first
   difference. When all steps and pixels of 23 frames of TIE's flight were right, 16 more flights still showed two faults,
@@ -3162,6 +3230,12 @@ pictures a second. Hatari only. Evidence: F030TREX `docs/ps1port.md`, `OPTIMIZAT
   can be traced. The rules that were broken: a cache marks an entry as needed on every way that hands it out, and "checked for this picture" is not "nothing was loaded since".
 - **A DSP that sends by interrupt from a ring must not walk past many records that produce nothing.** It checks the ring's filling between the things it produces; over a
   hundred empty records the sender ran past the end and sent the last round again, and the 68030 drew a triangle twice, 128 rows apart. Take empty records out before sending.
+- **Let two areas of the DSP's memory that are seldom full together share one.** TIE's flight had room for 640 edges, of which the median frame needs 53, and too little for its meshes, which went over the
+  host port again in each frame. Now edges grow from below and meshes from above, the DSP reports how far the edges went, and the next frame gets a quarter more. If that is too little it says so before it draws
+  and the frame is sent again, so nothing is ever left out. The median fell from 26 to 15 ms. Test the second way on purpose; it hardly ever happens by itself. *(TIE `analysis/dsp-3d.md`, 2026-12-31.)*
+- **What does not fit a cache that is walked through in the same order each frame must not throw out the oldest entry:** that is the one wanted next. Keep those that are there and pass the rest through a small room.
+- **Record the words, then play them to both.** One script makes the DSP's input from a recording; a bench with Hatari's DSP core checks each pixel in seconds and can trace the instructions behind one, and the same
+  words then run on the whole machine. TIE's scene was right there at the first start.
 - **A profile's buffer that is full shows only the beginning.** Give the profiler a time to start at.
 - **Compare unlike pictures separately.** A mean of 112 ms hid that half of the pictures were title letters at 77 ms and the race took 158.
 
@@ -3269,7 +3343,8 @@ its `docs/ENGINE.md` / `HUD.md` / `MENU.md` and METHOD.md §4.6–4.7.
    Gouraud faces instead of textures. `analysis/dsp-3d.md` has the comparison of the ports and what a real
    frame of the original draws, from 20 recorded flights (`work/dos_flight.py`, 2026-12-30). The reference in
    JavaScript is done (`browser/tie-flight.js`, `analysis/functions/flight.md`), and the DSP draws the Tech Room's single
-   ships to the planes (`src/target/falcon/film/ship.asm`, 2026-12-30); ~~the trial of the two picture depths and a whole scene are next.~~ **DONE 2026-12-31**: the whole view on the DSP in
-   256 colours (`flight.asm`), 1,314 of 1,315 recorded pictures as in DOS.
+   ships to the planes (`src/target/falcon/film/ship.asm`, 2026-12-30); ~~the trial of the two picture depths and a whole scene are next.~~ **DONE 2026-12-31**, twice: the whole view on the DSP in
+   256 colours (`src/target/falcon/film/flight.asm`), 1,314 of 1,315 recorded pictures as in DOS, which the game uses; and a trial in 16-bit colours
+   (`src/target/falcon/flight/`), 266 of 266 recorded frames from the game's state alone, shades half a step off at most.
 11. **~~The rest of the game by translation, from UW2~~ DONE 2026-12-31** (§8, "A whole program by translation"; `analysis/translation.md`): all rooms, briefing, flight in both resolutions, debriefing. The functions that no
    random player had run are covered by led players and block by block (`translate/states.py`, `blocks.py`). Open: a real Falcon, joystick, sound.

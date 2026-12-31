@@ -321,6 +321,7 @@ file_load:
         include "title.s"
         include "pointer.s"
         include "menu.s"
+        include "../turn.s"
         include "ship.s"
         include "scan.s"
         include "dspio.s"

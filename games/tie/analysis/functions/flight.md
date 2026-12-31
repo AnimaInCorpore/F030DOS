@@ -1,12 +1,14 @@
 # The flight view
 
-Updated 2026-12-30. DOS image and addresses as in [film.md](film.md): `Z_TIE__.EXE`, link addresses. The
+Updated 2026-12-31. DOS image and addresses as in [film.md](film.md): `Z_TIE__.EXE`, link addresses. The
 overview is [renderer.md](../renderer.md).
 
 | | Source | Checked by |
 |---|---|---|
 | Reference | [`browser/tie-flight.js`](../../browser/tie-flight.js) | `node work/flight_check.mjs` against recorded flights of DOS |
-| Falcon | not begun; the Tech Room draws single ships with [`ship.asm`](../../src/target/falcon/film/ship.asm) on the DSP or `ship.s` and `scan.s` on the 68030, [tech.md](tech.md#dsp) | |
+| Falcon, in the game | [`film/flight.s`](../../src/target/falcon/film/flight.s), [`flight.asm`](../../src/target/falcon/film/flight.asm) and more, 256 colours: [Scene](#scene) | `python work/falcon_flight.py check` against DOS: 1,314 of 1,315 frames |
+| 16-bit trial, DSP | [`flight/flight.asm`](../../src/target/falcon/flight/flight.asm): from the meshes to the runs, [DSP](#dsp) | `python work/flight16_dsp.py check` against the reference: 266 of 266 frames |
+| 16-bit trial, 68030 | [`flight/objects.s`](../../src/target/falcon/flight/objects.s) and more find what is seen, [`scene.s`](../../src/target/falcon/flight/scene.s) sends and fills: [68030](#68030) | `python work/falcon_flight16.py check`: the same frames on the whole machine |
 
 **Slice:** `0x56574`, the main view of a frame at 320×200, from the camera to the stars: the cockpit's front view
 and the view from outside. **Status:** in every frame that was recorded with its memory the reference takes the same steps as DOS
@@ -355,7 +357,72 @@ frame), `fview.s` (the DSP and the page) and `flight.asm` (everything from the v
 `FL_REFUSED`: 1 to 7 cases of `flight.s` (another view, another kind of object, order between parts), 8 the picture's list is full, 9 the target's frame for a
 player who is somewhere else, 10 a mesh of free polygons, 12 a mesh with more points or edges than the DSP has room for.
 
+## DSP
+
+**This part and [the next](#68030) are about the 16-bit trial**, a second version (`src/target/falcon/flight/`). The game uses the one under [Scene](#scene).
+
+**Target artefact** in its form; each routine names its place in the original. **RESOLVED** in Hatari for the main view: all 266 frames of the eight recordings
+with memory that are on this machine. The recordings are local evidence and are not in the repository.
+
+| From the 68030 | |
+|---|---|
+| once | 512 words with `Dsp_ExecBoot`, the rest of the program, 64 ramps of 32 colours, 256 colours |
+| when they change | the ramps' bytes, the colours of an object, the cockpit's outline |
+| a mesh | places, normals, faces, corners, tree and marks as pairs of 24-bit words with every address worked out: `compile` in `work/flight16_dsp.mjs`. It stays in the DSP while it is wanted |
+| a frame | `frame` with the room for records of edges, then in DOS's order `new_object`, `new_part`, `explosions`, `mesh`, `lines`, `picture`, `posts`, and `scan`; then `stars` |
+
+| To the 68030 | |
+|---|---|
+| a run | its place and how many pieces, then pixels and colour of each piece; no pieces: so many pixels of the back buffer |
+| a question | object, component and open face of two surfaces whose boxes meet: `0x1BBF4` needs the 68030's object table. In one of 266 frames, twice |
+| after `stars` | the last star first: brightness and place of each that is in the view, then an end |
+| at the end | how far the records went. Or at once, instead of a picture: they had no room, the frame again |
+
+- **Program:** 491 words in the internal memory, 3,921 outside, of them the stars in `P:$7DA0`-`$7E9D`; `X:$3EA9` with TOS's loader stays as it is. The stack of the machine is ten deep.
+- **Check alone:** `work/pc/flight16.c` runs it in Hatari's DSP core and compares every pixel and the borders `[0xCDDF0]`, `[0xCDDF4]` afterwards; no pixel comes twice; it has as many
+  edges as the reference. Every 50th frame first gets half the room for its edges and has to say so.
+
+**Differences** from DOS, all of them:
+
+| | DOS | here |
+|---|---|---|
+| shade | 16 a ramp, with an error that is carried along the line and starts from the line's lowest bit | the nearest of 32, half a shade apart, no error. 0 to 3.4 % of a flight's shaded pixels are one of these 32 beside the reference's value, because the step is a 24-bit number |
+| numbers | 32 bits | 24, light and boxes × 256, places held to 22 bits. In the reference these limits change no pixel of the 266 frames |
+| a picture without lines in the view | two edges without lines, whose places are those of whatever comes next; they show space where there is space and move the borders | left out |
+| room | pools of its own size, what does not fit is lost | 110 vertices and 127 edges a mesh, 640 edges, 80 meshes, 72 lines and pictures, 416 face slots, 400 marks. The recorded frames stay below; the edges are asked for again, more of the others is **unproven** |
+
+## 68030
+
+**RESOLVED** in Hatari for the same 266 frames: from the game's state alone every pixel and every star is as in the reference, by the ledger above. The routines name their places
+in DOS; the files in `src/target/falcon/flight/`:
+
+| | |
+|---|---|
+| `objects.s` | a frame: camera, missiles, objects, shots, lights, choice of the model, components, sprites, moving parts, the target's frame |
+| `axes.s`, `../turn.s` | sine, cosine, rotation, projection and its divisions; `turn.s` is shared with the Tech Room |
+| `order.s` | which of two open faces is nearer: `0x1BBF4`, asked by the DSP |
+| `picture.s` | sky, planets, sprites: turned into the back buffer, edges and gaps |
+| `stars.s` | what the DSP needs for them, and painting |
+| `model.s` | at the beginning of a mission: models and meshes from `SHIP`, with every address worked out for place 0 and a list of what has to be moved |
+| `host.s` | where a mesh goes in the DSP, and what is sent |
+| `defs.s`, `vars.s` | the game's structures, at DOS's offsets but with the 68030's order of bytes; the tables |
+| `trial.s` | the test: `work/flight_world.mjs` takes the state out of a recording, `work/falcon_flight16.py` compares |
+
+**Differences** from DOS, all of them:
+
+| | DOS | here |
+|---|---|---|
+| turned pictures | runs go into the back buffer, then `0x486F8` looks for painted pixels, line by line, and translates them | the runs carry their final 16-bit colour, 0 is nothing; stretches that are painted are noted while they are painted. The back buffer is never cleared nor searched |
+| models | picked up from a pool while flying | all of the mission are made at its beginning; four times finer ones at their first use |
+| stars | painted in order, each over space or a star; old ones are searched for | the last one first, over space only, which gives the same picture. Each of two pages has its list of stars |
+| room | pools of its own size | the picture's gaps are never used twice in a frame. What has no room is left out and counted (`refused`), 0 in the recorded frames |
+
 ## Unproven
+
+**The 16-bit trial, the 68030's part:** a real Falcon; an object of kind 0xE (`0x29088`) and a shot whose state is a mesh, which are left out and counted as `refused`; types from 0xA0 on, whose table has not been
+read. Two pages in turn and taking the old stars away: the test paints each page anew.
+
+**The 16-bit trial, the DSP's part:** a real Falcon; frames that need more room than the table above; what the reference refuses; the target's display, whose window has another size.
 
 **Refused by the reference**, `not proven: …`: the kinds of view and flight under [Frame](#frame); kind 0xE objects; meshes of kind 0xFF; a shot whose state is a mesh; a part of a part; a mission point as a place; an edge measured before; an upright edge
 above the picture; the order of parts of two targets; a glow on a model of one component.

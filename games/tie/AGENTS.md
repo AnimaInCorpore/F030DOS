@@ -44,7 +44,7 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
 | `work/` | Tools: decoders, the DOS oracle, the checks of the port; modified/reassembled copies for testing. |
 | `browser/` | The headless JavaScript reference (`tie-film.js`, `tie-title.js`, `tie-scene.js`, `tie-register.js`, `tie-menu.js`, `tie-tech.js`, `tie-flight.js`); checked by `work/film_check.mjs`, `work/title_check.mjs`, `work/films_check.mjs`, `work/register_check.mjs`, `work/menu_check.mjs`, `work/tech_check.mjs` and `work/flight_check.mjs`. |
-| `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo, the title, the animations, the registration, the main menu, the Tech Room with its 3D ships and the flight's view; `ship.asm`, `stream.asm` and `flight.asm` for the DSP); built by `work/falcon_film.py`, the DSP's parts by `work/ship_dsp.py`, tested by it, `work/stream_dsp.py` and `work/flight_dsp.py`; the flight's view by `work/falcon_flight.py`. |
+| `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo, the title, the animations, the registration, the main menu, the Tech Room with its 3D ships and the flight's view; `ship.asm`, `stream.asm` and `flight.asm` for the DSP); built by `work/falcon_film.py`, the DSP's parts by `work/ship_dsp.py`, tested by it, `work/stream_dsp.py` and `work/flight_dsp.py`; the flight's view by `work/falcon_flight.py`. `flight/`: a second version of that view, a trial in 16-bit colours which the game does not use: whole frames of the flight, `flight.asm` for the DSP, the rest for the 68030 (list: `analysis/functions/flight.md` §68030), so far in a trial of their own, `trial.s`; `work/flight16_dsp.py`, `work/falcon_flight16.py`. |
 | `translate/` | **The whole game for the Falcon:** `Z_TIE__.EXE` translated to the 68030 (`emit.py`), the layer for the Falcon below it (`rt/falcon/`), the reference PC (`pc/`) and the checks (`storm.py`, `states.py`, `blocks.py`, `picture.py`, `frames.py`, `leaf.py`, `tour.py`). Its output is derived from the player's file and is never committed. `analysis/translation.md`. |
 | `C:\Users\sasch\Tools\86Box\` | 86Box 6.0 emulator; `roms\` (see its `README.md`), `86box.starter.ini`. |
 
@@ -303,7 +303,8 @@ pilots with their `.TFR` files (P5.4 in part, `analysis/functions/register.md`);
 `films.md`), the CD's streams decoded by the DSP; `SHIP` geometry and `FONT`; **recorded flights** with every
 pixel of the view explained (`work/dos_flight.py`, `analysis/renderer.md` §In flight); **the flight view's reference in
 JavaScript**, the same steps and pixels as DOS in 1,315 frames (P5.5, `analysis/functions/flight.md`); **the flight's view on the Falcon** with the
-DSP, 1,314 of these pixel for pixel, from the memory of the recordings (`work/falcon_flight.py`, `analysis/dsp-3d.md` §Scene); **the whole game** by translation, all rooms and
+DSP, 1,314 of these pixel for pixel, from the memory of the recordings (`work/falcon_flight.py`, `analysis/dsp-3d.md` §Scene); **a second version of it in 16-bit colours**, a trial: 266 recorded frames right
+from the game's state alone (`work/falcon_flight16.py`, `analysis/dsp-3d.md` §The trial in 16-bit colours); **the whole game** by translation, all rooms and
 the flight in 320×200 and 640×480 with its briefing and debriefing, checked beside the original (P5.4, P5.5 but for speed, `analysis/translation.md`); Ghidra
 per-object import pipeline + naming: **804 of 3,528 functions (22.8 %)** — 786 from the
 source-module map, 18 hand-verified (P1.3 partial, `analysis/functions.md` §4b).

@@ -6120,6 +6120,60 @@
    "sha256": "ea86b6d0601ff9d7b4fd349275fb38c2ebbef9861c8d568dcb809953e5db003e"
   },
   {
+   "path": "games/descent/flight/Makefile",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0146aa59074be956e72dcf49212337d5aafde394",
+   "bytes": 3151,
+   "sha256": "eea9db86b64c0e79a0160d8d5365e882370d636f8c443692876d9e59acc4729a"
+  },
+  {
+   "path": "games/descent/flight/README.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5fd1a01d6346b1fc84e8f9a3acd4ce208902a92f",
+   "bytes": 3612,
+   "sha256": "536de728a7b6c72b9f11a6fff017553262f0c39f40bdd44623dfaececc605b09"
+  },
+  {
+   "path": "games/descent/flight/data.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "be26942172baec743230e9fe84d99985591efac7",
+   "bytes": 28803,
+   "sha256": "428cbe76385faa60146ae661b05bc44d1bfa0245b086743cf3773e8ee60ca3ca"
+  },
+  {
+   "path": "games/descent/flight/dsp.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0aa706d0a113e99e3edd552c23e481edaa99be43",
+   "bytes": 33421,
+   "sha256": "c88a230f6c8134ba1ad9ed55eec4a9f41077a367f01a24a892b2c2daf2d1c496"
+  },
+  {
+   "path": "games/descent/flight/flight.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f16ca8a47133ec0b175437661885223ac42829e7",
+   "bytes": 32393,
+   "sha256": "98c05586dea63e2f670956b3d98f572b7676a1a01869399c272c5c7aaeb9aeee"
+  },
+  {
+   "path": "games/descent/flight/run.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a3fb9bf29a882ff8fe0272ae3e1547aef59fa9b9",
+   "bytes": 14352,
+   "sha256": "b26bd681aa1ffbbe461cc6688b53d927c77aa6164b28b77cac2f0577e497bbe4"
+  },
+  {
    "path": "games/descent/logic/Makefile",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8449,6 +8503,15 @@
    "sha256": "dcda8f39d09f5bb303b04d8939d92e3fdda96f01349d8d39b784a56c48ce345f"
   },
   {
+   "path": "games/magiccarpet/FEASIBILITY.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bd39c2ca67cdd65db9ea5263e3fb6ee28f3008b0",
+   "bytes": 4171,
+   "sha256": "bd637011932d46fcfb9e0bb765f1fa2a47f4857042dde87690743a3ff47ab8fe"
+  },
+  {
    "path": "games/magiccarpet/README.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8485,6 +8548,33 @@
    "sha256": "b7769957585bedcb53d4945f408fc8a8bbc059a9f38d79cfc4e32942c2d0ce59"
   },
   {
+   "path": "games/magiccarpet/analysis/functions/flight.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c32b1128690ea1c7fcd28e91730d666a79d469e8",
+   "bytes": 13586,
+   "sha256": "acb4fc9fcfba03031ffda58294099185e8351b647ce69ebda49c5957f96c01dd"
+  },
+  {
+   "path": "games/magiccarpet/analysis/functions/sprites.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1072394638f45b766940092c0403e71ea45aca72",
+   "bytes": 8945,
+   "sha256": "2f1b580de34406707b8389ef7dbcd7552bc44b2644780d6d0561bcc7ae6112b0"
+  },
+  {
+   "path": "games/magiccarpet/analysis/landscape.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "04428b6ce70019be9b8bd7927279cb9d666b754c",
+   "bytes": 4299,
+   "sha256": "1068aba6548228aa23d6e3d8da19ff40c83287fb8e6e111e6211901bdcfce753"
+  },
+  {
    "path": "games/magiccarpet/analysis/qemu-boot.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8512,6 +8602,69 @@
    "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
   },
   {
+   "path": "games/magiccarpet/bench/Makefile",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "852a1ddfc407ad510a8ba54aa2be3e33c9d41b29",
+   "bytes": 2840,
+   "sha256": "d7e610c9bcb03802f3b998e194505b1749ddd4a21c87d17ec1f2b7395d6fac5e"
+  },
+  {
+   "path": "games/magiccarpet/bench/data.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "38185e01ff65f2c01acf8c112a7fabf3025c33d1",
+   "bytes": 10145,
+   "sha256": "e7002aef408314acc782160abde9048f14578ee83297506f78670470530620fc"
+  },
+  {
+   "path": "games/magiccarpet/bench/dsp.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6b6bfb365660bf568972c77357c0de4bbff6e642",
+   "bytes": 25250,
+   "sha256": "e7bbd6308a0a5761e4b81874b929e0a0b4588d208cc091b1c42a14a83e5a2365"
+  },
+  {
+   "path": "games/magiccarpet/bench/land.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f6c4d60d4d45b9b601482f5a21a170e1cd257389",
+   "bytes": 11086,
+   "sha256": "c5c48efea10383ccd55b1f6b0d21d131d1dd0709751f3d47aa05f267242ce7a3"
+  },
+  {
+   "path": "games/magiccarpet/bench/land.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e0e6ea278044084ab3e84a7720cadc8696c8ef7d",
+   "bytes": 19023,
+   "sha256": "ea0bcbabc0474eca58d176782cc614bf551059a97e52287e1592093287826b05"
+  },
+  {
+   "path": "games/magiccarpet/bench/run.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f12c7859e388572e50c9b524350b5e96718884c1",
+   "bytes": 10226,
+   "sha256": "bb806127a90d2fb52e4b2f506e1acfc5962c680c4936e0e65564b0587b3b6d8f"
+  },
+  {
+   "path": "games/magiccarpet/bench/things.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "01fe977a4b03f2f8ad7ea334117edf61e0f3adda",
+   "bytes": 11220,
+   "sha256": "beb96812d372ae77cbbf9fbc3a0328e2f7efde88b4f6706b7b72e0ce9d399aa0"
+  },
+  {
    "path": "games/magiccarpet/game/.gitkeep",
    "decision": "local-only",
    "reason": "game media or its extraction",
@@ -8519,6 +8672,15 @@
    "git_object": "8b137891791fe96927ad78e64b0aad7bded08bdc",
    "bytes": 1,
    "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+   "path": "games/magiccarpet/jsCarpet/flight.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b7def20253067817dcff1ff293ae0996945283c1",
+   "bytes": 10194,
+   "sha256": "c49ddd6906eaac50c5740ece3ca946d2c4f590bfe188d7a97f7f5047ec88be50"
   },
   {
    "path": "games/magiccarpet/re/seeds.txt",
@@ -8530,6 +8692,69 @@
    "sha256": "7152d69c484eb3e5ab8da29d05f760acf62bb896992f5fcf759c90d8e29fd071"
   },
   {
+   "path": "games/magiccarpet/src/flight.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5441bc6d207920fd74ebe8cf8a7c84a4c7a58d94",
+   "bytes": 14089,
+   "sha256": "ac39eff198dbbee5bf5102356f2570068bebb08f992fe2958ea86c537493e12d"
+  },
+  {
+   "path": "games/magiccarpet/src/flight_test.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ce6ae1ac12433b8fca295d508b4a123ceda69099",
+   "bytes": 3897,
+   "sha256": "537bfae843eee615df71add49179b1185a5a7b47ef6bb3908a9c4f71d33ce07a"
+  },
+  {
+   "path": "games/magiccarpet/src/things.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "722b7bd614c4aef65b9ad9aacd9d836667318d24",
+   "bytes": 22231,
+   "sha256": "1251210b14b633f069bdf527ed8edadcdf0bb6804662bba638770f0ae3310786"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_flight.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "055444ce086620a9bebbe100ba5f994489a331a9",
+   "bytes": 6092,
+   "sha256": "d1bc0b3b87f3c8f5d203d4b7c1116a16e4dfdf31b3886804865d4f9731af9940"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_flight_68k.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "49359b9b7d05b48bed72087e23631eee63073620",
+   "bytes": 6920,
+   "sha256": "717657465bf592cbd70ebf1e9dc42d13510ffb2167c3492e5ed08c1c24071dff"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_pictures.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1ff16dcf5e7cc99f9e5dc3b197fcc12557ff7b73",
+   "bytes": 3837,
+   "sha256": "fb2a0f61a57435a07e4cdabfee090ccf2006c000ec2e2dd2ad9310acea843810"
+  },
+  {
+   "path": "games/magiccarpet/tools/check_records.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "957dfe69fd7440f50237ff65898eddf784f14322",
+   "bytes": 1157,
+   "sha256": "25e0b964c4f2e7c32051bbd759a54313859d0dbabf4c80880cfcccc39f98d4be"
+  },
+  {
    "path": "games/magiccarpet/tools/extract_archive.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8537,6 +8762,15 @@
    "git_object": "05fe6f7464ee03f94980f3fa2a1e86215a6a782a",
    "bytes": 1890,
    "sha256": "76bc58333e58b352043ce79cfe83eca91bd3257df91901f0c7c5758b23c57b13"
+  },
+  {
+   "path": "games/magiccarpet/tools/flight_records.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ff4b862e29a82f34d3ef04f8973ed1f9d2f77f93",
+   "bytes": 1810,
+   "sha256": "6a8f2a04f5fb3b73fd7473f42b05abc657465a2d7886893ce2472b6a0d6bb04e"
   },
   {
    "path": "games/magiccarpet/tools/re/.gitkeep",
@@ -8672,6 +8906,24 @@
    "git_object": "654e14cc331feb966d51089a0da670e64ac97926",
    "bytes": 2270,
    "sha256": "856ccc2a9419978b59d1ffc470783b272d5bdc368ca8eb8a8d252dab8db9c50b"
+  },
+  {
+   "path": "games/magiccarpet/tools/record_flight.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "323b7be8e8c1a3f87a2a12f40394dd4895666804",
+   "bytes": 15918,
+   "sha256": "f5552d5949854cc6be7289f95b6950e4bf2316c9bb5e5fcba331802b7dae563c"
+  },
+  {
+   "path": "games/magiccarpet/tools/record_flights.sh",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100755",
+   "git_object": "b5c028aea01ff9bb948fc2a1a2d6c57d7947f0d4",
+   "bytes": 613,
+   "sha256": "fbd8e75b4c2fe415ed476959b6477b63c85404f01677e057afb2eef623eaa84b"
   },
   {
    "path": "games/magiccarpet/work/.gitkeep",
@@ -18052,6 +18304,123 @@
    "sha256": "47f78e8a9f1d849035dd3bb0d60a02573e97165281df2199939da9fe648a5e88"
   },
   {
+   "path": "games/tie/src/target/falcon/flight/axes.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "211edf7d5501d5c7c131e01ba720fedd47fcee65",
+   "bytes": 10987,
+   "sha256": "627a0d40ab972ccdb1285bdd8cf797126d5b2a96a36cebfa714d4d1a53afead6"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/defs.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "3189a638b0ed73c66aba31fc87c46367a682b7d0",
+   "bytes": 7912,
+   "sha256": "9a80ab62680e4c1ad985748af7c31320f391a38fdd22603e57fa13c488891776"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/flight.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "490db2a003c0b016b6a1d9142d712d6c0412bb51",
+   "bytes": 134160,
+   "sha256": "70043d34c9012a7e88b939b5800b65c7ee164a3060df26730ce4d11e7a53a958"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/host.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "014892e1f072ec099233b9b0d0df866be5549a41",
+   "bytes": 14241,
+   "sha256": "11f13db692af029fcbac0cc6522e85b12f0b6672aceea6dc9e08102e7359e716"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/model.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "47ae0b1038f6b64ed451b3c5249d03565ca70f31",
+   "bytes": 19666,
+   "sha256": "6440e3e685ecc4258080e76d21c18b112367e41b8c5406de52a0a8398899a72b"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/objects.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "02b101646b439def063aaa65c92f9936049bf602",
+   "bytes": 34603,
+   "sha256": "aa112c196e6a12e75b3fbffe911bc616d7024d06233b1cd5310d3e0f1f31249b"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/order.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5c5d2c3ec51be51181c8291c8dab5d5024c62b09",
+   "bytes": 8869,
+   "sha256": "c85185ce7b45bb64f9637db9764dd1994f3750aff4b69cd8e6388ada4e10f3f6"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/picture.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "7ecb9e3225b9e510bbca8b48c6f1425e3d6c30e6",
+   "bytes": 42277,
+   "sha256": "ec992685bf9a777382693f851e2ed48d11b8f53a877567e3d57c57b2e796cbfc"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/scene.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ce9dd17ef5163f1eb706ce7ca2a3bf65e64a8099",
+   "bytes": 5536,
+   "sha256": "74a6934787143d9fb927649782bbe1165cf06bfb38ceb9ed71aa995347399b26"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/stars.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a2a2a5f3d9652e0b80764333b4737144ab9209e3",
+   "bytes": 3163,
+   "sha256": "688e9266e8174d17911f7e75b91a1ca03465622398f574a61f828c3ba947ded7"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/trial.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "8ed42594d242e03f1ef15422768dfd24da6119fe",
+   "bytes": 7674,
+   "sha256": "e26956482ee5953fe4676028966229867f2096eb9f4b4af08da88a46783d4607"
+  },
+  {
+   "path": "games/tie/src/target/falcon/flight/vars.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1679afe5fdaf8833af23721be415d8e180ea667f",
+   "bytes": 9256,
+   "sha256": "4fbc9dc7e722f6e4455224ad489423d042ed31e74e7d5505482d4c0b4db3bff1"
+  },
+  {
+   "path": "games/tie/src/target/falcon/turn.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "b80e39260651b20f47197fcb09a7365f23d85a52",
+   "bytes": 3211,
+   "sha256": "65bc4b3b869e01679e1e37da849e8b8f79b4b84af7da3d919674c7a9ce3ca980"
+  },
+  {
    "path": "games/tie/translate/blocks.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -22453,6 +22822,15 @@
    "sha256": "718e3950ed47a57839d8387ef77ed192e4a30ceac668419611a2617f784290e5"
   },
   {
+   "path": "games/tie/work/dsp_program.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "7d24aab4033606823b0b1bc79b34800973529d4f",
+   "bytes": 7998,
+   "sha256": "6195d2e5c7a6c575f5c8accca240724004a7573fc60fa26ae1292a97cb11decd"
+  },
+  {
    "path": "games/tie/work/falcon_film.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -22469,6 +22847,15 @@
    "git_object": "db4a2fbb0438a89d17feccc1aea2faa776f1dcd1",
    "bytes": 7034,
    "sha256": "893f404d5ac90774c50a6180cced9f0eb502f43b21a8d53973dcb5fbf1f4bd97"
+  },
+  {
+   "path": "games/tie/work/falcon_flight16.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4e389bcf5999d5aa398955e9dcadb5126ddc5726",
+   "bytes": 11322,
+   "sha256": "333dbbe6fe372ba9becf1730204a3c58518b0aea623e70c6e950bb05484ce915"
   },
   {
    "path": "games/tie/work/falcon_mouse.py",
@@ -22507,6 +22894,24 @@
    "sha256": "e2a347d9ec8f71c23af11171771fa0a96198b3ad33ec9545bfafb5bc1e8d7f0c"
   },
   {
+   "path": "games/tie/work/flight16_dsp.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1727d7d567916e20e344c6a965ee9ff464a58e5f",
+   "bytes": 22941,
+   "sha256": "ce403cb59567c0ce3017574b05d22ba65e70a4a94ecaee07fd0d27e2dc5124e6"
+  },
+  {
+   "path": "games/tie/work/flight16_dsp.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "54ed2738d9df9a75fef4bc3e201652f9e8311f5f",
+   "bytes": 3654,
+   "sha256": "0cb466e68b365948653d5e74c353f38baf216210e15c74d8b830a8219b5e61c9"
+  },
+  {
    "path": "games/tie/work/flight_check.mjs",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -22541,6 +22946,15 @@
    "git_object": "d966f21d775f8da38203557dd22fbe588fa87b54",
    "bytes": 7341,
    "sha256": "9818055cfa9f5f81ccde2f643066055acc1b3f178e3e631ddb78b535cf3edea6"
+  },
+  {
+   "path": "games/tie/work/flight_world.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a8c92639affc4532f9df5b6ffd2a0a32b95fc78e",
+   "bytes": 10204,
+   "sha256": "29670c7264d7436d52b3acc1f8de216aabdb3b37e90188f6e551c60bad6979a5"
   },
   {
    "path": "games/tie/work/gdbstub_probe.py",
@@ -22930,6 +23344,15 @@
    "sha256": "dc2dedbebbd6ab57017f7c8e7e7ded50b35d2d0e512d56ce0246d4c491be1e36"
   },
   {
+   "path": "games/tie/work/pc/flight16.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "af25d2bf5d7aa9355028fb10f73eb7acd640fe74",
+   "bytes": 11936,
+   "sha256": "5450da28ff175d204222b6821cd43e2fc2f17f09c0dfb587ab7f9269c672d211"
+  },
+  {
    "path": "games/tie/work/pc/flight56.c",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -23036,6 +23459,33 @@
    "git_object": "346a8ec3c6364cfb5e6997982e129b0b4b6b1d8a",
    "bytes": 13353,
    "sha256": "5449e891347ad6f10001ac9536d50fc36754337b86b38ecd7b3bf04efda3c99b"
+  },
+  {
+   "path": "games/tie/work/send_trial.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ec2564b0bb8553cba856d5ab29c0584cc2817666",
+   "bytes": 12382,
+   "sha256": "4ba6410c72599cee2336351ff699859ef31c1d6e33dbd3394f6e3e58a2fb005b"
+  },
+  {
+   "path": "games/tie/work/send_trial/send.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d8f2d0a3d434b3a7ea991e76e64b1fb66d73d483",
+   "bytes": 763,
+   "sha256": "88dca160ae262379667a253f12e018482cedd0a344412628e75f390460ef0ae4"
+  },
+  {
+   "path": "games/tie/work/send_trial/send.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "57f981b2435b3cb9eeff1e37fe8d1dc4867a47ce",
+   "bytes": 4773,
+   "sha256": "c24889101dad8e261000b9328791243f9e4d78f9f38b662518118f6358bb0029"
   },
   {
    "path": "games/tie/work/set_boot_mode.py",

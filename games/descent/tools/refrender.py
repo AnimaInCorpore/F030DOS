@@ -35,6 +35,7 @@ class Data:
             words = struct.unpack_from(f">{n}I", d, p + 12)
             (self.x if space == 0 else self.y).update(enumerate(words, addr))
             p += 12 + 4 * n
+        self.bits = 12 if len(self.y) <= 4096 else 16       # as convert.py has it
         self.tex = open(os.path.join(path, "TEX.BIN"), "rb").read()
         s = open(os.path.join(path, "SHADE.BIN"), "rb").read()
         self.shade = struct.unpack(f">{len(s) // 2}H", s)
@@ -61,7 +62,8 @@ class Data:
         a = head & 0xffff
         for _ in range(head >> 16):
             w = self.x[a]
-            v = [self.x[a + 1] & 0xfff, self.x[a + 1] >> 12, self.x[a + 2] & 0xfff, self.x[a + 2] >> 12]
+            low, b = (1 << self.bits) - 1, self.bits
+            v = [self.x[a + 1] & low, self.x[a + 1] >> b, self.x[a + 2] & low, self.x[a + 2] >> b]
             n = w >> 4 & 15
             if w & 3 == 2:
                 yield ("portal", w >> 8, v[:n], None, None)
@@ -95,8 +97,9 @@ def project(poly, w, h, near):
     """[x', y', z', ...] to [sx - .5, sy - .5, q, q*u, q*v, l]."""
     out = []
     for p in poly:
-        q = near / max(p[2], 1e-6)
-        r = [w / 2 + w / 2 * p[0] / p[2] - 0.5, h / 2 - h / 2 * p[1] / p[2] - 0.5, q]
+        z = max(p[2], 1e-6)
+        q = near / z
+        r = [w / 2 + w / 2 * p[0] / z - 0.5, h / 2 - h / 2 * p[1] / z - 0.5, q]
         if len(p) > 3:
             r += [p[3] * q, p[4] * q, p[5]]
         out.append(r)

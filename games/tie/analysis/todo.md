@@ -255,7 +255,9 @@ reassembles byte-identically (`reassembly.md`).
   2026-12-31**: 1,314 of 1,315 recorded frames pixel for pixel, 90 ms a picture in the mean, 70 in the median (Hatari `c01bdebf…`; `python work/falcon_flight.py check`,
   `dsp-3d.md` §Scene, `functions/flight.md` §Scene); 256 colours in planes, so there is no trial of two depths. ~~Next what moves it: the game's logic (tick `0x56270`), the cockpit and its
   instruments.~~ **The whole flight 2026-12-31**, by translation (`translation.md`): logic, cockpit and instruments from the original, its view by `flight.s`, in 320×200 and **640×480**; pictures (`translate/picture.py`) and
-  memory (`translate/frames.py`) as in DOS. Open: speed (a busy scene has 6 and 4 pictures a second, `translation.md` §Speed), joystick, sound, a real Falcon. ~~The ≈550 functions no player has run~~: 239 of 2,190 are left, and every block of the code is compared with the original's from random states (`translate/blocks.py`). Open in the reference: what `functions/flight.md` lists under Unproven, first the side
+  memory (`translate/frames.py`) as in DOS. Open: speed (a busy scene has 6 and 4 pictures a second, `translation.md` §Speed), joystick, sound, a real Falcon. ~~The ≈550 functions no player has run~~: 239 of 2,190 are left, and every block of the code is compared with the original's from random states (`translate/blocks.py`). **A second version of the view, in 16-bit colours, 2026-12-31**,
+  `src/target/falcon/flight/`: 266 of 266 recorded frames from the game's state alone, 54.9 ms in the median and 62.9 in the mean (Hatari `6754f703`; `python work/falcon_flight16.py check`). A trial, the game
+  does not use it; what is open there: steps 6 and 7 of `dsp-3d.md` §Order of work. Open in the reference: what `functions/flight.md` lists under Unproven, first the side
   and rear views and the target's display.
 
 - [ ] **P5.6 The original beside the port in 86Box** (486DX2-66, asked for by the owner 2026-12-30): frames a second of the same missions on period hardware, once the flight runs. Needs the

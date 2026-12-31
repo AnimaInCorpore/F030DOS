@@ -12,6 +12,8 @@ Read [README.md](README.md) and [FEASIBILITY.md](FEASIBILITY.md) first. The root
 - **Pictures:** `make -C bench check` after every change to `bench.s`, `dsp.asm` or `convert.py`.
   When a texture was shaded must not show in any pixel. Check the played flights, too
   (`run.py --check --disk ../build/fight/4_all`): the calm fly-through has hidden faults.
+- **Flight demo:** `make -C flight check` after every change in `flight/`, or to `convert.py` or
+  `refrender.py`. `FLIGHT.TOS` must stay free of game data; everything of the game is in `FLIGHT.DAT`.
 - **Quality stays:** the owner wants speed without a loss of picture quality.
 - **Figures** go into `FEASIBILITY.md` with what they leave out. They are Hatari's; keep them apart
   from any measurement on a real Falcon.
