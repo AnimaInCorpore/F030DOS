@@ -5,10 +5,6 @@
 ; Target artefact, all of it: no DOS counterpart but for `scene_ask`, which the
 ; caller has: DOS: 0x1BBF4; record: flight.md#order.
 
-HOST_STATUS     equ     $ffffa202       ; bit 0: there is a word, bit 1: there is room for one
-HOST_LONG       equ     $ffffa204       ; 24 bits
-SCENE_WIDTH     equ     320
-
 ; Each word waits for the host port.  With SCENE_FAST only the first of a run or of a
 ; load does, as the DSP is always faster than we are in between: right in Hatari, not proven
 ; on a Falcon.
@@ -20,28 +16,7 @@ READY           macro   ; bit
                 endm
 
 ; ------------------------------------------------------------ to the DSP
-; a2 = a list for it, longs, d0 = how many: how many words, then a command and what
-; belongs to it; or $80000000 + how many words to load, space, address, the words.
-scene_send:
-        lea     HOST_STATUS.w,a6
-        lea     HOST_LONG.w,a5
-        lea     (a2,d0.l*4),a1
-        moveq   #1,d3
-        bra.s   .next
-        cnop    0,16
-.word   btst    d3,(a6)
-        beq.s   .word
-        move.l  (a2)+,(a5)
-        dbra    d0,.word
-.next   cmp.l   a1,a2
-        bhs.s   .end
-        move.l  (a2)+,d0
-        dbmi    d0,.word                ; never at its end: a command has a word at least
-        bsr.s   scene_load
-        bra.s   .next
-.end    rts
-
-; d0 = how many words, a2 = space, address, the words.  Uses d0-d2; a5, a6 as above, d3 = 1.
+; d0 = how many words, a2 = space, address, the words; a5 = the host port's data, a6 its state, d3 = 1.  Uses d0-d2.
 ; SCENE_FAST: in its loop the DSP takes a word in 5 of our clocks and we need 16 for one.  It is in
 ; it when it has taken the first one.
 scene_load:
@@ -104,7 +79,7 @@ scene_draw:
         move.w  d0,d2                   ; place
         lea     (a4,d2.l*2),a0
         subq.w  #1,d3
-        bmi.s   .copy
+        bmi     .copy
 .piece  READY   0
         move.l  (a5),d0
         move.w  d0,d1

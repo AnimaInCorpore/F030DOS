@@ -344,15 +344,16 @@ with memory that are on this machine. The recordings are local evidence and are 
 | once | 512 words with `Dsp_ExecBoot`, the rest of the program, 64 ramps of 32 colours, 256 colours |
 | when they change | the ramps' bytes, the colours of an object, the cockpit's outline |
 | a mesh | places, normals, faces, corners, tree and marks as pairs of 24-bit words with every address worked out: `compile` in `work/flight_dsp.mjs`. It stays in the DSP while it is wanted |
-| a frame | `frame` with the room for records of edges, then in DOS's order `new_object`, `new_part`, `explosions`, `mesh`, `lines`, `picture`, `posts`, and `scan` |
+| a frame | `frame` with the room for records of edges, then in DOS's order `new_object`, `new_part`, `explosions`, `mesh`, `lines`, `picture`, `posts`, and `scan`; then `stars` |
 
 | To the 68030 | |
 |---|---|
 | a run | its place and how many pieces, then pixels and colour of each piece; no pieces: so many pixels of the back buffer |
 | a question | object, component and open face of two surfaces whose boxes meet: `0x1BBF4` needs the 68030's object table. In one of 266 frames, twice |
+| after `stars` | the last star first: brightness and place of each that is in the view, then an end |
 | at the end | how far the records went. Or at once, instead of a picture: they had no room, the frame again |
 
-- **Program:** 491 words in the internal memory, 3,666 outside; `X:$3EA9` with TOS's loader stays as it is. The stack of the machine is ten deep.
+- **Program:** 491 words in the internal memory, 3,921 outside, of them the stars in `P:$7DA0`-`$7E9D`; `X:$3EA9` with TOS's loader stays as it is. The stack of the machine is ten deep.
 - **Check alone:** `work/pc/flight56.c` runs it in Hatari's DSP core and compares every pixel and the borders `[0xCDDF0]`, `[0xCDDF4]` afterwards; no pixel comes twice; it has as many
   edges as the reference. Every 50th frame first gets half the room for its edges and has to say so.
 
@@ -365,7 +366,36 @@ with memory that are on this machine. The recordings are local evidence and are 
 | a picture without lines in the view | two edges without lines, whose places are those of whatever comes next; they show space where there is space and move the borders | left out |
 | room | pools of its own size, what does not fit is lost | 110 vertices and 127 edges a mesh, 640 edges, 80 meshes, 72 lines and pictures, 416 face slots, 400 marks. The recorded frames stay below; the edges are asked for again, more of the others is **unproven** |
 
+## 68030
+
+**RESOLVED** in Hatari for the same 266 frames: from the game's state alone every pixel and every star is as in the reference, by the ledger above. The routines name their places
+in DOS; the files in `src/target/falcon/flight/`:
+
+| | |
+|---|---|
+| `objects.s` | a frame: camera, missiles, objects, shots, lights, choice of the model, components, sprites, moving parts, the target's frame |
+| `axes.s`, `../turn.s` | sine, cosine, rotation, projection and its divisions; `turn.s` is shared with the Tech Room |
+| `order.s` | which of two open faces is nearer: `0x1BBF4`, asked by the DSP |
+| `picture.s` | sky, planets, sprites: turned into the back buffer, edges and gaps |
+| `stars.s` | what the DSP needs for them, and painting |
+| `model.s` | at the beginning of a mission: models and meshes from `SHIP`, with every address worked out for place 0 and a list of what has to be moved |
+| `host.s` | where a mesh goes in the DSP, and what is sent |
+| `defs.s`, `vars.s` | the game's structures, at DOS's offsets but with the 68030's order of bytes; the tables |
+| `trial.s` | the test: `work/flight_world.mjs` takes the state out of a recording, `work/falcon_flight.py` compares |
+
+**Differences** from DOS, all of them:
+
+| | DOS | here |
+|---|---|---|
+| turned pictures | runs go into the back buffer, then `0x486F8` looks for painted pixels, line by line, and translates them | the runs carry their final 16-bit colour, 0 is nothing; stretches that are painted are noted while they are painted. The back buffer is never cleared nor searched |
+| models | picked up from a pool while flying | all of the mission are made at its beginning; four times finer ones at their first use |
+| stars | painted in order, each over space or a star; old ones are searched for | the last one first, over space only, which gives the same picture. Each of two pages has its list of stars |
+| room | pools of its own size | the picture's gaps are never used twice in a frame. What has no room is left out and counted (`refused`), 0 in the recorded frames |
+
 ## Unproven
+
+**The 68030's part:** a real Falcon; an object of kind 0xE (`0x29088`) and a shot whose state is a mesh, which are left out and counted as `refused`; types from 0xA0 on, whose table has not been
+read. Two pages in turn and taking the old stars away: the test paints each page anew.
 
 **The DSP's part:** a real Falcon; frames that need more room than the table above; what the reference refuses; the target's display, whose window has another size.
 

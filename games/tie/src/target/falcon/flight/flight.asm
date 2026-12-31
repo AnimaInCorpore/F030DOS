@@ -36,7 +36,7 @@ PERSIST         equ     $001b           ; X: where `gap` and `level` are
 
 ; ------------------------------------------------------------------ the memory
 ; X:$0000-$3fff is P:$4000-$7fff, Y:$0000-$3fff is P:$0000-$3fff; TOS has its
-; loader at X:$3ea9.  The program is in P:$0200-$107f.  work/flight_dsp.mjs knows
+; loader at X:$3ea9.  The program is in P:$0200-$107f and P:$7da0-$7e9f.  work/flight_dsp.mjs knows
 ; the places that are loaded.
 
 PIECES          equ     $0100           ; X: of a run: at most 128
@@ -74,7 +74,11 @@ SINGLES_END     equ     SPACE+73*7
 RECORDS         equ     SINGLES_END
 RECORDS_END     equ     RECORDS+640*6   ; so many at most;
 MODEL           equ     RECORDS         ; what is above the last is for meshes: the host's to give away
-MODEL_END       equ     $3ea0
+MODEL_END       equ     $3da0
+STARS           equ     MODEL_END       ; Y: 256 stars: how bright * 65536, its place in ST_CELLS; X: the program for them, up to $3e9f
+; after a scan, where vertices were
+ST_CELLS        equ     VERTICES        ; L: 125 * 2 words: z, x; y, y
+ST_FAR          equ     ST_CELLS+250    ; L: for each axis 17 * 2, the farthest first, and one more for 0
 
 ; --- a mesh, all of it L: X, Y
 M_POINTS        equ     0               ; how many, their places and normals * 256
@@ -244,6 +248,20 @@ tr_surface      ds      1
 tr_first        ds      1
 tr_second       ds      1
 mesh_now        ds      1
+
+; of the stars, in the same place and in Y
+        org     l:$0020
+st_axes         ds      6               ; along right, down and ahead of the view: z, x three times; y, y
+st_steps        ds      6               ; one of them on: z, x; 48 bits each
+st_least        ds      2               ; where the cube round the eye begins: z, x; y, y
+st_slice        ds      2               ; and where a slice of it is
+st_a            ds      2
+st_b            ds      2
+        org     x:$0036
+st_n            ds      1
+st_scale        ds      1
+st_light        ds      1
+st_x            ds      1
 
         org     x:$0040
 turned          ds      3
@@ -884,6 +902,7 @@ commands
         dc      posts
         dc      explosions
         dc      scan
+        dc      stars
 
 ; ---------------------------------------------------------- of the scan: the rest
 
@@ -4735,5 +4754,239 @@ posts   jsr     <get
         jsr     <upright
         nop
 po_all  jmp     sg_done
+
+; ================================================================== the stars
+
+        org     p:$7da0
+
+; DOS: 0x4D9F8, in 0x11C90; record: flight.md#space
+; After a scan: 256 places on each of three planes through the cube round the eye.  The host sends how many of 16 steps
+; there are in a row, 2^18 * how many are left out + 1, 65536 * what all are brighter, and the view's axes: z of right,
+; down and ahead, x of them, y of them.  It gets 65536 * how bright + the place in the picture, the last star first,
+; and END.  In the original a star is painted over those before it; so the host paints only where there is space.
+stars   move    #-1,m5
+        jsr     <get
+        move    a1,x:<st_n
+        jsr     <get
+        move    a1,x:<st_scale
+        jsr     <get
+        move    a1,x:<st_light
+        move    #st_axes,r1
+        do      #3,st_z
+        jsr     <get
+        move    a1,x:(r1)+
+        nop
+st_z    move    #st_axes,r1
+        do      #3,st_xs
+        jsr     <get
+        move    a1,y:(r1)+
+        nop
+st_xs   do      #3,st_ys
+        jsr     <get
+        move    a1,x:(r1)
+        move    a1,y:(r1)+
+st_ys
+
+; first z and x, then y
+        move    #0,n2
+        jsr     >st_tables
+        move    #1,n2
+        jsr     >st_tables
+
+        move    #>ST_FAR+34,r6          ; places along down, slices along ahead: the last plane first
+        move    #>ST_FAR+70,r5
+        jsr     >st_plane
+        move    #>ST_FAR,r6
+        move    #>ST_FAR+70,r5
+        jsr     >st_plane
+        move    #>ST_FAR,r6
+        move    #>ST_FAR+36,r5
+        jsr     >st_plane
+        SEND    #>END
+        move    #8,m5
+        jmp     <main
+
+; One plane: r6 = the places along a slice, r5 = where the slices are, from the one before the last on: the original is
+; one behind.
+st_plane
+        move    x:<st_n,x0
+        mpy     x0,x0,a #>STARS-1,x1
+        asr     a                       ; n * n
+        move    a0,a
+        add     x1,a    x:<st_n,x0
+        move    a1,r0
+        move    #1,n0
+        do      x0,st_planed
+        move    l:(r5)+,x
+        move    l:<st_least,ab
+        add     x1,a    y:(r5)+,x1
+        add     x0,b    r6,r4
+        move    ab,l:<st_slice
+        move    y:<st_least+1,a
+        add     x1,a    x:<st_n,x0
+        move    a1,x:<st_slice+1
+        do      x0,st_sliced
+        move    y:(r0)-,r1              ; its cell
+        move    l:(r4)+,x               ; its place: z, x
+        move    l:(r1)+,y               ; and in the cell
+        move    l:<st_slice,ab
+        add     x1,a    y:(r4)+,x1
+        add     y1,a    y:(r1),y1
+        add     x0,b
+        add     y0,b
+        cmpm    b,a     b,x0            ; beside the view, or at 45 degrees, which is far beside it
+        jle     >st_no
+        move    x:<st_slice+1,b
+        add     x1,b
+        add     y1,b
+        cmpm    b,a     b,y0
+        jle     >st_no
+        tst     a       x0,b
+        jgt     >st_ahead
+        neg     a                       ; behind the eye there is one, too
+        neg     b
+        tfr     y0,b    b1,x0
+        neg     b
+        move    b1,y0
+st_ahead
+        move    a1,x1
+        move    x:<c_80,y1
+        mpy     x1,y1,a
+        move    a0,x1                   ; z * 256
+        tfr     x0,b
+        jsr     >st_div
+        move    #>VIEW_CX,x0
+        add     x0,b    x:<c_w,x0
+        jmi     >st_no
+        cmp     x0,b    b1,x:<st_x
+        jge     >st_no
+        tfr     y0,b
+        jsr     >st_div
+        move    x:<view_cy,x0
+        add     x0,b    x:<c_h,x0
+        jmi     >st_no
+        cmp     x0,b    b1,x1
+        jge     >st_no
+        move    #>VIEW_W/2,x0
+        mpy     x0,x1,a x:<st_x,x0
+        move    a0,a
+        add     x0,a    x:<st_light,x0
+        move    y:(r0+n0),b
+        add     x0,b    #>$fc0000,x0
+        move    b1,y1
+        and     x0,b    #>$030000,x0    ; brighter than 3 is 3
+        jeq     >st_dim
+        move    x0,y1
+st_dim  tfr     y1,b
+        and     x0,b
+        add     a,b
+        SEND    b1
+st_no   nop
+st_sliced
+        nop
+st_planed
+        rts
+
+; b = v, x1 = z * 256: (|v| * 256 + 128) / z with v's sign, in b.  |v| < z.
+st_div  abs     b       b1,y1
+        rep     #8
+        asl     b
+        move    x:<c_80,a
+        add     a,b
+        andi    #$fe,ccr
+        rep     #9
+        div     x1,b
+        move    b0,b
+        tfr     y1,a
+        tst     a
+        jpl     >st_right
+        neg     b
+st_right
+        rts
+
+; ST_FAR, st_least and ST_CELLS of z and x (n2 = 0) or of y (n2 = 1)
+st_tables
+        move    #>$200000,y1            ; / 4
+        jsr     >st_scaled
+        move    #st_least,r2
+        nop
+        move    ab,l:(r2+n2)
+        move    #>$010000,y1            ; / 128
+        jsr     >st_scaled
+        asl     a       #>ST_CELLS,r2
+        asl     b       #2,n1
+        lua     (r2)+n2,r1
+        do      #5,st_i
+        move    a,l:<st_a
+        move    b,l:<st_a+1
+        do      #5,st_j
+        move    a,l:<st_b
+        move    b,l:<st_b+1
+        move    l:<st_steps+4,x
+        move    l:<st_steps+5,y
+        do      #5,st_k
+        add     x,a     ab,l:(r1)+n1
+        add     y,b
+st_k    move    l:<st_b,a
+        move    l:<st_b+1,b
+        move    l:<st_steps+2,x
+        move    l:<st_steps+3,y
+        add     x,a
+        add     y,b
+        nop
+st_j    move    l:<st_a,a
+        move    l:<st_a+1,b
+        move    l:<st_steps+0,x
+        move    l:<st_steps+1,y
+        add     x,a
+        add     y,b
+        nop
+st_i
+        move    x:<st_scale,y1          ; i * v / 32
+        jsr     >st_scaled
+        move    x:<st_n,b
+        asl     b       #>ST_FAR,x0
+        add     x0,b    #st_steps,r3
+        move    b1,r2
+        move    #34,n3
+        do      #3,st_fars
+        lua     (r2)+n2,r1
+        move    l:(r3)+,x
+        move    l:(r3)+,y
+        clr     a       r2,r7
+        clr     b       n3,n7
+        move    ab,l:(r1)-n1
+        do      x:<st_n,st_far
+        add     x,a     ab,l:(r1)-n1
+        add     y,b
+st_far  lua     (r7)+n7,r2
+        nop
+        nop
+st_fars rts
+
+; y1 = a scale: st_steps, and - the sum of all three in a and b
+st_scaled
+        move    #st_axes,r1
+        move    #st_steps,r3
+        move    n2,a
+        tst     a       #3,n1
+        jeq     >st_first
+        move    (r1)+n1
+st_first
+        do      #3,st_scale_1
+        move    l:(r1)+,x
+        mpy     x1,y1,a
+        mpy     x0,y1,b a,l:(r3)+
+        move    b,l:(r3)+
+st_scale_1
+        move    #st_steps,r3
+        clr     a
+        clr     b
+        do      #3,st_sum
+        move    l:(r3)+,x
+        sub     x,a     l:(r3)+,x
+        sub     x,b
+st_sum  move    #2,n1
+        rts
 
         end

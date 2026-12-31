@@ -30,7 +30,7 @@ for (const [, name, value] of text.matchAll(/^([A-Z]\w*)\s+equ\s+([^\s;]+)/gm)) 
   const v = value.replace(/\$([0-9a-f]+)/gi, (_, h) => String(parseInt(h, 16))).replace(/[A-Z]\w*/g, n => AT[n]);
   AT[name] = Function(`return ${v}`)();
 }
-const COMMANDS = "frame new_object new_part mesh lines picture posts explosions scan".split(" ");
+const COMMANDS = "frame new_object new_part mesh lines picture posts explosions scan stars".split(" ");
 const s16 = v => v << 16 >> 16;
 
 /* DOS: 0x1D4F0, 0x1D61B; record: flight.md#mesh.  A mesh at m as the DSP has it from
@@ -135,6 +135,22 @@ export function compile(memory, m, far, base) {
     }
   }
   return [X, Y];
+}
+
+/* DOS: 0x62A72; record: flight.md#outline.  The cockpit's outline at `mask` as the DSP has it: where each stretch of a line ends */
+export function stretches(memory, mask, W, H) {
+  const ends = [];
+  for (let y = 0; y < H; y += 1) {
+    let covered = memory[mask++] >= 0x80 ? 0x400000 : 0, x = 0;
+    while (x < W) {
+      let a = memory[mask++];
+      if (!a) { a = memory[mask++]; if (!a) { a = memory[mask++] + 0x100; } a += 0xFF; }
+      x += a;
+      ends.push(covered + Math.min(x, W));
+      covered = 0;
+    }
+  }
+  return ends;
 }
 
 /* The 68030's side: what the DSP has already, and what it has to get.  `flat` is
@@ -283,7 +299,7 @@ export function* frames(name, ears, lo = 0, hi = 1e9, log = () => {}, times = ()
 }
 
 /* the palette's colours as the Falcon has them, and half a shade between two of a ramp */
-function real(memory, data) {
+export function real(memory, data) {
   const pal = i => [0, 1, 2].map(k => memory[0xDC424 + data + 3 * i + k] & 63);
   const word = ([r, g, b]) => r >> 1 << 11 | g << 5 | b >> 1;
   return {
@@ -356,19 +372,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       frame(c) { posts = { c, list: [] }; },
       post(x, y, n) { posts.list.push(x, y, n); },
       scan(left, right, mask, rise, W, H) {
-        const ends = [];
         flush();
         if (W !== AT.VIEW_W || H !== AT.VIEW_H) { throw Error("another window"); }
-        for (let y = 0; y < H; y += 1) {
-          let covered = memory[mask++] >= 0x80 ? 0x400000 : 0, x = 0;
-          while (x < W) {
-            let a = memory[mask++];
-            if (!a) { a = memory[mask++]; if (!a) { a = memory[mask++] + 0x100; } a += 0xFF; }
-            x += a;
-            ends.push(covered + Math.min(x, W));
-            covered = 0;
-          }
-        }
+        const ends = stretches(memory, mask, W, H);
         host.load(0, AT.MASK, ends);
         edges = [left, right];
         for (const [k, a] of edges.entries()) { host.load(0, AT.BORDERS + AT.BORDER_RIGHT * k, Array.from({ length: H }, (_, y) => falcon === "real" ? W * k : i32(a + 4 * y))); }

@@ -1704,6 +1704,15 @@ disagree by construction. *(CMN, 2026-10-07.)*
   Then prove that nothing is missing: draw each frame from its runs over the screen before and demand that every other change has a named cause.
   In TIE that found sprites whose corners were noted upside down, and ended with 0 unexplained pixels in 11,289 frames. Any count can be made later
   from the log; a counter answers one question. Evidence: TIE `work/dos_flight.py`, `analysis/renderer.md`.
+- **Give the target machine the original's state and nothing else, then compare every pixel.** TIE's Falcon frames start from the recorded object
+  table and compute the rest. In 266 frames that found a table read eight entries too short, a missing picture and sprites of size 0 that still paint one point; a trial with ready lists had
+  passed with all three. Give each colour a number of its own in the test, so that no two shades look alike. Evidence: TIE `work/flight_world.mjs`, `work/falcon_flight.py`.
+- **Turned sprites: work for each run, not for each line of the screen.** Read a row's runs once, drop there those that end up narrower than a point, keep final 16-bit colours
+  for each picture, and note the painted stretches while painting instead of searching the buffer. 46 to 19 ms a frame (Hatari only). Evidence: TIE `src/target/falcon/flight/picture.s`.
+- **Points can go to the DSP even if the 68030 has to paint them.** 768 stars turned, mirrored and divided there, 150 to 200 of them painted: 2.9 instead of 9.6 ms (Hatari only). Evidence:
+  TIE `src/target/falcon/flight/stars.s`.
+- **What the last frame needed must not be able to stick at nothing.** Room taken as a share of the last frame's, and doubled if it was too small, stays 0 after an empty frame:
+  add before you multiply. Evidence: TIE `src/target/falcon/flight/trial.s`.
 - **Keep the original's whole memory for some frames, and let the reference draw in it.** It then starts from
   what the original really had, stale tables included, and every step can be compared with its values up to the first
   difference. When all steps and pixels of 23 frames of TIE's flight were right, 16 more flights still showed two faults,

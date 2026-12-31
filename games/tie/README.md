@@ -24,8 +24,8 @@ starts the menu again), sound. Never run on a real Falcon. Records:
 [tech.md](analysis/functions/tech.md).
 The view in flight has its reference in JavaScript, and since 2026-12-31 the DSP draws whole scenes of it in 16-bit
 colours: ships, lines, sprites and the cockpit's outline, every pixel where the original has it, with shades half as far apart. 266 frames of recorded
-flights take 14.6 ms in the median, 22.5 in the mean and 113 at most (Hatari, 16 MHz, RGB). That is a trial with recorded scenes, not yet a flight: the 68030's
-part before the DSP, stars, instruments and the game itself are missing. [flight.md](analysis/functions/flight.md).
+flights, drawn from the game's state alone, with stars, planets and turned sprites, take 54.9 ms in the median, 62.9 in the mean and 260 at most (Hatari, 16 MHz, RGB). That is a trial
+with recorded states, not yet a flight: the game itself, the instruments and the target's display are missing. [flight.md](analysis/functions/flight.md), [dsp-3d.md](analysis/dsp-3d.md).
 
 ```text
 python work/falcon_film.py play          logo, menu and Tech Room in Hatari; a key ends the logo, Escape the room and the menu
@@ -44,8 +44,8 @@ python work/falcon_film.py check --scene tech     and of the Tech Room; --scene 
 python work/falcon_film.py views         every ship from random sides, against the reference; --no-dsp: drawn by the 68030
 python work/ship_dsp.py check            the DSP program alone, in Hatari's DSP core, against the reference
 python work/flight_dsp.py check          the flight's DSP program alone, against the reference
-python work/falcon_flight.py check       recorded scenes of the flight on the Falcon: every pixel, and how long they take
-python work/falcon_flight.py show        the same scenes one after the other in Hatari, with the game's colours; a key ends it
+python work/falcon_flight.py check       recorded frames of the flight on the Falcon, from the game's state: every pixel, and how long they take
+python work/falcon_flight.py show        the same frames one after the other in Hatari, with the game's colours; a key ends it
 python work/falcon_film.py live          menu and room with a mouse, against the reference
 python work/falcon_film.py pace          its times beside those of DOS; also with --scene
 ```
@@ -61,8 +61,8 @@ operations and runtime-built PANL tables remain open. The flight's renderer is r
 ([renderer.md](analysis/renderer.md)), and its reference in JavaScript takes the same steps and leaves the same pixels as DOS in 1,315 recorded frames
 ([flight.md](analysis/functions/flight.md)). There is a plan for the DSP
 with the figures of 20 flights ([dsp-3d.md](analysis/dsp-3d.md)); the Tech Room's ships were its first part and show what
-the 68030 does with and without it, the flight's scenes are the second. The game's CD check passes in DOSBox Staging, which has its own MSCDEX; in QEMU it
-still stops the game. Next are the 68030's half of a flight's frame and the rooms behind the other doors.
+the 68030 does with and without it, whole frames of the flight are the second. The game's CD check passes in DOSBox Staging, which has its own MSCDEX; in QEMU it
+still stops the game. Next are the game's own steps in a flight, faster crowded frames, and the rooms behind the other doors.
 Reassembly and naming counts are not gameplay completion.
 
 [analysis/todo.md](analysis/todo.md) owns the work queue;

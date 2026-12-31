@@ -203,6 +203,7 @@ file_load:
         include "draw.s"
         include "pointer.s"
         include "menu.s"
+        include "../turn.s"
         include "ship.s"
         include "scan.s"
         include "dsp.s"

@@ -52,7 +52,7 @@ def bench(own, exe):
 
 
 class Program:
-    """source; name: of the files in build/dsp, at most eight letters; end: P addresses from here on are not its own."""
+    """source; name: of the files in build/dsp, at most eight letters; end: P addresses from here on are not its own, but for a part beyond P:4000."""
 
     def __init__(self, source, name, end):
         self.source, self.name, self.end = source, name.upper(), end
@@ -95,7 +95,7 @@ class Program:
                     assert at[1] not in memory[space], f"{space}:{at[1]:04x} is there twice"
                     memory[space][at[1]] = int(w, 16)
                     at[1] += n % 2 if pair else 1
-        assert max(memory["P"]) < self.end, f"the program reaches beyond P:{self.end:04x}"
+        assert max(a for a in memory["P"] if a < 0x4000) < self.end, f"the program reaches beyond P:{self.end:04x}"
         return memory
 
     @staticmethod
