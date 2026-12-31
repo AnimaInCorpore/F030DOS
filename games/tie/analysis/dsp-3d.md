@@ -95,6 +95,26 @@ What follows (inferred):
 - The flight's window is about twice as wide and has up to 120 objects. A model of the finest mesh takes 1,540 words of X and of Y in the median, 4,225 at most
   (C-3 Passenger Liner), of 5,812 that this program leaves free. Two to four ships fit together, not all of a mission: the coarser meshes have to be counted too.
 
+### How the runs should come: host port or sound DMA
+
+**Measured 2026-12-31**, `work/send_trial.py` (F030Arcade's Hatari 2.6.1-devel, `6754f703`, 16 MHz, RGB, 320×200 in 16-bit colours): the runs of all
+models in frames of nine new recordings (3,318 frames flown, both pictures; `dos_flight.py check`: no pixel wrong), drawn by the 68030 in four ways. All 36 pictures are
+pixel for pixel those of the model. In ms for the 68030, the frame with the median / 95 % / most pixels of ships:
+
+| Way | fighters | large ships |
+|---|---:|---:|
+| host port, three words a run, the 68030 steps the shade | 2.5 / 4.6 / 13.9 | 3.3 / 34.6 / 41.4 |
+| **host port, one word for each piece of one shade** | 1.9 / 3.1 / 6.7 | 2.5 / 16.2 / 19.3 |
+| sound DMA, a word for two pixels, as Magic Carpet has it | 1.4 / 3.1 / 10.7 | 1.8 / 26.6 / 32.3 |
+| the same, time on the line beside it (2 µs for 16 bits) | 1.4 / 3.0 / 12.4 | 1.8 / 31.4 / 38.4 |
+| sound DMA, the pieces | 1.6 / 2.6 / 6.2 | 2.1 / 14.9 / 17.9 |
+
+- **Pieces over the host port are the way to go.** Near large ships they halve the time of stepping the shade, and pixels by sound DMA take longer both to
+  send and to draw. Sending the pieces by DMA saves the 68030 1.4 ms at most and needs the sound hardware's matrix.
+- Magic Carpet's reason for DMA is missing here: there each pixel has its own texel, here a shade lasts for many.
+- Not in it: the DSP's own work (it sent a ready list), the check of the look, erasing, sprites, stars, instruments. All four ways leave out the error that DOS carries
+  along a line, so its pattern of two shades is missing. Whether that looks right has to be judged on a picture.
+
 ## What the siblings show
 
 | Port | Work of the DSP | Measured |
@@ -118,9 +138,9 @@ What follows (inferred):
 | Transform, back faces, light, projection | DSP | multiplications; up to 1,357 vertices and 837 faces a frame. The meshes of a mission can stay in its memory if they fit (to be counted) |
 | Order | both: components by the 68030 with the BSP in the record, faces by the DSP with the BSP in the mesh | the exact test of the original (`0x1BBF4`) needs the face that is open at that pixel, its plane and two points |
 | Hidden surfaces, cockpit | DSP, front to back with a bit a pixel, the cockpit set first | proven in the chase, and it writes every pixel once like the original |
-| Spans to the 68030 | host port, {place, length, colour, step}; runs of one to four pixels as place and colours. The Tech Room sends finished groups instead, see above | a few words a span, not the pixels |
+| Spans to the 68030 | host port, a place and then a word for each piece of one shade. The Tech Room sends finished groups instead, see above | [measured](#how-the-runs-should-come-host-port-or-sound-dma): half the time of a step a pixel near large ships |
 | Flat fill | 68030 for short runs, blitter for the long ones of large ships | 5.7 against 16.6 cycles a pixel |
-| Gouraud fill | 68030, from a ramp; long runs in pieces of one shade | needs a trial: 77 % of all faces are Gouraud |
+| Gouraud fill | DSP finds the pieces of one shade, the 68030 fills them | the same trial; the look without the carried error is still to be judged: 77 % of all faces are Gouraud |
 | Stars, sprites, instruments | 68030 | dots and bitmaps |
 
 **Rough size (inferred, not a promise):** every recorded frame at the siblings' costs: 23.5 µs a face that shows, 2.2 µs a run,
@@ -151,7 +171,8 @@ span list should decide it; the reference in JavaScript stays at 256 colours in 
 
 - TOS keeps its DSP loader at `P:$7EA9` to `$7F40`; clear the BCR after `Dsp_ExecBoot`, or external memory has wait states.
 - Unmodified Hatari runs the DSP at twice its speed. Only the patched one counts here.
-- The route over SSI and DMA takes the sound hardware's matrix, and it does not save the copy.
+- The route over SSI and DMA takes the sound hardware's matrix, and it does not save the copy. For TIE it is not faster either, see
+  [the trial](#how-the-runs-should-come-host-port-or-sound-dma).
 - The chase keeps x of a span in a byte: 320 columns need another format.
 - The word-by-word host port without a ready test is not proven on a real Falcon; an untested read lost words in Underworld II.
 
@@ -168,6 +189,7 @@ F030TREX or from Underworld II's `faces.asm`.
    [functions/flight.md](functions/flight.md). Two things matter for the split: the original decides between two meshes by the faces that are
    **open at that pixel** (`0x1BBF4`), so an order made once a frame can differ from it; and pictures (glows, explosions, planets)
    go through the same hidden surfaces, as holes that show a second buffer.
-3. The trial of the two depths with the recorded spans, 68030 only. For 256 colours the Tech Room's figures above are a first answer.
+3. The trial of the two depths with the recorded spans, 68030 only. For 256 colours the Tech Room's figures above are a first answer; for 16 bits
+   `work/send_trial.py` has the ships' runs (2026-12-31). Open: the rest of the frame, and how the pieces look.
 4. ~~The DSP program for one ship, in the Tech Room, where the 68030's version is the yardstick~~ **DONE 2026-12-30**, `src/target/falcon/film/ship.asm`, `dsp.s`,
    [functions/tech.md](functions/tech.md#dsp): 66 of 66 ships in every frame. Then for a scene: several objects, the near plane, erasing, the cockpit.

@@ -22426,6 +22426,33 @@
    "sha256": "5449e891347ad6f10001ac9536d50fc36754337b86b38ecd7b3bf04efda3c99b"
   },
   {
+   "path": "games/tie/work/send_trial.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ec2564b0bb8553cba856d5ab29c0584cc2817666",
+   "bytes": 12382,
+   "sha256": "4ba6410c72599cee2336351ff699859ef31c1d6e33dbd3394f6e3e58a2fb005b"
+  },
+  {
+   "path": "games/tie/work/send_trial/send.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "d8f2d0a3d434b3a7ea991e76e64b1fb66d73d483",
+   "bytes": 763,
+   "sha256": "88dca160ae262379667a253f12e018482cedd0a344412628e75f390460ef0ae4"
+  },
+  {
+   "path": "games/tie/work/send_trial/send.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "57f981b2435b3cb9eeff1e37fe8d1dc4867a47ce",
+   "bytes": 4773,
+   "sha256": "c24889101dad8e261000b9328791243f9e4d78f9f38b662518118f6358bb0029"
+  },
+  {
    "path": "games/tie/work/set_boot_mode.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",

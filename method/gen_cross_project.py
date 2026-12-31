@@ -1596,6 +1596,10 @@ disagree by construction. *(CMN, 2026-10-07.)*
   loop cost 1,000 clocks a row before the first pixel. Working out all rows first, 16 bytes each into a list, then drawing the list, took 340: each loop
   stays in the cache and keeps its values in registers. First and last pixel that is not clear, stored in front of each row's pixels, let one
   pointer walk both. Hatari's profiler with its count of cache misses showed it; the instructions alone do not. Hatari only. Evidence: MC `FEASIBILITY.md`.
+- **Which way out of the DSP is best depends on how long a colour lasts.** Sound DMA with two pixels a word pays where each pixel has its own texel (Magic Carpet, Descent).
+  Faces without texture do better over the host port with a word for each piece of one shade: TIE Fighter's recorded frames near large ships, 27,671 pixels in 827
+  runs, take the 68030 16 ms that way, 35 when it steps the shade itself, 27 with pairs from memory, whose 15,703 words are 31 ms on the line besides.
+  Try it with the runs of recorded frames before the DSP program is written: a DSP that sends a ready list is 30 lines. Hatari only. Evidence: TIE `work/send_trial.py`, `analysis/dsp-3d.md`.
 - **Pictures ready in every size pay where many things share a few pictures.** Magic Carpet's woods are two pictures of 122x103 pixels. Both in all 40 sizes
   from 9 to 48 pixels high, each with its shadow, only between the first and last pixel of a row that is not clear, take 115 KB in 16-bit colours. A row then costs 110
   instead of 340 clocks and a pixel 34 instead of 50, and thing and shadow are placed once: 8.6 instead of 5.7 pictures a second in the woods. Sizes are whole pixels, so a level view
