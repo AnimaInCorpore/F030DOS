@@ -3,7 +3,7 @@
 **A feasibility study, not a playable port yet.** It answers one question by measurement: can a
 stock Falcon030 (16 MHz, 14 MB) run Descent at the 5 pictures a second the original needs?
 
-## Current status — 2026-12-30
+## Current status — 2026-12-31
 
 Almost. At 256x200 the played level 1, with game logic and moving light, comes to 206 ms a
 picture, 4.85 pictures a second. Robots, weapons, cockpit and sound are not drawn or played, and
@@ -11,9 +11,16 @@ later levels are slower. [FEASIBILITY.md](FEASIBILITY.md) has the verdict, every
 limits. All of it is measured in F030Arcade's patched, cycle-exact Hatari; nothing has run on a
 real Falcon.
 
+There is something to fly in now: [flight](flight/README.md) goes from level 1's start to the
+reactor, by itself or steered, at 7 to 8 pictures a second. The DSP writes the 68030 code that
+draws each picture, which leaves the 68030 half of its time: with a stand-in for the game's logic
+and light, 7.5 pictures a second instead of 5.1 on the same way. It has part of the level, 14 colours
+a texture, and no robots.
+
 | Directory | What it is |
 |---|---|
 | [bench](bench/README.md) | level 1 drawn by the DSP56001 (portal walk, transform, clipping, spans) and the 68030 (texels, from textures stored already shaded), with checks and timings |
+| [flight](flight/README.md) | a small demo to fly in: the same level drawn by 68030 code that the DSP writes, with steering and collision |
 | [logic](logic/README.md) | the original's game logic, compiled for the Falcon, played by a simple pilot and compared with the PC after every step, with a faster wall check and faster rays |
 | [tools](tools) | the disc's data to the benchmark's files, the played level with its light, a reference renderer, statistics |
 
@@ -44,9 +51,11 @@ make -C bench run     # the timing table
 make -C logic run     # five levels on the PC and the Falcon, compared and timed
 make -C bench fight   # the level as it is played, with moving light, timed
 make -C bench show    # watch that flight in a Hatari window, at half the ship's speed
+make -C flight show   # fly yourself; needs only the disc image
 ```
 
-From F030DOS's root, `make descent` builds both parts and `make run-descent` shows the flight.
+From F030DOS's root, `make descent` builds benchmark and logic and `make run-descent` shows the
+played flight; `make descent-flight` and `make run-descent-flight` are for the demo.
 
 ## Where it differs from the other ports
 

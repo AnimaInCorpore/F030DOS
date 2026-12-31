@@ -41,7 +41,7 @@ repository was screened is in [docs/PUBLICATION.md](docs/PUBLICATION.md).
 | Magic Carpet (1994) | [games/magiccarpet](games/magiccarpet/README.md) | LE/fixup recovery, screen/font/sprite formats; original stops at the mouse-driver gate |
 | IndyCar Racing (1994) | [games/icr](games/icr/README.md) | install/track layout, DOS practice driving, textured-span hot loop identified; no runtime |
 | Frontier: First Encounters (1995) | [games/frontier](games/frontier/PORTING.md) | first cockpit and view changes verified in the DOS oracle; JavaScript and Falcon replay open |
-| Descent (1995) | [games/descent](games/descent/README.md) | feasibility study: level 1 drawn by DSP and 68030 at 256x200, the original's released game logic compiled and timed; together 4.85 pictures a second in Hatari with moving light, without objects, cockpit and sound; not playable |
+| Descent (1995) | [games/descent](games/descent/README.md) | feasibility study: level 1 drawn by DSP and 68030 at 256x200, the original's released game logic compiled and timed; together 4.85 pictures a second in Hatari with moving light, without objects, cockpit and sound; not playable. A small [flight demo](games/descent/flight/README.md) through part of level 1 |
 
 The states follow F030Method's review of 2026-10-10 and each port's own
 README; they are measured in the patched Hatari of F030Arcade, not on a real
@@ -123,6 +123,7 @@ make por                  # por.tos; make -C games/por data falcon-data converts
 make wc1                  # wc1.tos; make -C games/wc1 data unpacks your disks into WC1DATA
 make descent              # Descent's benchmark and game logic; needs its disc image and released source (see its README)
 make run-descent          # a played flight through level 1 in a Hatari window
+make run-descent-flight   # fly through level 1 yourself; needs its disc image and ../F030TREX
 ```
 
 ## Release
