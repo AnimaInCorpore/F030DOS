@@ -1,12 +1,13 @@
 # The flight view
 
-Updated 2026-12-30. DOS image and addresses as in [film.md](film.md): `Z_TIE__.EXE`, link addresses. The
+Updated 2026-12-31. DOS image and addresses as in [film.md](film.md): `Z_TIE__.EXE`, link addresses. The
 overview is [renderer.md](../renderer.md).
 
 | | Source | Checked by |
 |---|---|---|
 | Reference | [`browser/tie-flight.js`](../../browser/tie-flight.js) | `node work/flight_check.mjs` against recorded flights of DOS |
-| Falcon | not begun; the Tech Room draws single ships with [`ship.asm`](../../src/target/falcon/film/ship.asm) on the DSP or `ship.s` and `scan.s` on the 68030, [tech.md](tech.md#dsp) | |
+| DSP | [`flight.asm`](../../src/target/falcon/flight/flight.asm): from the meshes to the runs, [DSP](#dsp) | `python work/flight_dsp.py check` against the reference: 266 of 266 frames |
+| 68030 | [`scene.s`](../../src/target/falcon/flight/scene.s) sends and fills; what comes before the meshes is not begun | `python work/falcon_flight.py check`: the same frames on the whole machine |
 
 **Slice:** `0x56574`, the main view of a frame at 320×200, from the camera to the stars: the cockpit's front view
 and the view from outside. **Status:** in every frame that was recorded with its memory the reference takes the same steps as DOS
@@ -333,7 +334,40 @@ whose empty entries are 0.
 
 **Reference:** `sky`, `planet`, `stars`. **Difference:** none.
 
+## DSP
+
+**Target artefact** in its form; each routine names its place in the original. **RESOLVED** in Hatari for the main view: all 266 frames of the eight recordings
+with memory that are on this machine. The recordings are local evidence and are not in the repository.
+
+| From the 68030 | |
+|---|---|
+| once | 512 words with `Dsp_ExecBoot`, the rest of the program, 64 ramps of 32 colours, 256 colours |
+| when they change | the ramps' bytes, the colours of an object, the cockpit's outline |
+| a mesh | places, normals, faces, corners, tree and marks as pairs of 24-bit words with every address worked out: `compile` in `work/flight_dsp.mjs`. It stays in the DSP while it is wanted |
+| a frame | `frame` with the room for records of edges, then in DOS's order `new_object`, `new_part`, `explosions`, `mesh`, `lines`, `picture`, `posts`, and `scan` |
+
+| To the 68030 | |
+|---|---|
+| a run | its place and how many pieces, then pixels and colour of each piece; no pieces: so many pixels of the back buffer |
+| a question | object, component and open face of two surfaces whose boxes meet: `0x1BBF4` needs the 68030's object table. In one of 266 frames, twice |
+| at the end | how far the records went. Or at once, instead of a picture: they had no room, the frame again |
+
+- **Program:** 491 words in the internal memory, 3,666 outside; `X:$3EA9` with TOS's loader stays as it is. The stack of the machine is ten deep.
+- **Check alone:** `work/pc/flight56.c` runs it in Hatari's DSP core and compares every pixel and the borders `[0xCDDF0]`, `[0xCDDF4]` afterwards; no pixel comes twice; it has as many
+  edges as the reference. Every 50th frame first gets half the room for its edges and has to say so.
+
+**Differences** from DOS, all of them:
+
+| | DOS | here |
+|---|---|---|
+| shade | 16 a ramp, with an error that is carried along the line and starts from the line's lowest bit | the nearest of 32, half a shade apart, no error. 0 to 3.4 % of a flight's shaded pixels are one of these 32 beside the reference's value, because the step is a 24-bit number |
+| numbers | 32 bits | 24, light and boxes × 256, places held to 22 bits. In the reference these limits change no pixel of the 266 frames |
+| a picture without lines in the view | two edges without lines, whose places are those of whatever comes next; they show space where there is space and move the borders | left out |
+| room | pools of its own size, what does not fit is lost | 110 vertices and 127 edges a mesh, 640 edges, 80 meshes, 72 lines and pictures, 416 face slots, 400 marks. The recorded frames stay below; the edges are asked for again, more of the others is **unproven** |
+
 ## Unproven
+
+**The DSP's part:** a real Falcon; frames that need more room than the table above; what the reference refuses; the target's display, whose window has another size.
 
 **Refused by the reference**, `not proven: …`: the kinds of view and flight under [Frame](#frame); kind 0xE objects; meshes of kind 0xFF; a shot whose state is a mesh; a part of a part; a mission point as a place; an edge measured before; an upright edge
 above the picture; the order of parts of two targets; a glow on a model of one component.

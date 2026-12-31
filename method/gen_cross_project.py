@@ -3180,6 +3180,12 @@ pictures a second. Hatari only. Evidence: F030TREX `docs/ps1port.md`, `OPTIMIZAT
   can be traced. The rules that were broken: a cache marks an entry as needed on every way that hands it out, and "checked for this picture" is not "nothing was loaded since".
 - **A DSP that sends by interrupt from a ring must not walk past many records that produce nothing.** It checks the ring's filling between the things it produces; over a
   hundred empty records the sender ran past the end and sent the last round again, and the 68030 drew a triangle twice, 128 rows apart. Take empty records out before sending.
+- **Let two areas of the DSP's memory that are seldom full together share one.** TIE's flight had room for 640 edges, of which the median frame needs 53, and too little for its meshes, which went over the
+  host port again in each frame. Now edges grow from below and meshes from above, the DSP reports how far the edges went, and the next frame gets a quarter more. If that is too little it says so before it draws
+  and the frame is sent again, so nothing is ever left out. The median fell from 26 to 15 ms. Test the second way on purpose; it hardly ever happens by itself. *(TIE `analysis/dsp-3d.md`, 2026-12-31.)*
+- **What does not fit a cache that is walked through in the same order each frame must not throw out the oldest entry:** that is the one wanted next. Keep those that are there and pass the rest through a small room.
+- **Record the words, then play them to both.** One script makes the DSP's input from a recording; a bench with Hatari's DSP core checks each pixel in seconds and can trace the instructions behind one, and the same
+  words then run on the whole machine. TIE's scene was right there at the first start.
 - **A profile's buffer that is full shows only the beginning.** Give the profiler a time to start at.
 - **Compare unlike pictures separately.** A mean of 112 ms hid that half of the pictures were title letters at 77 ms and the race took 158.
 
@@ -3517,7 +3523,8 @@ every item reads DONE and the reader cannot say what to do next.
    Gouraud faces instead of textures. `analysis/dsp-3d.md` has the comparison of the ports and what a real
    frame of the original draws, from 20 recorded flights (`work/dos_flight.py`, 2026-12-30). The reference in
    JavaScript is done (`browser/tie-flight.js`, `analysis/functions/flight.md`), and the DSP draws the Tech Room's single
-   ships to the planes (`src/target/falcon/film/ship.asm`, 2026-12-30); the trial of the two picture depths and a whole scene are next.
+   ships to the planes (`src/target/falcon/film/ship.asm`, 2026-12-30) and whole scenes of the flight in 16-bit colours
+   (`src/target/falcon/flight/`, 2026-12-31). Next is what the 68030 does before that: objects, choice of meshes, stars, turned sprites.
 """,
  'CMN': r"""
 ---

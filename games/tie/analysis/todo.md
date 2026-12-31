@@ -248,14 +248,15 @@ reassembles byte-identically (`reassembly.md`).
 - [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. **Recorded 2026-12-30:** 20 flights of
   the original, every pixel of the view explained (`work/dos_flight.py`, `renderer.md` §In flight).
   **Reference in JavaScript 2026-12-30:** `browser/tie-flight.js`, every step and pixel of 1,315 frames from 32 missions as in
-  DOS (`node work/flight_check.mjs`, `functions/flight.md`). **The first ship on the DSP 2026-12-30**, in the Tech Room. Next the trial of the
-  two picture depths and a whole scene, steps 3 and 4 of `dsp-3d.md` §Order of work. Open in the reference: what `functions/flight.md` lists under Unproven, first the side
+  DOS (`node work/flight_check.mjs`, `functions/flight.md`). **The first ship on the DSP 2026-12-30**, in the Tech Room. **Whole scenes on the
+  DSP 2026-12-31**, `src/target/falcon/flight/`, 16-bit: 266 of 266 recorded frames, 14.6 ms in the median and 22.5 in the mean (Hatari). Next the 68030's half of a frame, step 5 of
+  `dsp-3d.md` §Order of work. Open in the reference: what `functions/flight.md` lists under Unproven, first the side
   and rear views and the target's display.
 
 ## Suggested order (updated 2026-12-30)
 
-~~The DSP program for the Tech Room's ship~~ is done (`dsp-3d.md` §Order of work, step 4). Next the DSP program for a scene of the flight and the trial of the two
-picture depths (P5.5), and the rest of P5.4 → P5.2, with the static work below
+~~The DSP program for the Tech Room's ship~~ is done (`dsp-3d.md` §Order of work, step 4). ~~The DSP program for a scene of the flight and the trial of the two
+picture depths~~ are done too (2026-12-31). Next what the 68030 does before and beside it (P5.5), and the rest of P5.4 → P5.2, with the static work below
 beside it. ~~The trace of a flight~~ is done and confirms the DSP plan; so is ~~the flight's reference in JavaScript~~. The CD driver decision is
 no longer needed for DOSBox Staging; it would only open QEMU and 86Box.
 
