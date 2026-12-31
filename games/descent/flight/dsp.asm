@@ -11,12 +11,14 @@
 ;   lea     d16(a6),a6             to its next one
 ;   move.w  Rn,(a6)+               a pixel
 ;   move.l  Rn,(a6)+               two pixels of one colour
+;   move.w  d16(sp),(a6)+          the same where the light changes fast: colours
+;   move.l  d16(sp),(a6)+          straight out of the palettes
 ;
 ; and rts behind the last one.  The first unit of a picture is padding, FLUSH units
 ; of nop push the rts out of the DMA's FIFO.
 ;
 ; What is new against the torus: textures repeat, perspective is exact every 16
-; pixels, light changes every 16 pixels, textures lie in X and in Y memory, and the
+; pixels, light changes every 16, 8 or 2, textures lie in X and in Y memory, and the
 ; texel loop looks at two pixels at a time: equal ones become a move.l, others two
 ; move.w.  Where a texel is at least two pixels wide it is looked up once for two.
 ;
@@ -73,9 +75,11 @@ WORK		equ	CLIPB+54	; Y: 128
 RECIP		equ	$01ec		; Y: 1/n for n = 0..16
 VERTS		equ	$0900		; Y: stamp, x y z from the eye, x y z
 
-MARGIN		equ	288		; units that stay in the ring: more than it can
+MARGIN		equ	320		; units that stay in the ring: more than it can
 					; lose until the next look
-ROW_UNITS	equ	360		; the most a row can take
+ROW_UNITS	equ	520		; the most a row can take
+LEVEL		equ	$010000		; a piece is lit as a whole, if its light changes by
+HALVES		equ	$020000		; up to one level, and in halves up to two
 FLUSH		equ	33
 WIDE		equ	256
 HIGH		equ	200
@@ -147,6 +151,11 @@ k4096		ds	1		; 16 pixels * 256
 k80		ds	1
 k1		ds	1
 kfull		ds	1
+klevel		ds	1		; change of light that a piece takes in one,
+khalves		ds	1		; and in two halves
+k512		ds	1
+kdirw		ds	1		; move.w d16(sp),(a6)+
+kdirl		ds	1		; move.l d16(sp),(a6)+
 konsty_end
 dval		ds	4		; right - left: q uoz voz l
 v0		ds	1
@@ -154,6 +163,11 @@ endx		ds	1
 scale		ds	1		; 1 / pixels of the piece
 pairs		ds	1
 odd		ds	1
+run		ds	1		; pairs to draw with one light,
+left		ds	1		; and those of the piece after them
+light		ds	1		; of a half or a pair of pixels, << 16,
+dlight		ds	1		; its change to the next,
+lbase		ds	1		; and its palette from the 68030's stack << 8
 lsent		ds	1		; light level in the registers << 16
 pal		ds	1		; its palettes from the 68030's stack << 8
 far		ds	1		; not 0: the row needs an address of its own
@@ -415,21 +429,26 @@ evaluate
 
 ; -----------------------------------------------------------------------------
 ; Up to 16 pixels.  a = how many, y0 = 1 / steps, y1, x1 = u, v after these
-; steps, b1 = the light there.
+; steps, b1 = the light there.  They have the light of their middle, their colours
+; in registers.  Where it changes by more than a level, each half has its own, and
+; by more than two, each pair of pixels: see steep.
 ; -----------------------------------------------------------------------------
 piece
 		lsr	a	a1,y:<odd	; (bit 0 of it)
 		move	a1,y:<pairs
+		move	a1,y:<run
 		move	y0,y:<scale
-		move	b1,y0
+		move	#0,r0
 		move	x:<light0,x0
-		add	x0,b	y0,x:<light0	; the light in its middle
-		asr	b	y:<kff0000,x0
-		and	x0,b
-		move	b1,x0
-		move	y:<lsent,a
+		move	b1,x:<light0
+		sub	x0,b	x0,y:<light
+		tfr	b,a	b1,y:<dlight
+		asr	b	r0,y:<left
+		add	x0,b	y:<klevel,x0	; the light in the middle
+		abs	a	#>piece_flat,r0
 		cmp	x0,a
-		jne	<piece_light
+		jgt	<piece_steep
+		jsr	<set_light
 piece_lit
 		move	x:<u0,x0
 		tfr	y1,a	y1,x:<u0
@@ -443,20 +462,27 @@ piece_lit
 		tfr	x0,b	b1,x0
 		or	y1,b	a1,n4
 		mpy	x0,y0,b	b1,r5
+		move	b1,n5
+		jmp	(r0)
+piece_flat
 		abs	a	x:<k256,x0
-		cmp	x0,a	b1,n5
+		cmp	x0,a
 		jge	<piece_fine
 		abs	b	y:<pairs,a
 		cmp	x0,b	y:<k15,y1
 		jlt	<piece_coarse
 piece_fine
+		move	#>fine_run,r0
+piece_run
 		move	y:<k4000,y0		; >> 9
 		move	y:<k15,y1
 		move	(r3)-			; the unit before waits in b
 		move	r4,x0
 		move	r5,x1
-		move	y:<pairs,a
+		move	y:<run,a
 		tst	a	x:(r3),b
+		jmp	(r0)
+fine_run
 		jeq	<fine_odd
 		do	a1,fine_end
 		mpy	x0,y0,a	b,x:(r3)+	; column
@@ -484,6 +510,10 @@ fetch_2		move	x:(r2),x1
 		move	b,x:(r3)+	y:(r6),b
 fine_next	move	r5,x1
 fine_end
+piece_next
+		move	y:<left,a
+		tst	a
+		jne	<piece_half
 fine_odd
 		jclr	#0,y:<odd,fine_done
 		mpy	x0,y0,a	b,x:(r3)+
@@ -504,18 +534,26 @@ fine_done	move	b,x:(r3)+
 fine_pair	move	x:(r6),b
 		jmp	<fine_next
 
+piece_half					; the second half
+		move	b,x:(r3)+
+		move	a1,y:<run
+		clr	a	y:<light,b
+		move	y:<dlight,x0
+		add	x0,b	a1,y:<left
+		jsr	<set_light
+		jmp	<piece_run
+piece_steep	jmp	>steep_light
+
 piece_coarse					; a texel is two pixels wide or wider
 		tst	a	n4,b
 		jeq	<piece_fine
 		move	n5,a
-		asl	b	y:<k4000,y0
+		asl	b	#>coarse_run,r0
 		asl	a	b1,n4
 		move	a1,n5
-		move	(r3)-
-		move	r4,x0
-		move	r5,x1
-		move	x:(r3),b
-		do	y:<pairs,coarse_end
+		jmp	<piece_run
+coarse_run
+		do	a1,coarse_end
 		mpy	x0,y0,a	b,x:(r3)+
 		mpy	x1,y0,b	a1,r1
 		move	(r5)+n5
@@ -530,9 +568,14 @@ fetch_4		move	x:(r2),x1
 		nop
 		move	x:(r6),b
 coarse_end
-		jmp	<fine_odd
+		jmp	<piece_next
 
-piece_light					; x0 = the level << 16
+set_light					; b = light: its colours, if it is another
+		move	y:<kff0000,x0
+		and	x0,b	y:<lsent,a
+		move	b1,x0
+		cmp	x0,a
+		jeq	<light_same
 		move	x0,y:<lsent
 		move	y:<k200000,y0		; a level is 64 bytes
 		mpy	x0,y0,a	y:<kmovem,x0
@@ -542,7 +585,7 @@ piece_light					; x0 = the level << 16
 		move	y:<pal,x0
 		add	x0,a
 		move	a1,x:(r3)+
-		jmp	<piece_lit
+light_same	rts
 
 ; -----------------------------------------------------------------------------
 ; Transmit ring.  The SSI interrupt sends a unit whenever the transmitter is free.
@@ -639,7 +682,7 @@ constants
 constantsy
 		dc	$ffff00,$008000,$004000,15,$ff0000,$200000
 		dc	$4cef00,$3fff00,$4dee00,$4df900
-		dc	$080000,4096,$80,1,16
+		dc	$080000,4096,$80,1,16,LEVEL,HALVES,512,$3cef00,$2cef00
 
 c_init
 		move	#>constants,r4
@@ -1128,6 +1171,9 @@ _x
 		movem	x0,p:fetch_2
 		movem	x0,p:fetch_3
 		movem	x0,p:fetch_4
+		movem	x0,p:fetch_5
+		movem	x0,p:fetch_6
+		movem	x0,p:fetch_7
 		jmp	raster
 _out
 		rts
@@ -1703,6 +1749,114 @@ _inv		move	b1,x:einv
 		mpy	y1,y0,b	a10,l:(r2)+
 		move	b10,l:(r5)+
 _at
+		rts
+
+; -----------------------------------------------------------------------------
+; A piece whose light changes fast: move.w d16(sp),(a6)+ takes a pixel's colour out of
+; the palette for its light, move.l two of one colour.  That is twice the code of a
+; pixel from a register, but no 14 registers to load for a few pixels.
+; -----------------------------------------------------------------------------
+steep_light					; a = its change
+		move	y:<khalves,x0
+		cmp	x0,a	y:<pairs,a
+		jgt	steep_pairs
+		move	y:<k1,x0
+		cmp	x0,a
+		jle	steep_pairs
+		lsr	a	a1,x0		; halves: a quarter in, and half on
+		tfr	x0,a	a1,y:<run
+		move	y:<run,x0
+		sub	x0,a	y:<dlight,b
+		asr	b	a1,y:<left
+		asr	b	b1,y:<dlight
+		move	y:<light,x0
+		add	x0,b
+		move	b1,y:<light
+		jsr	<set_light
+		jmp	<piece_lit
+steep_pairs
+		move	y:<dlight,x0
+		move	y:<scale,y0
+		mpy	x0,y0,a	y:<light,b	; a pixel's change
+		add	a,b	#>steep,r0
+		asl	a	b1,y:<light	; between the first two
+		move	a1,y:<dlight
+		jmp	piece_lit
+steep
+		move	y:<pairs,a
+		tst	a
+		jeq	steep_odd
+		do	a1,steep_end
+		jsr	steep_base
+		mpy	x0,y0,a			; column
+		mpy	x1,y0,b	a1,r1		; row
+		move	(r5)+n5
+		move	l:(r1),x
+		add	x1,b	(r4)+n4
+		move	b1,r2
+		nop
+fetch_5		move	x:(r2),x1
+		mpy	x1,x0,a	r4,x0
+		and	y1,a	r5,x1
+		mpy	x0,y0,a	a1,r6
+		mpy	x1,y0,b	a1,r1
+		move	(r5)+n5
+		move	l:(r1),x
+		add	x1,b	(r4)+n4
+		move	b1,r2
+		move	y:<k512,y0
+fetch_6		move	x:(r2),x1
+		mpy	x1,x0,a	r6,x1
+		and	y1,a
+		eor	x1,a	a1,x0		; x1, x0 = the two colours
+		jeq	steep_pair
+		move	y:<lbase,a0
+		mac	x1,y0,a	y:<kdirw,x1	; 4 bytes a colour
+		move	x1,x:(r3)+
+		move	a0,x:(r3)+
+		move	y:<lbase,a0
+		mac	x0,y0,a	x1,x:(r3)+
+		jmp	steep_next
+steep_pair
+		move	y:<lbase,a0
+		mac	x1,y0,a	y:<kdirl,x1
+		move	x1,x:(r3)+
+steep_next	move	a0,x:(r3)+
+steep_end
+steep_odd
+		jclr	#0,y:<odd,steep_done
+		jsr	steep_base
+		mpy	x0,y0,a
+		mpy	x1,y0,b	a1,r1
+		nop
+		move	l:(r1),x
+		add	x1,b
+		move	b1,r2
+		move	y:<k512,y0
+fetch_7		move	x:(r2),x1
+		mpy	x1,x0,a
+		and	y1,a
+		move	a1,x1
+		move	y:<lbase,a0
+		mac	x1,y0,a	y:<kdirw,x1
+		move	x1,x:(r3)+
+		move	a0,x:(r3)+
+steep_done	rts
+
+steep_base					; the pair's palette; x0, x1, y0, y1 for a texel
+		move	y:<light,a
+		move	y:<kff0000,x0
+		and	x0,a	y:<k200000,y0	; a level is 64 bytes
+		move	a1,x0
+		mpy	x0,y0,a	y:<pal,x0
+		add	x0,a	y:<light,b
+		move	y:<dlight,x0
+		add	x0,b	a1,y:<lbase
+		move	b1,y:<light
+		move	y:<k4000,y0		; >> 9
+		move	y:<k15,y1
+		move	r4,x0
+		move	r5,x1
 		rts
 
 ; a wall's first row, or one after empty rows: lea xxx.l,a6

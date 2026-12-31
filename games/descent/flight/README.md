@@ -43,9 +43,11 @@ on the way are open. There are no robots, shots, sound, cockpit or moving light.
 - **`dsp.asm`** walks through the cells, clips and projects as `../bench/dsp.asm` does, then
   writes code: `move.w Rn,(a6)+` for a pixel, `move.l` for two equal ones, `lea` to the next
   row, `movem.l` for the colours of another texture or light level. Perspective is exact every
-  16 pixels, light is that of the 16 pixels' middle.
+  16 pixels, and such a piece has the light of its middle, if that changes by no more than one of
+  the 34 levels. Up to two levels each half has its own; beyond that each pair of pixels, and
+  `move.w d16(sp),(a6)+` takes the colours straight from the palettes, with none to load.
 - **`flight.s`** has the DSP work one picture ahead, checks that every unit has arrived, empties
-  the instruction cache and jumps into the code. The stack lies in the middle of the palettes
+  the caches and jumps into the code. The stack lies in the middle of the palettes
   meanwhile, so the DSP names one with 16 bits. The rest is steering and collision, 50 steps a
   second.
 - **Openings:** the eye keeps .2 units and the opening's own bend away from it. Eight of 162 have
@@ -57,6 +59,6 @@ on the way are open. There are no robots, shots, sound, cockpit or moving light.
 `make check` fails if a unit is lost, a pixel is left out that the reference has, the ship leaves
 its cell or comes closer than 1.7 units to a wall. On 2026-12-31 nothing of that happened in 1,660
 pictures. In 70 of the 700 places every pixel was compared with `../tools/refrender.py`'s way of
-drawing, using the same 14 colours: 78 % are the same, 1.4 % are explained neither by the texel
-nor by the pixel next to it, 6 % in the worst picture. 98 % of those have the right texel and
-another light: on steeply lit walls it changes by more than a level in 16 pixels.
+drawing, using the same 14 colours: 85 % are the same, .06 % are explained neither by the texel
+or light level nor by the pixel next to it, .4 % in the worst picture. With one light for every 16
+pixels, as at first, these were 78, 1.4 and 6 %, and steeply lit walls had stripes.

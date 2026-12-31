@@ -12,9 +12,9 @@ limits. All of it is measured in F030Arcade's patched, cycle-exact Hatari; nothi
 real Falcon.
 
 There is something to fly in now: [flight](flight/README.md) goes from level 1's start to the
-reactor, by itself or steered, at 7 to 8 pictures a second. The DSP writes the 68030 code that
+reactor, by itself or steered, at 6 to 8 pictures a second. The DSP writes the 68030 code that
 draws each picture, which leaves the 68030 half of its time: with a stand-in for the game's logic
-and light, 7.5 pictures a second instead of 5.1 on the same way. It has part of the level, 14 colours
+and light, 6.8 pictures a second instead of 5.1 on the same way. It has part of the level, 14 colours
 a texture, and no robots.
 
 | Directory | What it is |

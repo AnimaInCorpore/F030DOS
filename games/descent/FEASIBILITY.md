@@ -24,8 +24,9 @@ a picture, would come on top here, too:
 - 256x200 in the four later levels: 3.3 to 4.6
 
 A renderer of another kind was tried on 2026-12-31: the DSP writes the code that draws
-the picture. By itself it is hardly faster, but it leaves the 68030 half of its time, so
-level 1 with a stand-in for logic and light runs at **7.5 pictures a second instead of 5.1**. It
+the picture. By itself it is a little slower, with finer light, but it leaves the 68030 half of
+its time, so level 1 with a stand-in for logic and light runs at **6.8 pictures a second instead
+of 5.1** (7.5 with light as coarse as today's). It
 has 14 colours a texture and a part of the level so far (see "Code for the 68030 written by
 the DSP").
 
@@ -297,28 +298,40 @@ The same 300 pictures of the calm fly-through at 256x200, the same Hatari (F030A
 | | ms a picture | Pictures a second | 68030 drawing | Waiting for the DSP | Slowest |
 |---|---:|---:|---:|---:|---:|
 | Today: shaded textures ahead, pairs | 131.6 | 7.60 | 123.2 | 2.1 | 177 |
-| **Code from the DSP** | **128.3** | **7.79** | **61.5** | **66.5** | 163 |
-| the DSP by itself, nothing sent | 103.8 | | | | 131 |
+| Code from the DSP, light every 16 pixels | 128.3 | 7.79 | 61.5 | 66.5 | 163 |
+| **Code from the DSP, finer light** | **144.0** | **6.95** | **60.9** | **82.7** | 188 |
+| the DSP by itself, nothing sent | 121.3 | | | | 149 |
 | Today, with 66 ms for logic and light (*added up*) | 198 | 5.1 | | | |
-| **Code from the DSP, with 66 ms of waiting** | **133.5** | **7.49** | 61.5 | 5.7 | 168 |
+| Code from the DSP, light every 16 pixels, with 66 ms of waiting | 133.5 | 7.49 | 61.5 | 5.7 | 168 |
+| **Code from the DSP, finer light, with 66 ms of waiting** | **146.9** | **6.81** | 60.9 | 19.6 | 192 |
 
-On VGA the new renderer takes 140.2 ms, 148.8 with the 66 ms; today's was not timed there.
+On VGA the new renderer takes 154.8 ms, 158.9 with the 66 ms; today's was not timed there.
 
-- **By itself it gains 3 %.** A picture is 46,500 units of 16 bits, 93 ms on the link at 2 us each.
-  Far cells keep the DSP busy and near walls the link, one after the other, so the picture
-  takes longer than either. A ring four times as large would save 2 %.
+- **Light every 16 pixels was too coarse to fly with.** Where a wall's light changes by several
+  levels in 16 pixels, it had stripes, as today's renderer has. Now 63 % of the pixels lie in
+  pieces of 16 that change by a level at most and are lit as a whole; 18 % in pieces of up to two
+  levels, lit in halves; and 19 % in steeper ones, where each pair of pixels has its own light
+  and `move.w d16(sp),(a6)+` takes the colour straight from the palette in memory. That needs two
+  units instead of one, but no palette in registers. It costs 16 ms a picture, 13 with the 66 ms.
+  Palettes for every 4 pixels cost 25 ms. Other limits than one and two levels changed the time
+  by 2 ms at most.
+- **By itself it is 9 % slower than today's,** with one light for 16 pixels 3 % faster. A picture is
+  53,600 units of 16 bits, 107 ms on the link at 2 us each. Far cells keep the DSP busy and near
+  walls the link, one after the other, so the picture takes longer than either. A ring four times
+  as large saved 2 % before the light was finer.
 - **With the game it gains a third,** because the 68030 draws in half the time and has the
   rest for the logic while the DSP makes the next picture. The 66 ms are 59 of logic and
   7 of light, as measured above, but here the 68030 only reads the clock for that long. *Not
   measured:* the logic's own use of the bus beside the DMA, and moving light, which has to be
   sent to the DSP. The played level is harder to draw than this way, too: today it takes 206 ms, not 198.
 - **The picture is no worse.** Against the reference in the game's own colours, 38 pictures: rms
-  error 7.5 of 255 instead of 10.2, and 0.5 % of the pixels off by more than 48 instead of 1.1 %. The
-  14 colours alone cost 2.2 on average, 7.3 in the worst texture. The new loop takes the light
-  in the middle of each 16 pixels and not at their start, which today's could do as well.
-- **It needs 2,240 palettes a picture,** as light changes every 16 pixels; at 186 clocks (F030TREX's
-  figure) that is 26 ms of the 68030's time. Drawing every other row backwards would save 22 % of them,
-  loading only the registers that change 13 % of the registers. Both are counted, not built.
+  error 6.4 of 255 instead of 10.2, and 0.4 % of the pixels off by more than 48 instead of 1.1 %. The
+  14 colours alone cost 2.2 on average, 7.3 in the worst texture. The new loop also takes the light
+  in the middle of a piece and not at its start, which today's could do as well.
+- **It loads 1,880 palettes a picture;** at 186 clocks (F030TREX's figure) that is 22 ms of the
+  68030's time. With 2,240 for light every 16 pixels, drawing every other row backwards would have
+  saved 22 % of them, loading only the registers that change 13 % of the registers. Both were counted,
+  not built.
 - **The DSP's memory is the limit.** Level 1 has 89 textures and 285 cells; there is room for 32
   textures and 83 cells. A whole level needs textures and cells to be exchanged on the way. One
   texture is 704 words. *Not tried.* Robots and shots would have to be drawn by the 68030 as

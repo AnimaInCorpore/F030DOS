@@ -396,13 +396,18 @@ run
 	tst.b	draw_bad
 	bne.s	.skip
 	move.l	draw_code,a0
+	; Empty both caches, and have the data cache on for this: all that the code
+	; reads as data are the palettes, and those of four levels fit it at once.
 	movec	cacr,d0
-	ori.w	#$0008,d0			; empty the instruction cache
+	ori.w	#$0908,d0
 	movec	d0,cacr
 	move.l	sp,old_sp
 	move.l	palettes,sp
 	jsr	2(a0)				; the first unit is padding
 	move.l	old_sp,sp
+	movec	cacr,d0
+	bclr	#8,d0
+	movec	d0,cacr
 	lea	HOST.w,a5
 .skip
 	ifd	TEST
