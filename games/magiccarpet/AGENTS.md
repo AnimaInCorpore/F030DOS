@@ -69,6 +69,8 @@ Reviewed 2026-10-10 against `analysis/executable.md`, `qemu-boot.md` and
 1. Preserve the resolved Watcom LE object/page-map and fixup arithmetic and
    measured protected-mode placement. Resolve demand loading and the remaining
    internal fixup's runtime meaning; do not reintroduce guessed flat origins.
+   (2026-12-31: the 1994 CD's build starts a level in DOSBox Staging with `-custom -level N`,
+   see `analysis/landscape.md`; `bench/` is a measurement, not a port slice.)
 2. Supply the required DOS mouse driver and capture the next original
    title/menu transition beyond the measured mouse-driver check.
 3. Recover the connected game route and its required function contracts before

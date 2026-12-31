@@ -38,7 +38,7 @@ repository was screened is in [docs/PUBLICATION.md](docs/PUBLICATION.md).
 | Falcon 3.0 (1995) | [games/falcon3](games/falcon3/README.md) | DOS overlay loader, dispatch, reload and eviction recovered; no runtime |
 | Links 386 CD (1995) | [games/links386](games/links386/README.md) | P3/EXP recovery and startup loader; DOS execution blocked by an emulator defect |
 | Lands of Lore (1994) | [games/lol](games/lol/README.md) | startup/resource analysis, EMC2 script framing, palette blend; no port slice yet |
-| Magic Carpet (1994) | [games/magiccarpet](games/magiccarpet/README.md) | LE/fixup recovery, screen/font/sprite formats; original stops at the mouse-driver gate |
+| Magic Carpet (1994) | [games/magiccarpet](games/magiccarpet/README.md) | LE/fixup recovery, screen/font/sprite formats; the landscape of three levels drawn as a [rendering test](games/magiccarpet/FEASIBILITY.md) at 10 to 13 pictures a second in Hatari, without sprites and game; not playable |
 | IndyCar Racing (1994) | [games/icr](games/icr/README.md) | install/track layout, DOS practice driving, textured-span hot loop identified; no runtime |
 | Frontier: First Encounters (1995) | [games/frontier](games/frontier/PORTING.md) | first cockpit and view changes verified in the DOS oracle; JavaScript and Falcon replay open |
 | Descent (1995) | [games/descent](games/descent/README.md) | feasibility study: level 1 drawn by DSP and 68030 at 256x200, the original's released game logic compiled and timed; together 4.85 pictures a second in Hatari with moving light, without objects, cockpit and sound; not playable. A small [flight demo](games/descent/flight/README.md) through part of level 1 |

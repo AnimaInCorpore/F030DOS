@@ -10,6 +10,14 @@ the small CD-side tree.
 
 ## Current status — reviewed 2026-10-10
 
+**2026-12-31: a rendering test, not a port.** The landscape of three original levels, drawn at
+256x200 by 68030 code that the DSP writes, runs at 10 to 13 pictures a second in Hatari, without
+sprites, sky picture, panel and game: [FEASIBILITY.md](FEASIBILITY.md), [bench/](bench/). How
+the original draws it is in [analysis/landscape.md](analysis/landscape.md). That used the 1994
+CD, whose `CARPET.EXE -custom -level N` starts a level without the menus and the mouse.
+
+The rest of this section is the state of 2026-10-10.
+
 Reverse engineering only: no browser game reference or Falcon runtime exists.
 MZ/LE container arithmetic, object/page maps and fixup decoding are recorded;
 live byte matches establish protected-mode placement. Demand loading and an

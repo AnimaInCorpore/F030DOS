@@ -1566,6 +1566,14 @@ disagree by construction. *(CMN, 2026-10-07.)*
   textured faces holds eight textures of 64x64 beside a synthesiser: three to a word of memory, a byte each, and two more in
   bytes that other tables leave free. Three words go in for each corner of a face and only pixels come out.
   Hatari only. Evidence: UW2 `translate/rt/falcon/faces.asm`, `rt/faces.s`.
+- **Or let the DSP write the 68030 instructions that draw the picture.** Colours lie in registers, `movem.l` loads another tile
+  or light, `move` writes one or two pixels, and the code arrives by record DMA, 2 µs for 16 bits. The 68030 then only runs it and
+  is idle for 44 to 50 % of the time in Magic Carpet's landscape at 256x200; the DSP is the limit, 77 to 102 ms a picture. It needs textures of 14
+  colours that fit in the DSP's memory. Short rows make each change of light dear: keep the loaded colours while the light is within one
+  step of them. Hatari only. Evidence: MC `FEASIBILITY.md`, Descent `flight/README.md`, method from F030TREX.
+- **A sender that cannot test for the end must be watched where nothing is written, too.** Magic Carpet's DSP program looked at its transmit ring once
+  a row of pixels; two of 900 pictures with little ground in view lost units, as many cells without pixels passed between two looks. Bound the
+  time between looks, not the output, and have the test compare units sent and received.
 - **Playing pixels into memory by sound DMA saves nothing.** They have to be copied out again, and that costs what reading the port costs,
   while DMA slows the bus. Cycles for a 16-bit pixel with DMA off, playing, and playing and recording: host port 16.6, 16.9,
   17.7; `move.l` from memory to memory 14.6, 18.7, 21.0; `movem.l` 10.6, 13.3, 14.7; filling 5.7, 6.3, 7.1. It would pay only for a

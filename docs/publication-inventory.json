@@ -8503,6 +8503,15 @@
    "sha256": "dcda8f39d09f5bb303b04d8939d92e3fdda96f01349d8d39b784a56c48ce345f"
   },
   {
+   "path": "games/magiccarpet/FEASIBILITY.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "bd39c2ca67cdd65db9ea5263e3fb6ee28f3008b0",
+   "bytes": 4171,
+   "sha256": "bd637011932d46fcfb9e0bb765f1fa2a47f4857042dde87690743a3ff47ab8fe"
+  },
+  {
    "path": "games/magiccarpet/README.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8539,6 +8548,15 @@
    "sha256": "b7769957585bedcb53d4945f408fc8a8bbc059a9f38d79cfc4e32942c2d0ce59"
   },
   {
+   "path": "games/magiccarpet/analysis/landscape.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "04428b6ce70019be9b8bd7927279cb9d666b754c",
+   "bytes": 4299,
+   "sha256": "1068aba6548228aa23d6e3d8da19ff40c83287fb8e6e111e6211901bdcfce753"
+  },
+  {
    "path": "games/magiccarpet/analysis/qemu-boot.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -8564,6 +8582,60 @@
    "git_object": "8b137891791fe96927ad78e64b0aad7bded08bdc",
    "bytes": 1,
    "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+   "path": "games/magiccarpet/bench/Makefile",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "852a1ddfc407ad510a8ba54aa2be3e33c9d41b29",
+   "bytes": 2840,
+   "sha256": "d7e610c9bcb03802f3b998e194505b1749ddd4a21c87d17ec1f2b7395d6fac5e"
+  },
+  {
+   "path": "games/magiccarpet/bench/data.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "38185e01ff65f2c01acf8c112a7fabf3025c33d1",
+   "bytes": 10145,
+   "sha256": "e7002aef408314acc782160abde9048f14578ee83297506f78670470530620fc"
+  },
+  {
+   "path": "games/magiccarpet/bench/dsp.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "6b6bfb365660bf568972c77357c0de4bbff6e642",
+   "bytes": 25250,
+   "sha256": "e7bbd6308a0a5761e4b81874b929e0a0b4588d208cc091b1c42a14a83e5a2365"
+  },
+  {
+   "path": "games/magiccarpet/bench/land.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f6c4d60d4d45b9b601482f5a21a170e1cd257389",
+   "bytes": 11086,
+   "sha256": "c5c48efea10383ccd55b1f6b0d21d131d1dd0709751f3d47aa05f267242ce7a3"
+  },
+  {
+   "path": "games/magiccarpet/bench/land.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e0e6ea278044084ab3e84a7720cadc8696c8ef7d",
+   "bytes": 19023,
+   "sha256": "ea0bcbabc0474eca58d176782cc614bf551059a97e52287e1592093287826b05"
+  },
+  {
+   "path": "games/magiccarpet/bench/run.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f12c7859e388572e50c9b524350b5e96718884c1",
+   "bytes": 10226,
+   "sha256": "bb806127a90d2fb52e4b2f506e1acfc5962c680c4936e0e65564b0587b3b6d8f"
   },
   {
    "path": "games/magiccarpet/game/.gitkeep",
