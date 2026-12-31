@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The flight demo's data, made from the player's own disc.
 
-  data.py build GAMEDIR OUT        OUT/FLIGHT.DAT and what run.py compares with
-  data.py dsp DSP.LOD OUT          OUT/flight_dsp.bin, flight_dsp.i
+  data.py build GAMEDIR OUT [LEVEL]  OUT/FLIGHT.DAT and what run.py compares with;
+                                     level01 if none is named, as in DESCENT.HOG
+  data.py dsp DSP.LOD OUT            OUT/flight_dsp.bin, flight_dsp.i
 
 The DSP holds everything it draws: the cells that can be seen on the way from the
-start of level 1 to the reactor, and their textures with 14 colours each, 4 bits a
-texel (F030TREX, OPTIMIZATION.md 3.22 and 3.23).  What the ship may enter are the
-cells of that way and those beside it that show nothing more than fits.
+start of the level to the reactor, as far as they fit, and their textures with 14
+colours each, 4 bits a texel (F030TREX, OPTIMIZATION.md 3.22 and 3.23).  What the
+ship may enter are the cells of that way and those beside it that show nothing more
+than fits.
 
 FLIGHT.DAT, big-endian: "DFL1", then longs, offsets from the file's start:
   loads     for the DSP: command (1 X, 2 Y), address, count, words; ends with 0
@@ -74,10 +76,10 @@ AROUND = [((1, 0, 0), (0, 1, 0), (0, 0, 1)), ((-1, 0, 0), (0, 1, 0), (0, 0, -1))
 
 
 class Level:
-    def __init__(self, disk, game):
+    def __init__(self, disk, game, name):
         self.data = refrender.Data(disk)
         h = hog(os.path.join(game, "DESCENT.HOG"))
-        self.verts, self.segs = convert.read_level(h["level01.rdl"])
+        self.verts, self.segs = convert.read_level(h[name + ".rdl"])
         reactor = next(i for i, s in enumerate(self.segs) if s["special"] == 3)
         self.way = convert.route(self.segs, 0, reactor)
 
@@ -177,7 +179,17 @@ class Area:
                 for cell, seen, faces in views([(c, n, 1) for c in cells if c not in got]):
                     got[cell] = seen, faces
 
-            add(level.way, 60)
+            # of a larger level only the way's first cells
+            full, level.way = level.way, []
+            for i in range(0, len(full), 8):
+                add(full[i:i + 8], 60)
+                while len(level.way) < min(i + 8, len(full)):
+                    if not self.fits(self.size([got[k] for k in full[:len(level.way) + 1]])):
+                        break
+                    level.way.append(full[len(level.way)])
+                if len(level.way) < min(i + 8, len(full)):
+                    break
+            print("%d of the %d cells to the reactor" % (len(level.way), len(full)))
             self.enter = list(level.way)
             while True:
                 beside = {k for c in self.enter for s, k in enumerate(level.segs[c]["kids"])
@@ -189,7 +201,17 @@ class Area:
                     break
                 self.enter.append(min(fits)[2])
             # and now thoroughly: a face left out would be a hole
-            seen = views([(c, 80, s) for c in self.enter for s in range(2, 8)])
+            while True:
+                seen = views([(c, 80, s) for c in self.enter for s in range(2, 8)])
+                z = self.size([v[1:] for v in seen] + [got[c] for c in self.enter])
+                if self.fits(z) or len(level.way) < 3:
+                    break
+                # more than it seemed: without the cell that came last, or the way's end
+                if len(self.enter) > len(level.way):
+                    self.enter.pop()
+                else:
+                    level.way.pop()
+                    self.enter = list(level.way)
         with open(kept, "wb") as f:
             pickle.dump(known, f)
         seen += [(c, *got[c]) for c in self.enter]
@@ -443,12 +465,13 @@ def anywhere(area, count, seed=5):
 
 
 # ---- the file ----------------------------------------------------------------
-def build(game, out):
+def build(game, out, name="level01"):
     disk = os.path.join(out, "level")
-    argv, sys.argv = sys.argv, ["convert.py", os.path.join(game, "DESCENT.HOG"), os.path.join(game, "DESCENT.PIG"), disk]
+    argv, sys.argv = sys.argv, ["convert.py", os.path.join(game, "DESCENT.HOG"), os.path.join(game, "DESCENT.PIG"), disk,
+                                "--level", name]
     convert.main()
     sys.argv = argv
-    level = Level(disk, game)
+    level = Level(disk, game, name)
     data = level.data
     area = Area(level, disk)
 
@@ -613,6 +636,6 @@ def dsp(lod, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 or sys.argv[1] not in ("build", "dsp"):
+    if len(sys.argv) not in (4, 5) or sys.argv[1] not in ("build", "dsp"):
         raise SystemExit(__doc__)
-    (build if sys.argv[1] == "build" else dsp)(sys.argv[2], sys.argv[3])
+    (build if sys.argv[1] == "build" else dsp)(*sys.argv[2:])

@@ -35,6 +35,27 @@ cells: the way to the reactor and what lies beside it as far as the DSP's memory
 Where it may not go on, it stops as at a wall although the picture shows more. The two doors
 on the way are open. There are no robots, shots, sound, cockpit or moving light.
 
+## Other levels
+
+`make show LEVEL=level11` flies in another level of the disc, built into a folder of its own
+(`build/flight_level11`); `check` and `time` take it, too, and `ZOOM=1` makes the window
+smaller. The DSP's memory decides how much of a level there is: of level 11, a canyon with a river
+of lava, the first 19 of the 83 cells to the reactor, 31 cells to enter and 18 seconds of automatic
+flight; of level 7, dark red caves, 28 of 61, 61 cells and 31 seconds.
+
+| 2026-12-31, Hatari (F030Arcade `6754f703`), RGB | ms a picture | with 66 ms of waiting for a game's logic |
+|---|---:|---:|
+| level 7 | 132.4 | 135.5 |
+| level 11 | 111.9 | 116.9 |
+
+`make check` passes with level 7. With level 11 it stops over one pixel in 1,660 pictures: a seam
+where an opening meets the wall beside it, rounded differently from the reference.
+
+Only levels 1, 7 and 11 have been built and checked. By a rough count the whole way fits in levels 22,
+26 and 27 as well; 22 is almost black without flares, and the grilles of 26 and 27 are white where
+one should see through. Levels 2, 5, 10, 16, 17, 23 and the three secret ones do not convert: they
+repeat a texture more often than a record can say.
+
 ## How it works
 
 - **`data.py`** finds the cells and faces that can be seen from anywhere the ship can be (83

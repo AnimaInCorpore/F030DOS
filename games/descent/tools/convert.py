@@ -1,9 +1,11 @@
 """Make the benchmark's data from the game files: level for the DSP, textures,
-shade table and the camera's way through level 1.
+shade table and the camera's way through the level.
 
 usage: python3 convert.py DESCENT.HOG DESCENT.PIG outdir [--frames N]
        python3 convert.py DESCENT.HOG DESCENT.PIG outdir --camera CAMERA.TXT FIRST COUNT
            the player's way in a game played by ../logic instead (see light.py)
+       --level NAME   another level than level01, for ../flight: most are too large
+           for the benchmark's DSP program, which takes a level as a whole
 
 LEVEL.DSP  big-endian longs: blocks of (space 0=X 1=Y, address, count, words),
            ended by space -1
@@ -264,7 +266,10 @@ def main():
     os.makedirs(out, exist_ok=True)
     h = hog(hog_path)
     pig = Pig(pig_path)
-    verts, segs = read_level(h["level01.rdl"])
+    level = sys.argv[sys.argv.index("--level") + 1] if "--level" in sys.argv else "level01"
+    verts, segs = read_level(h[level + ".rdl"])
+    # three times a corner's number, two in a word: 12 bits each, or 16 for refrender alone
+    bits = 12 if 3 * len(verts) <= 4096 else 16
 
     camera = None
     if "--camera" in sys.argv:
@@ -299,7 +304,7 @@ def main():
             wall = seg["walls"][s] != -1 and (si, s) not in opened
             if kid >= 0 and not wall:
                 records += [2 | 4 << 4 | kid << 8,
-                            3 * quad[0] | 3 * quad[1] << 12, 3 * quad[2] | 3 * quad[3] << 12]
+                            3 * quad[0] | 3 * quad[1] << bits, 3 * quad[2] | 3 * quad[3] << bits]
                 portals += 1
                 count += 1
                 continue
@@ -309,6 +314,9 @@ def main():
             tex = textures.setdefault((t1, t2), len(textures))
             off_u = TEX_BIAS - 64 * math.floor(min(u for u, _, _ in uvl))
             off_v = TEX_BIAS - 64 * math.floor(min(v for _, v, _ in uvl))
+            # a texture repeated often fits the 12 bits without them
+            off_u -= 64 * (max(u for u, _, _ in uvl) * 64 + off_u >= 511.9)
+            off_v -= 64 * (max(v for _, v, _ in uvl) * 64 + off_v >= 511.9)
             uv = [(int(round((u * 64 + off_u) * 8)), int(round((v * 64 + off_v) * 8))) for u, v, _ in uvl]
             assert all(0 <= a < 4096 and 0 <= b < 4096 for a, b in uv), uv
             light = [min(33 * 64 - 1, int(round(l * 32 * 64))) for _, _, l in uvl]
@@ -319,8 +327,8 @@ def main():
             for poly in polys:
                 idx = list(poly) + [poly[-1]] * (4 - len(poly))
                 records += [1 | len(poly) << 4 | tex << 8,
-                            3 * quad[idx[0]] | 3 * quad[idx[1]] << 12,
-                            3 * quad[idx[2]] | 3 * quad[idx[3]] << 12]
+                            3 * quad[idx[0]] | 3 * quad[idx[1]] << bits,
+                            3 * quad[idx[2]] | 3 * quad[idx[3]] << bits]
                 records += [uv[i][0] | uv[i][1] << 12 for i in idx]
                 records += [light[idx[0]] | light[idx[1]] << 12, light[idx[2]] | light[idx[3]] << 12]
                 faces += 1
@@ -330,7 +338,7 @@ def main():
 
     x_records = X_SEGTAB + len(segs)
     x_words = [(x_records + st) | n << 16 for st, n in segtab] + records
-    assert X_SEGTAB + len(x_words) <= 0x3e00, hex(X_SEGTAB + len(x_words))
+    assert X_SEGTAB + len(x_words) <= (0x3e00 if level == "level01" else 0x10000), hex(X_SEGTAB + len(x_words))
     y_words = [int(round(c * UNIT)) & 0xffffff for v in verts for c in v]
     with open(os.path.join(out, "LEVEL.DSP"), "wb") as f:
         for space, addr, words in ((0, X_SEGTAB, x_words), (1, Y_VERTS, y_words)):

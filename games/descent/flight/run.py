@@ -273,7 +273,7 @@ def times(args):
 
 
 def show(args):
-    subprocess.run(command(args, "FLIGHT.TOS") + ["--sound", "off", "--zoom", "2"], cwd=os.path.join(BUILD, "disk"))
+    subprocess.run(command(args, "FLIGHT.TOS") + ["--sound", "off", "--zoom", str(args.zoom)], cwd=os.path.join(BUILD, "disk"))
 
 
 def main():
@@ -288,6 +288,7 @@ def main():
     p.add_argument("--count", type=int, default=0, help="only so many places")
     p.add_argument("--every", type=int, default=10, help="compare every so many pictures in full")
     p.add_argument("--build", default=BUILD, help="folder of the build, to try variants")
+    p.add_argument("--zoom", type=int, default=2, help="of the window to fly in")
     p.add_argument("--png", default="0,100,200,299,320,400,650", help="pictures to keep as PNG")
     args = p.parse_args()
     globals()["BUILD"] = os.path.abspath(args.build)

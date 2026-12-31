@@ -15,7 +15,11 @@ endif
 TOS     ?= $(ARCADE)/third_party/tos/tos402.img
 PYTHON  ?= PYTHONDONTWRITEBYTECODE=1 python3
 
-BUILD   := ../build/flight
+# another level of the disc: make show LEVEL=level11, in a folder of its own
+LEVEL   ?= level01
+ZOOM    ?= 2
+BUILD   := ../build/flight$(patsubst %,_%,$(filter-out level01,$(LEVEL)))
+RUN     := $(PYTHON) run.py
 GAME    := ../build/game
 ASM     := $(VASM) -quiet -Felf -m68030 -I$(TREX) -I$(BUILD)
 LINK     = $(VLINK) $(1) $(BUILD)/ssi_dma.o -tos-fastload -b ataritos -s -e start -o $(2)
@@ -29,7 +33,7 @@ $(GAME)/DESCENT.HOG $(GAME)/DESCENT.PIG:
 
 $(BUILD)/FLIGHT.DAT: data.py ../tools/convert.py ../tools/scene.py ../tools/refrender.py $(GAME)/DESCENT.HOG $(GAME)/DESCENT.PIG
 	@mkdir -p $(BUILD)
-	$(PYTHON) data.py build $(GAME) $(BUILD)
+	$(PYTHON) data.py build $(GAME) $(BUILD) $(LEVEL)
 $(BUILD)/disk/FLIGHT.DAT: $(BUILD)/FLIGHT.DAT
 	@mkdir -p $(BUILD)/disk
 	cp $< $@
@@ -59,13 +63,13 @@ $(BUILD)/TEST.TOS: flight.s $(BUILD)/flight_dsp.bin $(BUILD)/ssi_dma.o
 # pictures of the way, of the tour and of places all over against the reference,
 # then somebody playing with the keys
 check: all $(BUILD)/TEST.TOS
-	$(PYTHON) run.py check --hatari $(HATARI) --tos $(TOS)
-	$(PYTHON) run.py robot --hatari $(HATARI) --tos $(TOS)
+	$(RUN) check --build $(BUILD) --hatari $(HATARI) --tos $(TOS)
+	$(RUN) robot --build $(BUILD) --hatari $(HATARI) --tos $(TOS)
 # the benchmark's 300 pictures, timed
 time: all $(BUILD)/TEST.TOS
-	$(PYTHON) run.py time --hatari $(HATARI) --tos $(TOS)
+	$(RUN) time --build $(BUILD) --hatari $(HATARI) --tos $(TOS)
 # fly
 show: all
-	$(PYTHON) run.py show --hatari $(HATARI) --tos $(TOS)
+	$(RUN) show --build $(BUILD) --zoom $(ZOOM) --hatari $(HATARI) --tos $(TOS)
 
 .PHONY: all check time show
