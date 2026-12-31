@@ -111,9 +111,9 @@
 
   /* `input(frame)` as in tie-menu.js.  `kept` is what the game remembers from
    * visit to visit: { ship, round }. */
-  function Room(open, standard, before, input, kept) {
+  function Room(open, before, input, kept) {
     var find = resources(["BLUEPRNT", "EMPIRE", "TIETEXT0"].map(function (n) { return open("RESOURCE/" + n + ".LFD"); }));
-    var film = new Film(find, "blueprnt", standard && find("PLTT", "standard"), before);
+    var film = new Film(find, "blueprnt", find("PLTT", "standard"), before);
     var texts = find("TEXT", "tietext0"), fonts = [new Font(find("FONT", "font8")), new Font(find("FONT", "font6"))];
     var list = ships(open), view = new View(open("Z_TIE__.EXE"));
     var arrows = film.actor("arrows"), door = film.actor("bludoor"), exit = film.actor("bluexfrt");

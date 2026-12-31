@@ -143,7 +143,7 @@ reassembles byte-identically (`reassembly.md`).
 - [ ] **P2.3 `.TIE` missions** (76 files) — header fields
   (`ff ff 16 00 0d 00 03 00 …`), briefing text @~0x15, rest of structure;
   `H*` + `TRAIN.TIE` variants.
-- [ ] **P2.4 `.WRK` audio** (ASTREAM) — codec params (IMA-ADPCM variant?
+- [x] **P2.4 `.WRK`** **DONE 2026-12-30**: streams of pictures, no audio (`functions/films.md` §Streams). The old task: `.WRK` audio (ASTREAM) — codec params (IMA-ADPCM variant?
   channels, rate), 5-byte header meaning, IMUSE integration; the `-` vs `_`
   duplicate-file rule.
 - [~] **P2.5 `.GMD` MIDI** — **container RESOLVED 2026-08-22 with P2.1**
@@ -152,8 +152,8 @@ reassembles byte-identically (`reassembly.md`).
   (iMUSE) contents, MT-32 track structure, instrument mapping.
 - [ ] **P2.6 Custom media** — `.ICO`/`.ANI`/`.FLC` (custom packed, **not**
   standard FLIC; try ffmpeg then hand-decode), `.FNT` 8×8 fonts (compare
-  with the LFD `FONT` records, `LFD.md` §9), `.TFR` high scores (read the
-  TFR handler in the image), verify `.LBM` is standard. `.PAL` (raw RGB)
+  with the LFD `FONT` records, `LFD.md` §9), ~~`.TFR` high scores (read the
+  TFR handler in the image)~~ `.TFR` is a pilot's record, partly read 2026-12-30 (`functions/register.md` §Record), verify `.LBM` is standard. `.PAL` (raw RGB)
   and `.GMD` are done.
 
 ## Phase 3 — Dynamic oracle
@@ -234,28 +234,41 @@ reassembles byte-identically (`reassembly.md`).
 - [x] **P5.1 The LucasArts logo** (`logo_f`) **DONE 2026-12-29**: recording of
   DOS, headless JavaScript reference and Falcon program agree on all 105
   pictures and palettes; `functions/film.md`.
-- [ ] **P5.2 The title** (state 8, `0x668A0`, `TITLE.LFD`): the Star Wars logo and the text.
-  Recording it with `work/dos_capture.py title` failed twice (HTTP 500 from DOSBox in
-  `Stops.wait`), cause unknown; that comes first. `perelogo.lfd` is **not** part of the opening:
+- [x] **P5.2 The title and the animations** **DONE 2026-12-30**: title 723 pictures (`functions/title.md`), 77 recordings of all films that the table can play, 15,530 pictures
+  (`functions/films.md`), as in DOS on the reference and the Falcon. Open: the game's own logo (state 80, `0x72780`, `TIELOGO.LFD`) and the credits (90/91, `0x71090`), programs of their own;
+  the pace of ten films (`films.md` §Pace); leaving them with keys, recorded.
+  ~~Recording the title failed twice (HTTP 500 from DOSBox)~~: it did not come again. `perelogo.lfd` is **not** part of the opening:
   `0x78520` replaces state 7 by 8, and the file is not on the CD (corrected 2026-12-30).
 - [x] **P5.3 The main menu** (state 110) **DONE 2026-12-30** for a new pilot: doors, sign,
   pointer and click as in DOS on all 130 pictures; `functions/menu.md`.
-- [ ] **P5.4 Behind the doors.** **The Tech Room** (state 150, door 3) **DONE 2026-12-30**: 1,129 pictures with all 66 ships as in
+- [x] **P5.4 Behind the doors.** **The Tech Room** (state 150, door 3) **DONE 2026-12-30**: 1,129 pictures with all 66 ships as in
   DOS, `functions/tech.md`. ~~Heavy ships have no picture in every frame yet (95 of 80 ms in the mean, 269 at most): the DSP's first task.~~ **DONE
   2026-12-30:** the DSP draws the ships, 28 ms a picture in the mean, all 66 with a picture for every frame (`functions/tech.md` §DSP).
-  Next: the registration (state 101, door 5) gives the menu its pilot, and
-  the menu's other texts need one with a tour. Then the rooms that lead to a flight.
-- [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. **Recorded 2026-12-30:** 20 flights of
+  ~~Next: the registration (state 101, door 5) gives the menu its pilot~~ **The registration** (state 100 before the menu, 101 behind door 5) **DONE
+  2026-12-30**: 691 pictures and the pilots' files as in DOS, `functions/register.md`.
+  ~~Next: the menu's other texts (`functions/menu.md` §Places), which need a pilot with a tour, and the rooms that lead to a flight.~~ **All rooms run 2026-12-31** in the
+  translated game (`translation.md`), checked by lockstep and `translate/tour.py`. What the hand-written `TIE.TOS` has not got stays open there, with no need for it.
+- [~] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. **Recorded 2026-12-30:** 20 flights of
   the original, every pixel of the view explained (`work/dos_flight.py`, `renderer.md` §In flight).
   **Reference in JavaScript 2026-12-30:** `browser/tie-flight.js`, every step and pixel of 1,315 frames from 32 missions as in
-  DOS (`node work/flight_check.mjs`, `functions/flight.md`). **The first ship on the DSP 2026-12-30**, in the Tech Room. Next the trial of the
-  two picture depths and a whole scene, steps 3 and 4 of `dsp-3d.md` §Order of work. Open in the reference: what `functions/flight.md` lists under Unproven, first the side
+  DOS (`node work/flight_check.mjs`, `functions/flight.md`). **The first ship on the DSP 2026-12-30**, in the Tech Room. **The view on the Falcon
+  2026-12-31**: 1,314 of 1,315 recorded frames pixel for pixel, 90 ms a picture in the mean, 70 in the median (Hatari `c01bdebf…`; `python work/falcon_flight.py check`,
+  `dsp-3d.md` §Scene, `functions/flight.md` §Scene); 256 colours in planes, so there is no trial of two depths. ~~Next what moves it: the game's logic (tick `0x56270`), the cockpit and its
+  instruments.~~ **The whole flight 2026-12-31**, by translation (`translation.md`): logic, cockpit and instruments from the original, its view by `flight.s`, in 320×200 and **640×480**; pictures (`translate/picture.py`) and
+  memory (`translate/frames.py`) as in DOS. Open: speed (a busy scene has 6 and 4 pictures a second, `translation.md` §Speed), joystick, sound, a real Falcon. ~~The ≈550 functions no player has run~~: 239 of 2,190 are left, and every block of the code is compared with the original's from random states (`translate/blocks.py`). Open in the reference: what `functions/flight.md` lists under Unproven, first the side
   and rear views and the target's display.
 
-## Suggested order (updated 2026-12-30)
+- [ ] **P5.6 The original beside the port in 86Box** (486DX2-66, asked for by the owner 2026-12-30): frames a second of the same missions on period hardware, once the flight runs. Needs the
+  CD check solved there first (P4.1).
 
-~~The DSP program for the Tech Room's ship~~ is done (`dsp-3d.md` §Order of work, step 4). Next the DSP program for a scene of the flight and the trial of the two
-picture depths (P5.5), and the rest of P5.4 → P5.2, with the static work below
+## Suggested order (updated 2026-12-31)
+
+The whole game runs (`translation.md`). Next: a real Falcon → speed of the logic → P5.6 → joystick → sound, when the owner wants it. ~~The functions that no random player has run~~: done by led players (`translate/states.py`) and block by block (`translate/blocks.py`).
+
+Before that (2026-12-30):
+
+~~The DSP program for the Tech Room's ship~~ is done (`dsp-3d.md` §Order of work, step 4). So is ~~the DSP program for a scene of the flight~~ (2026-12-31, §Scene). Next
+the rest of P5.4, and the logic of the flight (P5.5) → P5.2, with the static work below
 beside it. ~~The trace of a flight~~ is done and confirms the DSP plan; so is ~~the flight's reference in JavaScript~~. The CD driver decision is
 no longer needed for DOSBox Staging; it would only open QEMU and 86Box.
 

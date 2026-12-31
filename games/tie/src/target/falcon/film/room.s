@@ -69,7 +69,11 @@ room_visit:
         beq     .none
         move.b  #1,room_state
         bra.s   .taken
-.loaded lea     room_film,a0
+.loaded cmp.b   #DSP_SHIP,dsp_has       ; or has it been a film's since then?
+        beq.s   .there
+        bsr     dsp_open
+        move.w  #-1,ship_loaded
+.there  lea     room_film,a0
         bsr     film_take
         bsr     film_rewind
         move.l  room_door,a1            ; as they are in a film just loaded
@@ -162,7 +166,7 @@ room_load:
 .projector
         move.l  a3,a0
         bsr     actor_find
-        beq.s   .no
+        beq     .no
         move.l  a1,(a4)+
         lea     A_SIZE(a1),a1
         dbra    d3,.projector
@@ -236,7 +240,7 @@ ships_load:
         lea     ship_key,a1
         move.l  (a0)+,(a1)+
         move.l  (a0)+,(a1)+
-        bsr.s   .texts
+        bsr     .texts
         beq.s   .set_done
         LE      (a5)+,d3
         bra.s   .next
@@ -344,7 +348,7 @@ record_read:
         add.l   d0,d6
         add.l   #16,d6
 .next   dbra    d2,.entry
-        bra.s   .close
+        bra     .close
 .found  LEL     12(a5),d3
         cmp.l   d4,d3
         bhi.s   .close
@@ -366,18 +370,16 @@ record_read:
         movem.l (sp)+,d3-d7/a3-a5
         rts
 
-; Target artefact: d0 < 655360 in decimal to a0, with a zero behind it; a0 is
-; at the zero then.
+; Target artefact: d0 in decimal to a0, with a zero behind it; a0 is at the zero
+; then.
 number_write:
         move.l  d3,-(sp)
         moveq   #0,d3
-.digit  divu.w  #10,d0
-        swap    d0
-        add.w   #"0",d0
-        move.w  d0,-(sp)
+.digit  divul.l #10,d1:d0
+        add.w   #"0",d1
+        move.w  d1,-(sp)
         addq.w  #1,d3
-        clr.w   d0
-        swap    d0
+        tst.l   d0
         bne.s   .digit
         bra.s   .next
 .write  move.w  (sp)+,d0
@@ -586,10 +588,10 @@ room_update:
         bmi.s   .one_way
         beq.s   .after
         sub.w   #$1000,room_angle
-        bra.s   .none
+        bra     .none
 .one_way
         add.w   #$1000,room_angle
-        bra.s   .none
+        bra     .none
 .before moveq   #-1,d1
         bra.s   .another
 .after  moveq   #1,d1
@@ -802,7 +804,8 @@ room_draw:
         tst.b   under_made
         bne.s   .under
         st      under_made
-        bsr     room_under_make
+        lea     room_under,a0
+        bsr     page_under_make
 .under  tst.b   behind_new
         beq.s   .behind
         sf      behind_new
@@ -840,16 +843,16 @@ room_draw:
         dbra    d6,.label
         moveq   #1,d3
         moveq   #SHIP_LAYER,d7
-        bsr.s   actors_over
+        bsr     actors_over
         lea     labels+LABEL_ROTATE*L_SIZE,a0
         bsr     label_draw
         lea     labels+LABEL_TITLE*L_SIZE,a0
         bsr     label_draw
         moveq   #0,d3
         moveq   #0,d7
-        bsr.s   actors_over
+        bsr     actors_over
         move.l  map_now,a0
-        bsr.s   map_clear
+        bsr     map_clear
         st      page_ready
         movem.l (sp)+,d3-d7/a3-a6
         rts
@@ -910,7 +913,7 @@ groups_copy:
         move.w  #GROUPS/4-1,d2
 .scan   tst.l   (a0)+
         dbne    d2,.scan
-        beq.s   .done
+        beq     .done
         lea     -4(a0),a2
         move.l  a2,d1
         sub.l   d3,d1
@@ -935,11 +938,11 @@ groups_copy:
 .done   movem.l (sp)+,d3/a2-a3
         rts
 
-; The actors that never change, as a page; what they were converted to is not
+; The actors that never change, as a page, a0; what they were converted to is not
 ; needed again.
-room_under_make:
+page_under_make:
         movem.l d3/a3-a4,-(sp)
-        move.l  #room_under,page_back
+        move.l  a0,page_back
         move.l  #dirty,map_back
         move.l  #touched,list_at
         bsr     dirty_clear
@@ -991,7 +994,7 @@ label_make:
         bra     .next
 .letter sub.w   font_first,d1
         cmp.w   font_count,d1
-        bhs.s   .next                   ; the font has it not
+        bhs     .next                   ; the font has it not
         move.w  d1,d2
         mulu.w  font_height,d2
         add.w   d7,d2
@@ -1081,7 +1084,7 @@ label_draw:
         move.l  map_now,a5
         move.w  L_COUNT(a0),d7
         addq.l  #L_GROUPS,a0
-        bra.s   .next
+        bra     .next
 .group  moveq   #0,d0
         move.w  (a0)+,d0
         move.w  (a0)+,d2

@@ -6,6 +6,9 @@
  *     node work/flight_check.mjs b8m6dm-mem25            one of them
  *     node work/flight_check.mjs b8m6dm-mem25 75 80      its frames 75 to 80, with the first difference
  *
+ *     BIG=1 node work/flight_check.mjs ...             the flights in 640 x 480 (build/dos/flight640,
+ *                                                      python translate/record.py all)
+ *
  * A recording has the machine's whole memory at the start of some frames, and
  * for every frame what the original did, step by step, its state and its
  * screen.  The reference draws in that memory.  Every step has to be the same
@@ -26,7 +29,7 @@ import { dirname, join } from "node:path";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import vm from "node:vm";
 
-const file = fileURLToPath(import.meta.url), root = join(dirname(file), ".."), dir = join(root, "build/dos/flight");
+const file = fileURLToPath(import.meta.url), root = join(dirname(file), ".."), dir = join(root, "build/dos/flight" + (+process.env.BIG ? "640" : ""));
 const SCREEN = 0xA0000, STATE = 0xE2D8C, OUTLINE = 0xCDDE6, POOL = 0xEAC64, WIDTH = 0xD4C1E, HEIGHT = 0xD4C20;
 // the hooks of dos_flight.py in their order, and how many values each notes
 const HOOKS = Object.entries({ view: 0, object: 1, near: 2, part: 0, mesh: 6, visible: 3, far: 1, project: 0,
@@ -66,7 +69,7 @@ function draw({ name, shot, list, tell }) {
     try {
       new globalThis.TIEFlight.Flight(memory, head.data, check).draw();
       if (k !== rows.length) { wrong("the end"); }
-      const n = pixels(memory, view, at, screen, f === shot.frame);
+      const n = pixels(memory, view, at, screen, f === shot.frame, head.width ?? 320);
       if (n) { error = n + " pixels differ"; }
     } catch (x) { error = x.message; if (tell) { error += "\n" + x.stack.split("\n").slice(1, 9).join("\n"); } }
     out.push({ name, f, own: f === shot.frame, steps, error });
@@ -75,9 +78,9 @@ function draw({ name, shot, list, tell }) {
 }
 
 /** how many pixels differ: all of the screen's, or of those in the cockpit's window */
-function pixels(memory, view, at, screen, all) {
+function pixels(memory, view, at, screen, all, line) {
   let n = 0;
-  if (all) { for (let i = 0; i < 64000; i++) { n += memory[SCREEN + i] !== screen[i]; } return n; }
+  if (all) { for (let i = 0; i < screen.length; i++) { n += memory[SCREEN + i] !== screen[i]; } return n; }
   const w = view.getUint16(at(WIDTH), true), h = view.getUint16(at(HEIGHT), true);
   let p = view.getInt32(at(POOL), true) + view.getUint16(at(OUTLINE), true);
   for (let y = 0; y < h; y++) {
@@ -85,7 +88,7 @@ function pixels(memory, view, at, screen, all) {
     while (x < w) {
       let a = memory[p++];
       if (!a) { a = memory[p++]; if (!a) { a = memory[p++] + 0x100; } a += 0xFF; }
-      for (const end = Math.min(x + a, w); x < end; x++) { n += open && memory[SCREEN + 320 * y + x] !== screen[320 * y + x]; }
+      for (const end = Math.min(x + a, w); x < end; x++) { n += open && memory[SCREEN + line * y + x] !== screen[line * y + x]; }
       open = !open;
     }
   }

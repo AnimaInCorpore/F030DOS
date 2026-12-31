@@ -32,10 +32,12 @@
   ];
   var DOORS = ["m-hang-d", "m-door-1", "m-door-2", "m-door-3", "m-door-4", "m-door-5", "m-door-6", "m-door-7"];
 
-  /* DOS: 0xA2570, 0xA22E4: string `line` of the first block of a TEXT record;
-   * record: menu.md#text */
-  function textLine(d, line) {
-    var o = 4, end = 4 + u16(d, 2), s = "";
+  /* DOS: 0xA2570, 0xA22E4: string `line` of a block of a TEXT record, the first
+   * one if none is named; record: menu.md#text */
+  function textLine(d, line, block) {
+    var o = 4, end, s = "";
+    for (; block > 0; block -= 1) { o += 2 + u16(d, o - 2); }
+    end = o + u16(d, o - 2);
     for (; line > 0; line -= 1) {
       while (o < end && d[o]) { o += 1; }
       o += 1;
@@ -64,16 +66,24 @@
       return w;
     };
     this.height = height;
-    /* DOS: 0xB2A80; record: menu.md#font */
-    this.draw = function (canvas, s, x, y, colour) {
-      var i, g, line, k, at;
+    /* DOS: 0xB2A80, and 0x9D994 for the end of the window, the line that is not
+     * drawn any more; record: menu.md#font */
+    this.draw = function (canvas, s, x, y, colour, shadow, end) {
+      var i, g, line, k, at, p;
       for (i = 0; i < s.length; i += 1) {
         g = glyph(s[i]);
         if (g < 0) { continue; }
         for (line = 0; line < height; line += 1) {
           at = glyphs + (g * height + line) * bytes;
           for (k = 0; k < d[widths + g]; k += 1) {
-            if (d[at + (k >> 3)] & 0x80 >> (k & 7)) { canvas[(y + line) * WIDTH + x + k] = colour; }
+            if (d[at + (k >> 3)] & 0x80 >> (k & 7)) {
+              p = (y + line) * WIDTH + x + k;
+              canvas[p] = colour;
+              if (shadow !== undefined) {
+                canvas[p + 1] = shadow;
+                if (y + line + 1 < (end || HEIGHT)) { canvas[p + WIDTH] = shadow; }
+              }
+            }
           }
         }
         x += d[widths + g] + SPACE;
@@ -100,8 +110,8 @@
 
   /* `input(frame)` returns { x, y, button }, what the frame takes for the mouse;
    * and px, py if the pointer is elsewhere, after a click between two frames. */
-  function Menu(find, standard, before, input) {
-    var film = new Film(find, "mainmenu", standard, before);
+  function Menu(find, before, input) {
+    var film = new Film(find, "mainmenu", find("PLTT", "standard"), before);
     var texts = find("TEXT", "tietext0"), font = new Font(find("FONT", "font8"));
     var sign = makeActor(find, "DELT", "title");
     var held = null, was = false, next = 0, frames = 0, at = { x: 0, y: 0, button: false };

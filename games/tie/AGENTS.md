@@ -16,6 +16,10 @@ recovered contract and fixtures, JavaScript/target symbols, and an explicit
 difference ledger against DOS. Record and prove even “no difference”; an
 unresolved difference is `Unproven` and cannot enter a supported path.
 
+**Exception, recorded in `analysis/translation.md`:** the machine-translated code has no JavaScript reference and no record for each
+function. The original itself runs beside it, and every register and every byte written is compared; an instruction without a
+proven translation stops the build. What is written by hand, for the Falcon or to be faster, follows the policy above.
+
 Use the connected headless JavaScript replay as the reference gate
 (`METHOD.md` §4.3a). Land its DOS-validated fixtures before or with each
 supported native slice, and run the same contracts on the target. Optimize
@@ -39,8 +43,9 @@ Every JavaScript/browser and 68000/m68k function source that implements or expos
 | `Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5).7z` | Genuine MS-DOS 6.22 install floppies (WinWorld). Extracted to `img/Microsoft MS-DOS 6.22 Plus Enhanced Tools (3.5)/`. |
 | `analysis/` | Notes, dumps, format docs (`analysis/<topic>.md`). |
 | `work/` | Tools: decoders, the DOS oracle, the checks of the port; modified/reassembled copies for testing. |
-| `browser/` | The headless JavaScript reference (`tie-film.js`, `tie-menu.js`, `tie-tech.js`, `tie-flight.js`); checked by `work/film_check.mjs`, `work/menu_check.mjs`, `work/tech_check.mjs` and `work/flight_check.mjs`. |
-| `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo, the main menu and the Tech Room with its 3D ships, `ship.asm` for the DSP); built by `work/falcon_film.py`, the DSP's part by `work/ship_dsp.py`. |
+| `browser/` | The headless JavaScript reference (`tie-film.js`, `tie-title.js`, `tie-scene.js`, `tie-register.js`, `tie-menu.js`, `tie-tech.js`, `tie-flight.js`); checked by `work/film_check.mjs`, `work/title_check.mjs`, `work/films_check.mjs`, `work/register_check.mjs`, `work/menu_check.mjs`, `work/tech_check.mjs` and `work/flight_check.mjs`. |
+| `src/target/falcon/` | The Falcon program `TIE.TOS` (`film/`: the LucasArts logo, the title, the animations, the registration, the main menu, the Tech Room with its 3D ships and the flight's view; `ship.asm`, `stream.asm` and `flight.asm` for the DSP); built by `work/falcon_film.py`, the DSP's parts by `work/ship_dsp.py`, tested by it, `work/stream_dsp.py` and `work/flight_dsp.py`; the flight's view by `work/falcon_flight.py`. |
+| `translate/` | **The whole game for the Falcon:** `Z_TIE__.EXE` translated to the 68030 (`emit.py`), the layer for the Falcon below it (`rt/falcon/`), the reference PC (`pc/`) and the checks (`storm.py`, `states.py`, `blocks.py`, `picture.py`, `frames.py`, `leaf.py`, `tour.py`). Its output is derived from the player's file and is never committed. `analysis/translation.md`. |
 | `C:\Users\sasch\Tools\86Box\` | 86Box 6.0 emulator; `roms\` (see its `README.md`), `86box.starter.ini`. |
 
 ## Conventions
@@ -161,12 +166,14 @@ live in the status board — keep this list in sync with it):
   `analysis/renderer.md`, `work/ship.py`), `FONT` 5/5 (`analysis/functions/menu.md`).
   `RESOURCE/SPECIES*.LFD` is a third model variant, not a copy (26 of 78 `SHIP` records
   differ from `RES320`/`RES640`, which agree on all 78).
+  **`.WRK`** (`ASTREAM`): streams of whole pictures, 25 files (`analysis/functions/films.md`; ~~audio~~, corrected 2026-12-30). `.TFR`: a pilot's
+  record, in part (`analysis/functions/register.md`; ~~high scores~~).
   Still TBD there: `MASK`, `XACT`, `BMAP`, `MTRX` and the
   `FILM` sound operations (`LFD.md` §9).
 - **Identified (container verified, records TBD):** `.TIE` missions (76×; briefing text
-  @ ~0x15), `.WRK` audio (IMA-ADPCM-like), `.FNT` 8×8 fonts.
-- **Observed (TBD):** `.PNL`/`.INT` cockpit UI, custom `.ICO`/`.ANI`/`.FLC`, `.TFR`
-  high scores, `.LBM` (assumed standard, unverified).
+  @ ~0x15), `.FNT` 8×8 fonts.
+- **Observed (TBD):** `.PNL`/`.INT` cockpit UI, custom `.ICO`/`.ANI`/`.FLC`,
+  `.LBM` (assumed standard, unverified).
 - Config/media dirs: `MT32/`, `SB16/`, `SC55/IMUSE.INI` (IMUSE variants copied by
   `run.bat`); `CREDITS.TXT`; backups `SCENE11.BAK`/`TIESPCH2.BAK`; stray `TEMP.FLC`.
 
@@ -291,14 +298,17 @@ runs in DOSBox Staging (P3.2, 2026-12-29); **the LucasArts logo, first port slic
 (P5.1, `analysis/functions/film.md`: recording of DOS, `browser/tie-film.js` and
 `src/target/falcon/film/` agree on every picture and palette); **the main menu** with its mouse
 (P5.3, `analysis/functions/menu.md`); **the Tech Room** with all 66 ships, drawn by the DSP in every
-frame, by the 68030 where there is none (P5.4 in part, `analysis/functions/tech.md`); `SHIP` geometry and `FONT`; **recorded flights** with every
+frame, by the 68030 where there is none (P5.4 in part, `analysis/functions/tech.md`); **the registration** of the
+pilots with their `.TFR` files (P5.4 in part, `analysis/functions/register.md`); **the title and all animations** (P5.2, `analysis/functions/title.md`,
+`films.md`), the CD's streams decoded by the DSP; `SHIP` geometry and `FONT`; **recorded flights** with every
 pixel of the view explained (`work/dos_flight.py`, `analysis/renderer.md` §In flight); **the flight view's reference in
-JavaScript**, the same steps and pixels as DOS in 1,315 frames (P5.5, `analysis/functions/flight.md`); Ghidra
+JavaScript**, the same steps and pixels as DOS in 1,315 frames (P5.5, `analysis/functions/flight.md`); **the flight's view on the Falcon** with the
+DSP, 1,314 of these pixel for pixel, from the memory of the recordings (`work/falcon_flight.py`, `analysis/dsp-3d.md` §Scene); **the whole game** by translation, all rooms and
+the flight in 320×200 and 640×480 with its briefing and debriefing, checked beside the original (P5.4, P5.5 but for speed, `analysis/translation.md`); Ghidra
 per-object import pipeline + naming: **804 of 3,528 functions (22.8 %)** — 786 from the
 source-module map, 18 hand-verified (P1.3 partial, `analysis/functions.md` §4b).
 
-**Next (suggested order):** **P5.5** the flight: the DSP program for a scene, after the one ship of the Tech Room, and the trial of the
-two picture depths (`analysis/dsp-3d.md` §Order of work, steps 3 and 4) ∥ **P5.4** behind the other doors → **P5.2** the title ∥ **P1.3 continuation** (semantic naming from string-xref
+**Next (suggested order):** a real Falcon ∥ speed of the game's logic ∥ joystick → sound, when the owner wants it ∥ **P1.3 continuation** (semantic naming from string-xref
 anchors + FILM-opcode module reads + obj2 typing, `analysis/functions.md` §6) ∥ **P2.1d** LFD record
 types still open — `MASK` → `XACT`/`BMAP`/`MTRX`
 (`analysis/LFD.md` §9; P2.1 and P2.1b are done). The ATAPI-driver route is not needed

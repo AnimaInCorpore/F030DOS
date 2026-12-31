@@ -68,21 +68,56 @@ All output goes to `build/` (gitignored): recordings and listings of the origina
 | the game running in DOSBox Staging, screens sampled | `python work/dos_oracle.py boot --seconds 60` (`--sound none` or `sb16`, `--keep`; `stop boot`) | `analysis/qemu-boot.md` §DOSBox Staging |
 | `build/dos/capture/logo.bin`, `.json`: every picture the logo presents | `python work/dos_capture.py logo` | `analysis/functions/film.md` |
 | `build/dos/capture/menu.bin`, `.json`: the menu's pictures, the input it took and the pilot, with a tour of the doors and a click | `python work/dos_capture.py menu --seconds 100` | `analysis/functions/menu.md` |
+| `build/dos/capture/register.bin`, `erase.bin`, `reg2.bin`, `.json`, `.pilots.json`: the registration before the menu, with a pilot deleted and a new one typed, and behind door 5; its pictures, the input it took, the pilots' files before and after | `python work/dos_capture.py register` · `erase` · `reg2` | `analysis/functions/register.md` |
 | `build/dos/capture/tech.bin`, `ships.bin`, `.json`: the Tech Room's pictures with its ship, text and angles; every button and eight ships, or every ship for eight frames | `python work/dos_capture.py tech --seconds 200` · `ships` | `analysis/functions/tech.md` |
+| `build/dos/capture/title.bin`, `film-<state>[-<rank>].bin`, `.json`: the title and every animation; 390 and 420 are recorded for ranks 1, 3 and 9 | `python work/dos_capture.py title` · `python work/dos_capture.py films [STATE...]` · `films 390 420 --order 3` | `analysis/functions/title.md`, `films.md` |
 | `build/dos/capture/logo.times.json` | `python work/dos_capture.py logo --times` | same |
 | `build/dos/flight/<mission>.bin`, `.json`: a mission flown by a simple pilot, with a log of every mesh, polygon, edge and run of pixels a frame, the camera, the objects and the screen | `python work/dos_flight.py record b8m6dm --seconds 50` (`--close fighters\|ships`: set down near them, 25 s; `--missiles`: fire those too; `--port` for several side by side) | `analysis/renderer.md` §In flight |
 | `…-memN.mem`: the same with the machine's whole memory in every Nth frame, 3 to 13 MB | `python work/dos_flight.py record b8m6dm --seconds 25 --memory 10` | `analysis/functions/flight.md` §Evidence |
 | the flight view's reference against every recording that has memory, step by step and pixel by pixel (47 flights: 1 min) | `node work/flight_check.mjs [NAME [from [to]]]` | same |
+| the flight's DSP program: `build/dsp/flight.bin`, and every recorded frame in Hatari's DSP core beside the reference (6 s); `--parts 2`: in two parts, as when its memory is not enough; `profile`: where the time goes | `python work/flight_dsp.py build\|check\|profile [--parts N] [NAME …]` | `analysis/dsp-3d.md` §Scene |
+| the flight's view on the Falcon in Hatari, each recorded frame beside DOS's, and what each stage takes (47 flights: 1 min) | `python work/falcon_flight.py check [NAME …] [--keep]` | `functions/flight.md` §Scene |
 | each recorded frame drawn again from its runs and compared; what a frame holds | `python work/dos_flight.py check\|stats b8m6dm b8m6dm-ships …` | same, `dsp-3d.md` |
 | listing of the 32-bit image with fixups applied and strings and modules named | `python work/lin.py dis\|fn\|xref\|calls\|str …` | its docstring |
-| the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` · `node work/tech_check.mjs [tech\|ships]` | `analysis/functions/film.md`, `menu.md`, `tech.md` |
-| the Falcon program, its check, menu and room with a mouse, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb] [--scene tech\|ships]` | same |
+| the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` · `node work/register_check.mjs [register\|erase\|reg2]` · `node work/tech_check.mjs [tech\|ships]` | `analysis/functions/film.md`, `menu.md`, `register.md`, `tech.md` |
+| the title and the animations: the reference against the recordings | `node work/title_check.mjs` · `node work/films_check.mjs [STATE...]` | `analysis/functions/title.md`, `films.md` |
+| the same on the Falcon, each by itself; 8 is the title | `python work/falcon_film.py films [STATE...] [--jobs 12] [--no-dsp]`, times: `--pace --seconds 200` | same |
+| `build/dsp/STREAM.LOD`, `stream.bin`: the DSP's part for the CD's streams, and its check without the rest of the machine (`stream_dsp.mjs`, `pc/stream56.c`) | `python work/stream_dsp.py build` · `check --jobs 12 --host 22 --row 410,108,340,48` · `profile OS1-V3` | `analysis/functions/films.md` §Streams |
+| the Falcon program, its check, all rooms with mouse and keys, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb] [--scene register\|erase\|reg2\|tech\|ships]` | same |
 | the Tech Room's ships on the Falcon from random sides, against the reference (`work/ship_views.mjs`) | `python work/falcon_film.py views --count 12 --seed 1` | `analysis/functions/tech.md` |
 | the same drawn by the 68030 alone, as where the DSP is not to be had; also with `check`, `pace` and `play` | `python work/falcon_film.py views --count 6 --seed 5 --no-dsp` | same |
 | `build/dsp/SHIP.LOD`, `ship.bin`: the DSP's part of `TIE.TOS` (needs DOSBox for Motorola's assembler); `falcon_film.py` calls it | `python work/ship_dsp.py build` | `analysis/functions/tech.md` §DSP |
 | that program alone in Hatari's DSP core (`work/pc/ship56.c`, needs gcc and Hatari's sources), against the reference (`work/ship_dsp.mjs`); where its time goes | `python work/ship_dsp.py check --count 12 --seed 1` · `profile` | same |
-| the program that is played, moves and clicks through Hatari's window: into the Tech Room and out (Windows, about 75 s) | `python work/falcon_mouse.py` | `analysis/functions/menu.md`, `tech.md` |
+| the program that is played, keys, moves and clicks through Hatari's window: a new pilot signs in, into the Tech Room and out (Windows, about 80 s) | `python work/falcon_mouse.py` | `analysis/functions/register.md`, `menu.md`, `tech.md` |
 | `SHIP`: check of every record, sizes, and what a ship covers on the screen | `python work/ship.py audit\|count\|cover` | `analysis/renderer.md`, `dsp-3d.md` |
+
+## The whole game by translation (P5.4, P5.5)
+
+`translate/` makes the Falcon program from the player's `Z_TIE__.EXE`; how and how far it is proven: `analysis/translation.md`. Everything it writes is in `build/` and stays there.
+It needs gcc (`C:/msys64/ucrt64/bin`), capstone, numpy and Pillow; Musashi 4.10, Karl Stenerud's 68000 core, with its `m68kmake` run, in `../uw2/build/pc/musashi` (`MUS` in `translate/lock.py`; UW2 uses the same); and the CD's files:
+`7z x -obuild/pc/cd game/SWTieCD/cd/SWTIECD.iso`.
+
+In the environment: `BIG=1` flies in 640×480 (0 or unset: 320×200; not empty), `MONITOR=vga` takes a VGA monitor for the Falcon, `FLIGHT=b1m3bm` starts a mission at once, `DEFINES=CHECK` builds with the test of the
+notes about each page, `CATCH=1` keeps all memory at the first wrong note (`caught.ram`), `WHAT=desk` or `pages` has `picture.py` look at the flight recorder's desk, or at the map, views and pages
+behind the flight's keys, `JOBS=6` lets `picture.py` run that many Hataris at once (8), `blocks.py` that many processes.
+
+| artifact, check | command | doc |
+|---|---|---|
+| `build/falcon/game/hd/C/TIEF030.PRG`, `.DAT`: the game for the Falcon, and played in Hatari | `python translate/falcon.py build` · `play` | `analysis/translation.md` §Falcon |
+| `build/translate/tie.s`, `.bin`, `.lst`: the translation for the lockstep | `python translate/build.py` | §Translation |
+| translation beside original, N players at random, half of them in 640×480; which functions have been run | `python translate/storm.py all N SECONDS` · one: `storm.py SEED SECONDS` | §Proof |
+| the same with players who are led: every room, talk and film, a tour of duty, the flight recorder; every mission; which functions have not been run | `python translate/states.py` (all) · `states.py PLAYER 0\|1 [STATE …]` · `states.py missions SECONDS TICKS` · `states.py left N` | §Proof, `analysis/functions/recorder.md` |
+| every block of the code, both sides begun from the same random state; the blocks of one function; what no run has reached; whether it sees single bits turned in the translation | `python translate/blocks.py RUNS ENOUGH SEED` (60000 4000 11: 4 min) · `at ADDRESS` · `left N` · `errors COUNT SEED` | §Proof |
+| the opening in lockstep, with pictures; scripted walks through menu and rooms | `python translate/lock.py` · `python translate/play.py menu\|rooms\|random` | §Proof |
+| pictures of random flights in Hatari beside the original's from the same memory | `python translate/picture.py all COUNT SEED` · `picture.py MISSION FIRST EVERY COUNT SEED` · `again MISSION SEED` | §Proof |
+| all memory from one picture to the next in random flights beside the original's | `python translate/frames.py all PAIRS SEED` · `again MISSION SEED` | §Proof |
+| functions written by hand beside the original with random input | `python translate/leaf.py ROUNDS SEED` | §By hand |
+| the game with the view's traces put back beside the game without | `python translate/handover.py all SECONDS` | §Proof |
+| who reads what a function leaves, who paints over its picture | `python translate/seam.py 0x56574 all SECONDS` | §Proof |
+| the same keys and clicks in Hatari and on the reference PC, `build/tour/NAME.png` (`build/tour6` in 640×480), and the files they leave | `python translate/tour.py [NAME …]` (all: 5 min) | §Proof |
+| cycles of each function in flight | `python translate/cost.py MISSION FROM SECONDS [LEAST%]` | §Speed |
+| `build/dos/flight640/*.json`, `.bin`, `.mem`: flights in 640×480 on the reference PC in `dos_flight.py`'s format; `flight_check.mjs`, `flight_dsp.py`, `falcon_flight.py` read them with `BIG=1` | `python translate/record.py all [--frames N] [--every N]` | `analysis/functions/flight.md` §640 |
+| multiplications as shifts and additions, tried against random numbers | `python translate/times.py` | §Translation |
 
 ## Reassembly ratchet (P4.2)
 

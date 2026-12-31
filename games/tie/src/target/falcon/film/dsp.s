@@ -11,11 +11,6 @@
 ;
 ; Target artefact, all of it: no DOS counterpart but for the records that are named.
 
-HOST_STATUS     equ     $ffffa202       ; bit 0: there is a word, bit 1: there is room for one
-HOST_LONG       equ     $ffffa204       ; 24 bits
-HOST_WORD       equ     $ffffa206       ; the lower 16 of them
-DSP_WORDS       equ     512             ; that Dsp_ExecBoot loads
-
 ; Places in the DSP's memory, as in ship.asm
 D_PLACE         equ     $0014           ; X: the ship in the view, its tree
 D_TRACKS_AT     equ     $001f           ; X: the end of the model
@@ -55,48 +50,16 @@ DF_SIZE         equ     DF_WORDS*8
 
 ; ------------------------------------------------------------ the DSP and its tables
 
-; The DSP is ours until the program ends, if there is one and nobody has it.
+; The Tech Room's program and its tables.
 dsp_open:
-        movem.l d3-d5/a2-a4,-(sp)
+        move.b  #DSP_SHIP,dsp_has
         ifnd    NO_DSP
-        move.l  $5a0.w,d0               ; TOS names the sound hardware in a cookie
-        beq     .none
-        move.l  d0,a0
-.cookie move.l  (a0)+,d0
-        beq     .none
-        move.l  (a0)+,d1
-        cmp.l   #"_SND",d0
-        bne.s   .cookie
-        btst    #3,d1
-        beq     .none
-        XBIOS   104,2                   ; Dsp_Lock
-        tst.w   d0
-        bne     .none
-        st      dsp_locked
-        XBIOS   117,2                   ; Dsp_FlushSubroutines: they are in our memory
-        move.w  #$5449,-(sp)            ; any number of our own
-        move.l  #DSP_WORDS,-(sp)
-        pea     dsp_program
-        XBIOS   110,12                  ; Dsp_ExecBoot
-        moveq   #-1,d1
-.begins btst    #0,HOST_STATUS.w
-        dbne    d1,.begins
-        beq     .none
-        move.l  HOST_LONG.w,d0
-        lsl.l   #8,d0
-        cmp.l   #"TIE"<<8,d0            ; its first word
-        bne     .none
-        st      dsp_on                  ; until it does not answer
-        lea     dsp_program+3*DSP_WORDS,a3
-.word   move.b  (a3)+,d0                ; the rest: blocks as it takes them
-        swap    d0
-        move.w  (a3)+,d0
-        bsr     dsp_send
+        movem.l d3-d5/a2-a4,-(sp)
+        lea     ship_program,a0
+        lea     ship_program_end,a1
+        bsr     dsp_start
         tst.b   dsp_on
         beq     .none
-        cmp.l   #dsp_program_end,a3
-        blo.s   .word
-
         lea     mesh_space,a4           ; the ramps' bytes
         lea     ramp_space+128,a0
         move.w  #1280-1,d1
@@ -171,8 +134,8 @@ dsp_open:
         move.w  #D_NO_EDGE,d1
         moveq   #5,d2
         bsr     dsp_pairs
-        endc
 .none   movem.l (sp)+,d3-d5/a2-a4
+        endc
         rts
         ifnd    NO_DSP
 .bits   moveq   #7,d1                   ; three bits, one for each byte
@@ -189,29 +152,6 @@ dsp_open:
         bset    #16,d0
 .all    rts
         endc
-
-; Give it back.
-dsp_close:
-        tst.b   dsp_locked
-        beq.s   .none
-        sf      dsp_locked
-        XBIOS   105,2                   ; Dsp_Unlock
-.none   rts
-
-; d0 = a word for the DSP.  If it does not take it, `dsp_on` is off from then on.
-; Keeps everything.
-dsp_send:
-        move.l  d1,-(sp)
-        moveq   #-1,d1
-.wait   btst    #1,HOST_STATUS.w
-        dbne    d1,.wait
-        beq.s   .dead
-        move.l  d0,HOST_LONG.w
-        move.l  (sp)+,d1
-        rts
-.dead   sf      dsp_on
-        move.l  (sp)+,d1
-        rts
 
 ; L words: a0 = X, Y ... as longs, d1.w = to, d2.w = how many.
 dsp_pairs:
@@ -231,12 +171,12 @@ dsp_block:
         movem.l d1-d2/a0-a2,-(sp)
         exg     d0,d2
         and.l   #$ffff,d0
-        bsr.s   dsp_send
+        bsr   dsp_send
         exg     d0,d2
-        bsr.s   dsp_send
+        bsr   dsp_send
         moveq   #0,d0
         move.w  d1,d0
-        bsr.s   dsp_send
+        bsr   dsp_send
         lea     HOST_STATUS.w,a1
         lea     HOST_LONG.w,a2
         tst.b   dsp_on
@@ -286,7 +226,7 @@ model_compile:
         clr.w   model_depth
         bsr     model_node
         tst.b   ship_bad
-        bne.s   .bad
+        bne     .bad
         lea     ship_words,a2           ; [EAC58], [EAC54], [EAC5C], its tree
         move.l  ship_place,(a2)
         move.l  ship_place+4,4(a2)
@@ -807,11 +747,11 @@ dsp_show:
         bne.s   .before
 .group  btst    #0,(a1)                 ; from here on it fits into the cache
         dbne    d7,.group
-        beq.s   .lost
+        beq     .lost
         move.w  (a2),d4                 ; which pixels are the ship's
-        beq.s   .gap
+        beq     .gap
         not.w   d4
-        beq.s   .whole
+        beq     .whole
         rept    8
         move.w  (a0,d6.l),d0
         and.w   d4,d0
@@ -829,7 +769,7 @@ dsp_show:
         subq.w  #1,d1
         bne.s   .group
         bra.s   .after
-.lost   bsr.s   .dead
+.lost   bsr     .dead
 .gap    BEHIND
         subq.w  #1,d1
         bne     .group

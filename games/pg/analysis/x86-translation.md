@@ -11,7 +11,8 @@ connected witness, 316,428 bytes, arena at the DOS virtual base, its present cal
 a recorded boundary). Of the 643 inventory functions it can emit 344 (measured
 2026-10-06), 142 of them with every callee implemented; 52 of its 75 rules are
 exercised by a validated function, 23 are implemented but `Unproven`.
-It is not a whole-game translator and does not claim to become one.
+It is not a whole-game translator and does not claim to become one; that is another tool,
+`translate/`, with another method ([translation.md](translation.md)).
 Method basis: `../F030Method/METHOD.md` section 4.3b (bounded translation) and
 `../F030Method/analysis/f030ct-translator-review.md` (the SNES translator's
 pipeline, which this follows in spirit; none of its code or its 65816 model is

@@ -320,7 +320,8 @@ the reference looks at each point. The same pixels, also the last one that DOS l
 
 ## Target
 
-`0x603EC`. The target too far to be seen well gets a small frame of four upright edges, `0x447F8`, colour 0xCE.
+`0x603EC`. The target too far to be seen well gets a small frame of four upright edges, `0x447F8`, colour 0xCE. None is drawn
+with `[0xEB6C4]` set, at the map and at the recorder's desk (the reference refuses those views, the Falcon draws them).
 
 **Reference:** `pointer`, `frame`. **Difference:** none. Refused if the player's object is not the one the camera sits in.
 
@@ -332,6 +333,27 @@ colour from space's on; the last picture's stars that are not set again get the 
 whose empty entries are 0.
 
 **Reference:** `sky`, `planet`, `stars`. **Difference:** none.
+
+## Scene
+
+The Falcon's version: `flight.s` (camera, objects, components, light, order between parts), `space.s` (planets, stars), `sprites.s` (turned pictures, the target's
+frame), `fview.s` (the DSP and the page) and `flight.asm` (everything from the vertices to the planes). How the work is split and what it costs:
+[dsp-3d.md](../dsp-3d.md#scene). `work/falcon_flight.py check` puts the memory of each recorded frame into the port and compares the page with DOS's:
+1,314 of 1,315 are the same.
+
+| | The original | The port | Difference |
+|---|---|---|---|
+| A flat picture without lines | shows where its edges are read from: memory that is another picture's | has none | the 318 pixels of `b11m1mw-ships-missiles-mem10`, frame 100. Not repeated: it is what lies in memory by chance |
+| Edges at the same place on a line | in the order in which they were made | the same, but in a picture that is made in parts the first line of a part begins anew | 2 pixels in one of 1,315 frames when all are made in two parts on purpose; none seen otherwise |
+| Points far to the side | 32 bits, and they run over | held at 2²² and 2²³; lengths from 2²³ on halved; x beyond ±32,767 clamped | none in the recordings |
+| `0x6F` single surfaces, the pool of 48 KB, the marks' pool | at the limit a mesh is left out | the same for meshes; the marks' pool is not counted | none in the recordings |
+| A turned picture's points | tables of a line's places, `0x48D88` | the same places as a product | none in the recordings |
+| The last picture's stars | put out one by one from a list | the page has its own list of groups that are not empty | none. But the original does not put out a star on the display's first pixel: an empty entry of its table is 0, too. The port keeps that star (`FL_STUCK`) |
+| A star over pixels of colour `$FB` and more | shows, because these count as empty space | the same | none |
+| What it cannot prove | | is left out, and `FL_REFUSED` says which case | see below; nothing in the recordings is refused |
+
+`FL_REFUSED`: 1 to 7 cases of `flight.s` (another view, another kind of object, order between parts), 8 the picture's list is full, 9 the target's frame for a
+player who is somewhere else, 10 a mesh of free polygons, 12 a mesh with more points or edges than the DSP has room for.
 
 ## Unproven
 
@@ -350,5 +372,25 @@ above the picture; the order of parts of two targets; a glow on a model of one c
 - a run without a partner, a target's frame round something that is no craft, a stretch of more than 0x1FE columns;
 - products that overflow in `0x31EE0`.
 
-**Not recorded at all:** 640×480, the side and rear views, the map, the camera behind the ship, and the target's
-display in the cockpit, which is drawn by the same code with another window.
+**Not recorded:** ~~640×480,~~ the side and rear views, the map, the camera behind the ship, and the target's
+display in the cockpit, which is drawn by the same code with another window. On the Falcon they are compared with the original in random flights
+(`translate/picture.py`, 2026-12-31); 640×480 has recordings of its own, [below](#640).
+
+## 640
+
+**The same view in 640×480, 2026-12-31. RESOLVED** for the scope of the recordings: 313 pictures of 12 missions, made by `translate/record.py` on the reference PC in the format of `work/dos_flight.py`. The checks read them
+with `BIG=1`.
+
+| | |
+|---|---|
+| JavaScript (`work/flight_check.mjs`) | the same steps and pixels |
+| the DSP's program alone (`work/flight_dsp.py`), also in 2 to 4 parts | 313 of 313 |
+| the Falcon (`work/falcon_flight.py`) | 294 of 313 the same. 18 differ by a stray pixel, one more by three pixels that were left over |
+
+- **The size** comes from `[EB14C]`, `[EB150]` and the window's own numbers. The projection shifts by 9 instead of 8 and has no factor for the height, as the pixels are square.
+- **The cockpit's outline** ([Outline](#outline), `0x62A72`) is 640 columns wide, and some of the cockpits' end at column 641. DOS then writes one pixel at the beginning of the next line. The port stops at the line's end: the stray pixel is its only difference there. Nothing
+  puts that pixel right in DOS either until something is drawn over it.
+- **Memory:** lines, covered places and the cockpit's outline are larger; the DSP keeps two ends of the cockpit's holes in one long word (X the covered, Y the open one), and what does not fit makes the picture in up to four parts.
+- **Points far to the side** need more than 24 bits before the division: the edges of the near plane are cut in 48.
+- **Stars** end at line 447 in DOS with its window of 64 KB, see [translation.md](../translation.md#resolution).
+- **Two faults of the port** that 320×200 had not shown: an outline's line without a pixel (`bfset` with the width 0 sets 32), and the flag that stars are due, set before the question was sent.

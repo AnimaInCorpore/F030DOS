@@ -276,15 +276,15 @@ Meanings are from the handlers; "proven" is what a recording of DOS confirmed
 | 6 | 1,406 | 1 | ANIM DELT | layer; the highest is at the back | `+0x44`, `0x92C2C` | proven |
 | 7 | 1,176 | 2 | ANIM DELT | state, 256ths: the picture of an ANIM | `+0x4A/4C`, `0x92DE0` | proven |
 | 8 | 1,629 | 2 | ANIM DELT | speed of the state | `+0x4E/50`, `0x92EEC` | proven |
-| 9 / 10 | 183 / 115 | 1 | ANIM CUST DELT | two variables that only the scene's callbacks read | `+0x5A` / `+0x5C` | 9 proven by the menu, 10 code only |
+| 9 / 10 | 183 / 115 | 1 | ANIM CUST DELT | two variables that only the scene's callbacks read | `+0x5A` / `+0x5C` | proven by the menu and the Tech Room |
 | 11 | 131 | 4 | ANIM DELT | clip window: left, top, right, bottom | `+0x18`, `0x9ABB0` | proven |
-| 12 | 2 | 4 | DELT | speed of the clip window's sides | `+0x20`, `0x9ABB0` | code only |
+| 12 | 2 | 4 | DELT | speed of the clip window's sides | `+0x20`, `0x9ABB0` | code only; both are in `TRAIN.LFD` |
 | 13 | 3,857 | 1 | ANIM CUST DELT | show (not 0) or hide | `+0x46` bit 0, `0x91710` / `0x91770` | proven |
-| 14 | 156 | 2 | ANIM DELT | flip x, flip y | `+0x47` bits 0 and 1, `0x932CC` | code only |
+| 14 | 156 | 2 | ANIM DELT | flip x, flip y | `+0x47` bits 0 and 1, `0x932CC` | proven ([films.md](functions/films.md)) |
 | 15 | 794 | 1 | PLTT | the record's colours are to come | `0x9A270` | proven |
 | 16 | 0 | – | VIEW | a range of one colour | `0x9A358` | code only, never used |
-| 17 | 1 | 0 | VIEW | black, then the film's own palette | – | code only |
-| 18 | 365 | 2 | VIEW | transition: of the image, of the colours | `0xA7CD8` | types (2, 2) and (2, 5) proven |
+| 17 | 1 | 0 | VIEW | black, then the film's own palette | – | proven |
+| 18 | 365 | 2 | VIEW | transition: of the image, of the colours | `0xA7CD8` | all pairs in the CD's films proven |
 | 19 / 20 / 23 / 24 | 34 / 63 / 16 / 217 | 1 | VOIC | sound | see below | TBD |
 | 25 | 815 | 4 | VOIC | sound | | TBD |
 | 28 | 475 | 7 | VOIC | sound | | TBD |

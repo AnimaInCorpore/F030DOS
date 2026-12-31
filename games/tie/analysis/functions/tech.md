@@ -99,7 +99,7 @@ The size, `0x6EAB4`: half of word 0xC of the model's header, shifted by byte 0x2
 
 ## Falcon
 
-`TIE.TOS`, 43,358 bytes, 7,263 of them the DSP's program, and 0.9 MB of variables, tested with 4 MB. It needs `Z_TIE__.EXE` in the game's folder for the renderer's tables
+`TIE.TOS`, 53,537 bytes with the registration, 7,263 of them the DSP's program, and 1 MB of variables, tested with 4 MB. It needs `Z_TIE__.EXE` in the game's folder for the renderer's tables
 (sines, ramps, how light changes a colour) and `BLUEPRNT`, `SHIP1` to `7`, `SHIPSET1`, `SHIPSET2`, `SPECIES` and `SPECIES2.LFD` in `RESOURCE`. They are read
 when the door is entered for the first time. If one is missing that all ships need, the menu comes again.
 
@@ -135,7 +135,7 @@ when the door is entered for the first time. If one is missing that all ships ne
 - In `check` the clock stands still while a picture is written, and every frame has one. The first eight pictures, the fade from the hangar, are compared by their colours only.
 - `python work/falcon_film.py views --count 12 --seed N`: every ship from its first side and eleven random ones, as they are on a page. Seeds 1 to 4: 3,168 of 3,168
   views as the reference has them, all drawn by the DSP; the 68030 alone (`--no-dsp`) 924 of 924, and all 604 pictures of `ships`.
-- `live`: 314 pictures like the reference with packets through TOS's mouse vector: hangar, room, next ship, one more within a single frame, one back,
+- `live`: 447 pictures like the reference with packets through TOS's mouse vector: registration, hangar, room, next ship, one more within a single frame, one back,
   a turn let go elsewhere, the door, the hangar, the room again with the same ship, Escape.
 - `falcon_mouse.py`: the program that is played, with the mouse in Hatari's window: into the room, the next ship, out by the door.
 

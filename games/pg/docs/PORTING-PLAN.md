@@ -1,5 +1,8 @@
 # Panzer General port plan
 
+This plan is about the function-by-function port. The playable game is another route, the
+translation of the whole program: [../analysis/translation.md](../analysis/translation.md).
+
 ## Slice 001: Poland map loading and viewport state
 
 Status reviewed 2026-10-10: implementing prerequisites;

@@ -1,29 +1,53 @@
 # F030PanzerGeneral — Panzer General for the Atari Falcon030
 
-Reverse-engineering and eventual porting project for SSI's *Panzer General*
-(1994), using the supplied six-disk DOS archive.
+SSI's *Panzer General* (1994) on the Falcon, from the supplied six-disk DOS
+archive: the whole game, translated from the player's own `PANZER.EXE`, and a
+second route that recovers and ports it function by function.
 
 The ZIP and its floppy images in `assets/` are immutable local reference
 material. The installed game tree belongs under `game/` and is derived from
 those images; generated listings, DOS images and probes belong under `work/`.
 
-## Current status — reviewed 2026-10-10
+## Current status — 2026-12-31
 
-No playable route is supported. The JavaScript reference and native m68k
+**The game is playable on the Falcon in Hatari**, from the credits to the
+desktop: all menus, the scenarios, the map with movement, fights, purchases and
+refitting, the computer's turns, the campaign, saving and loading, in 640×480
+with 256 colours on a VGA monitor or a television. **It is silent, needs 14 MB
+and has never run on a real Falcon.**
+
+```text
+python translate/falcon.py play
+```
+
+builds it from the installed game in `game/` and starts it in Hatari. The result is
+`build/falcon/game/C/PG`: the player's game folder with `EXE/PGF030.PRG` and
+`EXE/PGF030.DAT` added; copied to a Falcon's hard disk, `PGF030.PRG` starts it.
+**Undo is the PC's Escape, Help is F1.** The folder contains the game and a translation
+of its program: it is for its owner's use and never to be published.
+
+It is a translation of the program's 386 code to 68030 code, checked beside the
+running original, not a rewrite. How it works, what was tested and what is
+unproven is in [analysis/translation.md](analysis/translation.md). It needs Python
+with numpy, gcc, and the tools and the patched Hatari of F030Arcade.
+
+## The second route: function by function
+
+No playable route is supported here. The JavaScript reference and native m68k
 harnesses pass retained DOS contracts for geometry, the successful Poland
 SET/STM loader and strings, RNG/unit classes, direct layer reads, and bounded drawing/composition.
 A Falcon display demonstration presents a captured Poland tactical screen;
 it does not execute a connected scenario or turn loop. The browser is a contract
 lab, not a playable game.
 
-GAME001 state producers, initialization/input/timers, movement, attacks, turn
-completion and campaign flow remain open. The bounded translator now uses
+On this route GAME001 state producers, initialization/input/timers, movement, attacks, turn
+completion and campaign flow remain open. The bounded translator (`tools/x86x`, another
+tool than `translate/`) uses
 shared conservative flag analysis, source-PC maps and checkpoint diagnostics;
 its synthetic cycle reduction does not establish a game-speed gain or new
 supported functions. See [docs/PORTING-PLAN.md](docs/PORTING-PLAN.md),
 [analysis/x86-flag-validation.md](analysis/x86-flag-validation.md) and the
 shared [implementation record](../../method/analysis/stearcade-implementation.md).
-This documentation review does not rerun native or DOS acceptance checks.
 
 ## First setup
 
@@ -55,8 +79,7 @@ This reaches the original game's main menu. `--without-mouse` reproduces the
 previous SSI splash stall; `--out` selects a separate working disk. The project
 has begun the JavaScript reference and native Falcon port with geometry,
 the successful Poland SET/STM loader and its string helpers, validated
-against shared DOS fixtures. The connected game is not
-yet playable; see [the port plan](docs/PORTING-PLAN.md).
+against shared DOS fixtures; see [the port plan](docs/PORTING-PLAN.md).
 
 The original can also enter the standalone Poland scenario through captured
 keyboard/PS/2 input. See [the scenario route](analysis/scenario-route.md) for
@@ -117,4 +140,5 @@ game/         exact extracted/install tree, derived and ignored
 analysis/     measured media, executable and runtime notes
 re/           evidence-carrying disassembly seeds
 work/         shared DOS oracle plus per-game build/listing/scratch files
+translate/    the whole game: translator, reference PC, Falcon layer, tests
 ```

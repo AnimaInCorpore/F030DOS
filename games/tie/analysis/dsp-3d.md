@@ -95,6 +95,63 @@ What follows (inferred):
 - The flight's window is about twice as wide and has up to 120 objects. A model of the finest mesh takes 1,540 words of X and of Y in the median, 4,225 at most
   (C-3 Passenger Liner), of 5,812 that this program leaves free. Two to four ships fit together, not all of a mission: the coarser meshes have to be counted too.
 
+### Scene
+
+**The flight's view on the Falcon, 2026-12-31** (`src/target/falcon/film/flight.asm`, `flight.s`, `space.s`, `sprites.s`, `fview.s`; differences from DOS:
+[functions/flight.md](functions/flight.md#scene)). It keeps the original's 256 colours and its window of up to 320×200: **1,314 of 1,315 recorded frames
+are DOS's pixel for pixel**, drawn from the same memory; the other one is known.
+
+| ms a picture, patched Hatari `c01bdebf…`, 68030 at 16 MHz, DSP at 32 | mean | median | 95 % | most |
+|---|---:|---:|---:|---:|
+| all of it | 89.7 | 70.0 | 225 | 529 |
+| the camera, the window, new ramps | 5.3 | 2.4 | 12.8 | 50 |
+| planets and galaxies | 16.1 | 12.7 | 34.7 | 56 |
+| objects, their parts, which mesh; meshes to the DSP | 31.0 | 23.2 | 85 | 163 |
+| explosions, bolts | 9.5 | 5.4 | 18.9 | 241 |
+| waiting for the DSP | 6.2 | 0.1 | 39 | 295 |
+| its lines onto the page, flat pictures and empty space behind them | 20.0 | 11.7 | 81 | 132 |
+| stars | 1.3 | 1.2 | 2.0 | 2.6 |
+| *the DSP alone, from the first word (`work/flight_dsp.py check`)* | *24.2* | *12.1* | *94* | *227* |
+
+These are single frames from 47 recordings, most of them ten of the game's frames apart, so a mesh is less often still in the DSP than in a real flight. The game itself,
+instruments and sound are not in it. Before the last round of work it was 130 ms in the mean and 98 in the median.
+
+**Who does what.** The 68030 finds what there is to draw, which mesh of it and where, as the original does, and turns the flat pictures. The DSP does the rest:
+vertices, near plane, faces, light, lamps, edges, marks, the scan with the cockpit's outline, the order between faces, runs, and a line at a time the words for the
+eight planes; and it finds the stars before anything else is there to do. It has the scene's commands in a queue of 1,024 words that an interrupt fills, so the 68030
+seldom waits for it. The program is 4,830 words.
+
+**640×480** has the same program with other constants (`flight.asm` assembled twice, `flight6.bin`): 93 ms in the median, 174 in the mean, 95 % below 517, 313 pictures, not counting the bus that the display takes there. The pixels are 4.8 times as many, the
+vertices the same. In the finished game a busy scene's view takes 70 ms (`translation.md` §Speed).
+
+**The open choice below is closed: 256 colours in eight planes.** The planes cost the DSP a sixth of its time and the 68030 nine words for sixteen pixels; a 16-bit
+picture would be sixteen words. Palette effects stay as they are.
+
+| Command | Words | |
+|---|---|---|
+| 0 `scan` | | the last one of a picture. Answer: how far the memory was used, bit 23: not enough, and nothing follows. Then for each line stretches of groups: `256 * first + n`, for each group a mask and eight plane words; 0 ends the line |
+| 1, 2, 3, 4 | n, address, words | loads X, Y, P, L (pairs) |
+| 5 `ping` | | answered with 0 |
+| 6 `picture` | end of its memory, first line, end | a picture or a part of one |
+| 7 `object` | 30 | axes in the view and in the world, light, place, number, radius, flags |
+| 8 `lamps` | n, 4 each | |
+| 9 `mesh` | address, number, flags | its box is tested first |
+| 10 `strokes` | address | lines in space |
+| 11 `flat` | object, place, key, lines, stretches | where a flat picture has pixels. `$800000` before a line is answered like `ping` |
+| 12 `posts` | | the frame round the target |
+| 13 `stars` | 9 of the axes, 4 more | answered with how many and a word for each; comes before `picture` |
+
+A word with bit 23 among the lines is a question: two meshes whose boxes meet, with the face of each that is open there. Which one is in front depends on the side of
+the first one's face on which the eye and the other object are (`0x1BBF4`); the 68030 answers with one word.
+
+**What a picture needs** (measured): 33 meshes are named and 21 of them are in the view; the DSP's arena for vertices, edges and faces takes 1,480 long words in the
+mean and 6,100 near large ships; the cockpit's outline 1,400 to 2,500 of Y. The meshes get the rest of 10,304. A mesh is 112 long words in the mean, 791 at most.
+If a picture does not fit, it is made in two or three parts from the same list; that was needed for 2 of 1,315.
+
+**What made it faster**, in the mean a picture: meshes stay compiled in main memory and in the DSP in a ring of blocks, and those whose box is out of the view are
+not sent (−21 ms; 42 % of what was sent was never seen); the stars on the DSP (−11); the turned pictures expand a line once, then walk it (−7); flat pictures and
+empty space line by line while the DSP makes the next (−1).
+
 ## What the siblings show
 
 | Port | Work of the DSP | Measured |
@@ -137,6 +194,8 @@ than a fight shows: in 95 % of the frames near fighters the ships have at most 1
 
 ## The open choice: depth of the picture
 
+**Closed 2026-12-31: 256 colours**, see [Scene](#scene). What was written before:
+
 | | 256 colours, planar | 16-bit |
 |---|---|---|
 | Like the original | exact, and the palette effects work | colours like it, palette effects must be made again |
@@ -168,6 +227,6 @@ F030TREX or from Underworld II's `faces.asm`.
    [functions/flight.md](functions/flight.md). Two things matter for the split: the original decides between two meshes by the faces that are
    **open at that pixel** (`0x1BBF4`), so an order made once a frame can differ from it; and pictures (glows, explosions, planets)
    go through the same hidden surfaces, as holes that show a second buffer.
-3. The trial of the two depths with the recorded spans, 68030 only. For 256 colours the Tech Room's figures above are a first answer.
+3. ~~The trial of the two depths with the recorded spans, 68030 only.~~ Not needed: 256 colours do, see [Scene](#scene).
 4. ~~The DSP program for one ship, in the Tech Room, where the 68030's version is the yardstick~~ **DONE 2026-12-30**, `src/target/falcon/film/ship.asm`, `dsp.s`,
-   [functions/tech.md](functions/tech.md#dsp): 66 of 66 ships in every frame. Then for a scene: several objects, the near plane, erasing, the cockpit.
+   [functions/tech.md](functions/tech.md#dsp): 66 of 66 ships in every frame. ~~Then for a scene: several objects, the near plane, erasing, the cockpit.~~ **DONE 2026-12-31**, [Scene](#scene).

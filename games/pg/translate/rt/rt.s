@@ -1,0 +1,338 @@
+; What the translated code calls: the 386's repeated string instructions, calls through a pointer.
+; Memory lies the other way round (emit.py), so a string that runs upwards on the PC runs downwards here.
+; d2 ecx, d4 esi, d5 edi, d0 eax; d6 d7 a0-a2 are free.
+; Target artefact: no DOS counterpart.
+
+rt_bad: illegal                         ; a place the translator could not translate, its address behind the call
+
+; d7: a function's address on the PC.  Where its code would lie is a jump to the translation (build.py).
+rt_icall:
+        sub.l a5,d7
+        neg.l d7
+        subq.l #6,d7
+        move.l d7,d6
+        and.w #$fffe,d7
+        movea.l d7,a0
+        cmpi.w #$4ef9,(a0)
+        bne.s .near
+        jmp (a0)
+.near:  moveq #0,d7                     ; no room for a jump, the next function begins within: its number
+        move.w (a0),d7
+        bclr #15,d7
+        beq.s .one
+        not.w d6                        ; two functions a byte apart: the odd address here is the first
+        and.w #1,d6
+        add.w d6,d7
+.one:   movea.l (pointed.l,d7.l*4),a0
+        jmp (a0)
+
+rt_pushf:                               ; d6: the interrupt flag, all that is asked for
+        move.w sr,d6
+        and.w #$700,d6
+        cmp.w #$600,d6
+        scs d6
+        and.l #1,d6
+        ror.w #7,d6                     ; $200
+        rts
+rt_popf:
+        btst #9,d6
+        bne.s .on
+        ori.w #$700,sr
+        rts
+.on:    andi.w #$fbff,sr
+        rts
+
+; ---- movs
+STRSRC  macro
+        movea.l a5,a0
+        suba.l d4,a0
+        movea.l a5,a1
+        suba.l d5,a1
+        endm
+
+rt_rep_movsl:
+        STRSRC
+        move.l d2,d7
+        lsl.l #2,d7
+        add.l d7,d4
+        add.l d7,d5
+        move.l d2,d7
+        moveq #0,d2
+rt_longs:                               ; d7 longs
+        move.l d7,d6
+        and.w #7,d6
+        neg.w d6
+        lsr.l #3,d7
+        jmp (.end,pc,d6.w*2)
+.loop:  move.l -(a0),-(a1)
+        move.l -(a0),-(a1)
+        move.l -(a0),-(a1)
+        move.l -(a0),-(a1)
+        move.l -(a0),-(a1)
+        move.l -(a0),-(a1)
+        move.l -(a0),-(a1)
+        move.l -(a0),-(a1)
+.end:   subq.l #1,d7
+        bcc.s .loop
+        rts
+
+rt_rep_movsw:
+        STRSRC
+        move.l d5,d6
+        sub.l d4,d6
+        subq.l #1,d6
+        beq.s .apart                    ; the target a byte above the source: a word is read before it is written
+        add.l d2,d2
+        bra.s rt_bytes
+.apart: tst.l d2
+        beq.s .z
+.l:     move.w -(a0),-(a1)
+        addq.l #2,d4
+        addq.l #2,d5
+        subq.l #1,d2
+        bne.s .l
+.z:     rts
+rt_rep_movsb:
+        STRSRC
+rt_bytes:                               ; d2 bytes
+        moveq #16,d6
+        cmp.l d6,d2
+        bcs.s .few
+        move.l d5,d6                    ; less than four bytes above the source: byte by byte, as the 386 does
+        sub.l d4,d6
+        cmp.l #4,d6
+        bcs.s .few
+        add.l d2,d4
+        add.l d2,d5
+        move.l a1,d6                    ; the target to a multiple of four
+        and.w #3,d6
+        beq.s .even
+        sub.w d6,d2
+        subq.w #1,d6
+.b:     move.b -(a0),-(a1)
+        dbf d6,.b
+.even:  move.l d2,d7
+        lsr.l #2,d7
+        bsr.s rt_longs
+        and.w #3,d2
+        beq.s .z
+        subq.w #1,d2
+.c:     move.b -(a0),-(a1)
+        dbf d2,.c
+.z:     moveq #0,d2
+        rts
+.few:   add.l d2,d4
+        add.l d2,d5
+        tst.l d2
+        beq.s .z
+.d:     move.b -(a0),-(a1)
+        subq.l #1,d2
+        bne.s .d
+        rts
+
+; the same where the direction flag may be set: then from the last element down
+DOWN    macro
+        tst.b rt_df
+        beq rt_rep_\1
+        endm
+rt_rep_movsb_down:
+        DOWN movsb
+        STRSRC
+        subq.l #1,a0
+        subq.l #1,a1
+        sub.l d2,d4
+        sub.l d2,d5
+        tst.l d2
+        beq.s .z
+.l:     move.b (a0)+,(a1)+
+        subq.l #1,d2
+        bne.s .l
+.z:     rts
+rt_rep_movsl_down:
+        DOWN movsl
+        STRSRC
+        subq.l #4,a0
+        subq.l #4,a1
+        move.l d2,d7
+        lsl.l #2,d7
+        sub.l d7,d4
+        sub.l d7,d5
+        tst.l d2
+        beq.s .z
+.l:     move.l (a0)+,(a1)+
+        subq.l #1,d2
+        bne.s .l
+.z:     rts
+
+rt_rep_movsw_down:
+        DOWN movsw
+        STRSRC
+        subq.l #2,a0
+        subq.l #2,a1
+        move.l d2,d7
+        add.l d7,d7
+        sub.l d7,d4
+        sub.l d7,d5
+        tst.l d2
+        beq.s .z
+.l:     move.w (a0)+,(a1)+
+        subq.l #1,d2
+        bne.s .l
+.z:     rts
+
+; ---- stos
+rt_rep_stosb:
+        movea.l a5,a1
+        suba.l d5,a1
+        add.l d2,d5
+        move.b d0,d6
+        lsl.w #8,d6
+        move.b d0,d6
+        move.w d6,d7
+        swap d6
+        move.w d7,d6
+        bra.s rt_fill
+rt_rep_stosw:
+        movea.l a5,a1
+        suba.l d5,a1
+        add.l d2,d2
+        add.l d2,d5
+        move.w d0,d6
+        swap d6
+        move.w d0,d6
+rt_fill:                                ; d2 bytes of d6; a1 is even for words
+        moveq #16,d7
+        cmp.l d7,d2
+        bcs.s .few
+        move.w a1,d7
+        and.w #3,d7
+        beq.s .even
+        cmp.w #2,d7
+        beq.s .two
+        sub.w d7,d2                     ; only bytes begin at an odd place, or a pattern that is the same all along
+        subq.w #1,d7
+.a:     move.b d6,-(a1)
+        rol.l #8,d6
+        dbf d7,.a
+        bra.s .even
+.two:   move.w d6,-(a1)
+        subq.l #2,d2
+.even:  move.l d2,d7
+        lsr.l #2,d7
+        move.w d7,-(a7)
+        lsr.l #2,d7
+        bra.s .in
+.l:     move.l d6,-(a1)
+        move.l d6,-(a1)
+        move.l d6,-(a1)
+        move.l d6,-(a1)
+.in:    subq.l #1,d7
+        bcc.s .l
+        move.w (a7)+,d7
+        and.w #3,d7
+        bra.s .in2
+.l2:    move.l d6,-(a1)
+.in2:   dbf d7,.l2
+        and.w #3,d2
+.few:   tst.l d2
+        beq.s .z
+.b:     move.b d6,-(a1)
+        rol.l #8,d6
+        subq.w #1,d2
+        bne.s .b
+.z:     moveq #0,d2
+        rts
+rt_rep_stosl:
+        movea.l a5,a1
+        suba.l d5,a1
+        move.l d2,d7
+        lsl.l #2,d7
+        add.l d7,d5
+        move.l d2,d7
+        lsr.l #2,d7
+        bra.s .in
+.l:     move.l d0,-(a1)
+        move.l d0,-(a1)
+        move.l d0,-(a1)
+        move.l d0,-(a1)
+.in:    subq.l #1,d7
+        bcc.s .l
+        and.w #3,d2
+        bra.s .in2
+.l2:    move.l d0,-(a1)
+.in2:   dbf d2,.l2
+        moveq #0,d2
+        rts
+rt_rep_stosb_down:
+        DOWN stosb
+        movea.l a5,a1
+        suba.l d5,a1
+        subq.l #1,a1
+        sub.l d2,d5
+        tst.l d2
+        beq.s .z
+.l:     move.b d0,(a1)+
+        subq.l #1,d2
+        bne.s .l
+.z:     rts
+rt_rep_stosl_down:
+        DOWN stosl
+        movea.l a5,a1
+        suba.l d5,a1
+        subq.l #4,a1
+        move.l d2,d7
+        lsl.l #2,d7
+        sub.l d7,d5
+        tst.l d2
+        beq.s .z
+.l:     move.l d0,(a1)+
+        subq.l #1,d2
+        bne.s .l
+.z:     rts
+
+; ---- cmps, scas: the flags are those of the last comparison, and with ecx 0 those of `or ecx, ecx`
+CMPS    macro                           ; size, branch out when
+        STRSRC
+        tst.l d2
+        beq.s .z\@
+.l\@:   subq.l #1,d2
+        move.\1 -(a0),d6
+        cmp.\1 -(a1),d6
+        bne.s .z\@
+        tst.l d2
+        bne.s .l\@
+.z\@:   move.w ccr,d7
+        move.l a5,d4
+        sub.l a0,d4
+        move.l a5,d5
+        sub.l a1,d5
+        move.w d7,ccr
+        rts
+        endm
+rt_repe_cmpsb:  CMPS b
+rt_repe_cmpsw:  CMPS w
+rt_repe_cmpsl:  CMPS l
+
+SCAS    macro                           ; size, the branch that ends it
+        movea.l a5,a1
+        suba.l d5,a1
+        tst.l d2
+        beq.s .z\@
+.l\@:   subq.l #1,d2
+        cmp.\1 -(a1),d0
+        \2.s .z\@
+        tst.l d2
+        bne.s .l\@
+        cmp.\1 (a1),d0
+.z\@:   move.w ccr,d7
+        move.l a5,d5
+        sub.l a1,d5
+        move.w d7,ccr
+        rts
+        endm
+rt_repne_scasb: SCAS b,beq
+rt_repne_scasw: SCAS w,beq
+rt_repne_scasl: SCAS l,beq
+rt_repe_scasb:  SCAS b,bne
+rt_repe_scasw:  SCAS w,bne
+rt_repe_scasl:  SCAS l,bne

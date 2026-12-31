@@ -62,9 +62,12 @@ standard_load:
         bsr     find_resource
         move.l  a0,d0
         beq.s   .none
-        lea     current,a1
+        lea     plain,a1                ; black is behind it
         bsr     palette_load
-        lea     current,a0
+        lea     plain,a0
+        lea     current,a1
+        bsr     palette_copy
+        lea     plain,a0
         lea     dac,a1
         bsr     palette_copy
         moveq   #1,d0
@@ -76,6 +79,7 @@ standard_load:
 film_load:
         movem.l d3-d5/a3-a6,-(sp)
         clr.w   actor_count
+        clr.w   actors_made
         move.l  #"FILM",d0
         bsr     find_resource
         move.l  a0,d0
@@ -110,11 +114,23 @@ film_load:
         bsr     find_resource
         move.l  a0,B_OBJECT(a5)
         beq     .no
+        bsr     turns_note
         bra     .done
 .actor  move.l  a4,a0
-        bsr.s   actor_make
+        bsr     actor_make
         move.l  d0,B_OBJECT(a5)
         beq     .no
+        move.l  made,d1
+        beq.s   .done
+        move.l  d0,a3                   ; an animation looks at it: scene.s
+        bsr     actor_early
+        move.l  made,a0
+        jsr     (a0)
+        tst.w   d0
+        beq.s   .done
+        move.l  a3,a0                   ; and does not want it
+        bsr     actor_remove
+        clr.l   B_OBJECT(a5)
 .done   LEL     12(a4),d0
         add.l   d0,a4
         lea     B_SIZE(a5),a5
@@ -125,73 +141,205 @@ film_load:
 .end    movem.l (sp)+,d3-d5/a3-a6
         rts
 
+; DOS: 0x910A8; record: film.md#load
+; a0 = a new actor: before the first one that does not lie further back.
+actor_insert:
+        movem.l a3-a4,-(sp)
+        lea     order,a1
+        move.w  actor_count,d1
+        lea     (a1,d1.w*4),a4
+        addq.w  #1,actor_count
+        move.w  A_LAYER(a0),d0
+.look   cmp.l   a4,a1
+        beq.s   .here
+        move.l  (a1)+,a3
+        cmp.w   A_LAYER(a3),d0
+        blt.s   .look
+        subq.l  #4,a1
+.here   cmp.l   a4,a1
+        beq.s   .put
+        move.l  -(a4),4(a4)
+        bra.s   .here
+.put    move.l  a0,(a1)
+        movem.l (sp)+,a3-a4
+        rts
+
+; DOS: 0xA5CDC; record: film.md#load
+actor_remove:                           ; a0 = actor
+        lea     order,a1
+        move.w  actor_count,d0
+        subq.w  #1,actor_count
+.look   subq.w  #1,d0
+        cmp.l   (a1)+,a0
+        bne.s   .look
+        bra.s   .next
+.move   move.l  (a1)+,-8(a1)
+.next   dbra    d0,.move
+        rts
+
+; DOS: 0x78580, 0xA8078; record: films.md#a-scene
+; a3 = an actor of an animation, a5 = its block.  Its operations of frame 0 are run
+; as soon as it is made, and again in the first frame: the actors that are made after
+; it find its layer.
+actor_early:
+        move.l  a4,-(sp)
+        move.l  B_AT(a5),a4
+        LE      2(a4),d0
+        cmp.w   #3,d0
+        bne.s   .done
+        tst.w   4(a4)
+        bne.s   .done
+.next   LE      (a4),d0
+        add.w   d0,a4
+        LE      2(a4),d0
+        cmp.w   #2,d0
+        beq.s   .done
+        cmp.w   #3,d0
+        beq.s   .done
+        LE      4(a4),d1
+        cmp.w   #6,d0
+        bne.s   .flag
+        move.w  d1,A_LAYER(a3)
+        st      sort_new
+.flag   cmp.w   #9,d0
+        bne.s   .next
+        move.w  d1,A_FLAG(a3)
+        bra.s   .next
+.done   move.l  (sp)+,a4
+        rts
+
+; Target artefact: an actor with nothing in it, in a0, or 0 if there are too many.
+actor_new:
+        move.w  actors_made,d0
+        cmp.w   #ACTORS_MOST,d0
+        bhs.s   .no
+        addq.w  #1,actors_made
+        move.w  d0,d1
+        mulu.w  #TI_SIZE,d1
+        mulu.w  #A_SIZE,d0
+        lea     actors,a0
+        add.l   d0,a0
+        add.l   #layer_tiles,d1
+        move.l  a0,a1
+        moveq   #A_SIZE/4-1,d0
+.clear  clr.l   (a1)+
+        dbra    d0,.clear
+        move.l  d1,A_TILES(a0)
+        move.w  #WIDTH,A_RIGHT(a0)
+        move.w  #HEIGHT,A_BOTTOM(a0)
+        lea     empty_text,a1
+        move.l  a1,A_NAME(a0)
+        rts
+.no     sub.l   a0,a0
+        rts
+
 ; DOS: 0xA2770, 0x9C0C0, and 0x910A8 for its place; record: film.md#load
 ; a0 = its type and its name of eight letters.  Returns the actor, or 0 if
 ; something is missing or not supported.
 actor_make:
-        movem.l d3-d5/a4-a6,-(sp)
+        movem.l d3-d5/a3-a6,-(sp)
         move.l  a0,a4
-        move.w  actor_count,d0
-        cmp.w   #ACTORS_MOST,d0
-        bhs     .no
-        addq.w  #1,actor_count
-        move.w  d0,d1
-        mulu.w  #A_SIZE,d1
-        lea     actors,a6
-        add.l   d1,a6
-        move.l  a6,a0
-        moveq   #A_SIZE/2-1,d1
-.clear  clr.w   (a0)+
-        dbra    d1,.clear
-        lea     order,a0                ; 0x910A8: a new one before the others
-        lea     (a0,d0.w*4),a1
-        bra.s   .shift
-.move   move.l  -(a1),4(a1)
-.shift  cmp.l   a0,a1
-        bne.s   .move
-        move.l  a6,(a0)
-        move.w  #WIDTH,A_RIGHT(a6)
-        move.w  #HEIGHT,A_BOTTOM(a6)
+        bsr.s   actor_new
+        move.l  a0,d0
+        beq     .no
+        move.l  a0,a6
         move.l  (a4),d0
+        cmp.l   #"CUST",d0              ; whole pictures from another file: stream.s
+        beq     .stream
         lea     4(a4),a0
         move.l  a0,A_NAME(a6)
         bsr     find_resource
-        move.l  a0,d0
+        move.l  a0,A_RESOURCE(a6)
         beq     .no
-        moveq   #0,d4                   ; the most groups of its pictures
-        move.l  picture_free,a1
-        move.l  a1,A_PICTURES(a6)
+        move.l  a0,a3
+        moveq   #1,d5
         cmp.l   #"DELT",(a4)
-        beq.s   .single
+        beq.s   .counted
         cmp.l   #"ANIM",(a4)
         bne     .no
         LE      (a0)+,d5
         move.w  d5,A_COUNT(a6)
-        bra.s   .pictures
-.picture
-        LEL     (a0)+,d1
-        lea     (a0,d1.l),a2
-        move.l  a2,-(sp)
+.counted
+        lea     known,a1                ; its pictures may have been noted for another
+        move.w  known_count,d1
+        bra.s   .search
+.known  cmp.l   (a1)+,a3
+        beq.s   .found
+        addq.l  #4,a1
+.search dbra    d1,.known
+        cmp.w   #KNOWN_MOST,known_count
+        bhs     .no
+        addq.w  #1,known_count
+        move.l  a3,(a1)+
+        move.l  picture_free,(a1)
+        move.l  picture_free,A_PICTURES(a6)
+        move.w  d5,d3
+        bra.s   .note_next
+.note   tst.w   A_COUNT(a6)
+        beq.s   .one
+        addq.l  #4,a0
+.one    move.l  a0,a3
         bsr     picture_note
-        move.l  (sp)+,a0
-        tst.l   d0
         beq     .no
-.pictures
-        dbra    d5,.picture
+        move.l  a3,a0
+        tst.w   A_COUNT(a6)
+        beq.s   .note_next
+        LEL     -4(a0),d1
+        add.l   d1,a0
+.note_next
+        dbra    d3,.note
         bra.s   .noted
-.single bsr     picture_note
-        tst.l   d0
-        beq.s   .no
-.noted  move.l  d4,d0
+.found  move.l  (a1),A_PICTURES(a6)
+.noted  move.l  A_PICTURES(a6),a1       ; the box of all, and the most groups
+        lea     picture_groups-pictures(a1),a2
+        moveq   #0,d4
+        move.l  #$7fff7fff,-(sp)        ; left and top
+        move.l  #$80008000,-(sp)        ; right and bottom
+        bra.s   .box_next
+.box    move.l  (a1)+,a0
+        move.l  (a2)+,d0
+        cmp.l   d0,d4
+        bhs.s   .most
+        move.l  d0,d4
+.most   movem.w (a0),d0-d3
+        cmp.w   #-1,d0                  ; there is nothing in it
+        beq.s   .box_next
+        cmp.w   #-1,d1
+        beq.s   .box_next
+        cmp.w   4(sp),d0
+        bge.s   .left
+        move.w  d0,4(sp)
+.left   cmp.w   6(sp),d1
+        bge.s   .top
+        move.w  d1,6(sp)
+.top    cmp.w   (sp),d2
+        ble.s   .right
+        move.w  d2,(sp)
+.right  cmp.w   2(sp),d3
+        ble.s   .box_next
+        move.w  d3,2(sp)
+.box_next
+        dbra    d5,.box
+        movem.w (sp)+,d0-d3
+        add.w   d2,d0
+        add.w   d3,d1
+        movem.w d0-d1,A_BOXX(a6)
+        tst.l   made                    ; an animation makes other lists
+        bne.s   .insert
+        move.l  d4,d0
         mulu.w  #G_SIZE,d0
         move.l  d0,-(sp)
         GEMDOS  $48,6                   ; Malloc
         move.l  d0,A_CACHE(a6)
         beq.s   .no
+        bra.s   .insert
+.stream move.l  a6,stream_actor
+.insert move.l  a6,a0
+        bsr     actor_insert
         move.l  a6,d0
         bra.s   .end
 .no     moveq   #0,d0
-.end    movem.l (sp)+,d3-d5/a4-a6
+.end    movem.l (sp)+,d3-d5/a3-a6
         rts
 
 ; Target artefact: a film that has been shown, from its beginning again.
@@ -218,31 +366,18 @@ film_copy:
         dbra    d0,.copy
         rts
 
-; Target artefact: note a picture and prepare it, once if it is used twice.
-; a0 = DELT, d4 = the most groups so far; returns 0 if it is not supported.
+; Target artefact: note a picture and prepare it.  a0 = DELT; returns 0 if it is not
+; supported.
 picture_note:
         move.l  picture_free,a1
         cmp.l   #pictures_end,a1
         bhs.s   .no
         move.l  a0,(a1)
-        lea     pictures,a2
-        lea     picture_groups,a1
-.find   cmp.l   (a2)+,a0
-        beq.s   .found
-        addq.l  #4,a1
-        bra.s   .find
-.found  addq.l  #4,picture_free
-        cmp.l   picture_free,a2
-        bne.s   .groups                 ; it was there before
+        addq.l  #4,picture_free
         move.l  a1,-(sp)
         bsr     delt_prepare
         move.l  (sp)+,a1
-        move.l  d0,(a1)
-.groups move.l  (a1),d0
-        cmp.l   d0,d4
-        bhs.s   .yes
-        move.l  d0,d4
-.yes    tst.l   d0
+        move.l  d0,picture_groups-pictures(a1)
         rts
 .no     moveq   #0,d0
         rts
@@ -289,37 +424,50 @@ actor_step:
 ; speed acts from the next frame on; then what becomes of the colours.
 film_step:
         movem.l d3-d5/a3-a6,-(sp)
+        tst.w   frame
+        bne.s   .not_first
+        lea     current,a0              ; 0xA7D88
+        lea     old,a1
+        bsr     palette_copy
+        lea     plain,a0
+        lea     target,a1
+        bsr     palette_copy
+        bra.s   .begin
+.not_first
         tst.w   image_steps
-        bne.s   .running
-        tst.w   colour_type
-        bne.s   .running
+        bne.s   .begin
         lea     current,a0
         lea     target,a1
         bsr     palette_copy
         lea     current,a0
         lea     old,a1
         bsr     palette_copy
-.running
-        sf      target_new
-        lea     blocks,a5
+.begin  lea     blocks,a5
         move.w  film_blocks,d3
         bra     .next
 .block  move.l  B_AT(a5),a4
         move.l  B_OBJECT(a5),a3
         cmp.w   #3,B_KIND(a5)
         bne.s   .time
-        bsr     actor_step
+        move.l  a3,d0                   ; an actor that was not wanted
+        beq.s   .time
+        tst.w   frame
+        beq.s   .time
+        cmp.l   stream_actor,a3
+        bne.s   .step
+        bsr     stream_step
+.step   bsr     actor_step
 .time   LE      2(a4),d0
         cmp.w   #3,d0                   ; a time, or the end
         bne.s   .done
         LE      4(a4),d0
         cmp.w   frame,d0
-        bgt.s   .done
+        bne.s   .done
         addq.l  #6,a4
 .operation
         LE      2(a4),d0
         cmp.w   #3,d0
-        beq.s   .time
+        beq.s   .done
         cmp.w   #2,d0
         beq.s   .done
         bsr.s   operation
@@ -337,10 +485,6 @@ film_step:
         bsr     transition
         bra.s   .end
 .colours
-        tst.b   target_new
-        beq.s   .end
-        tst.w   colour_type
-        bne.s   .end
         lea     old,a0
         lea     target,a1
         move.w  #COLOURS/4-1,d0
@@ -365,6 +509,13 @@ operation:
         beq.s   .palette
         cmp.w   #2,d1
         bne.s   .none                   ; VOIC: no sound yet
+        cmp.w   #17,d0                  ; 17: black and the film's own palette
+        bne.s   .asked
+        lea     plain,a0
+        lea     target,a1
+        bra     palette_copy
+.asked  cmp.w   #18,d0
+        bne.s   .none
         LE      4(a4),d1                ; 18: a transition
         and.w   #255,d1
         move.w  d1,asked_image
@@ -376,17 +527,18 @@ operation:
 .palette                                ; 15: these colours are to come
         move.l  a3,a0
         lea     target,a1
-        st      target_new
         bra     palette_load
-.actor  LE      4(a4),d1
+.actor  move.l  a3,d1
+        beq.s   .none                   ; 0xA5CDC: it was not wanted
+        LE      4(a4),d1
         cmp.w   #14,d0
-        bhs     .none
+        bhi     .none
         move.w  .table(pc,d0.w*2),d2
         jmp     .table(pc,d2.w)
 .table  dc.w    .none-.table,.none-.table,.none-.table,.none-.table
         dc.w    .place-.table,.speed-.table,.layer-.table,.state-.table
         dc.w    .rate-.table,.flag-.table,.second-.table,.clip-.table
-        dc.w    .none-.table,.shown-.table
+        dc.w    .none-.table,.shown-.table,.mirror-.table
 .place  move.w  d1,A_X(a3)
         LE      6(a4),d1
         move.w  d1,A_Y(a3)
@@ -421,6 +573,15 @@ operation:
         move.w  d1,A_RIGHT(a3)
         LE      10(a4),d1
         move.w  d1,A_BOTTOM(a3)
+        rts
+.mirror moveq   #0,d0
+        tst.w   d1
+        beq.s   .down
+        moveq   #1,d0
+.down   tst.w   6(a4)
+        beq.s   .turned
+        addq.w  #2,d0
+.turned move.w  d0,A_MIRROR(a3)
         rts
 .shown  move.w  d1,A_SHOWN(a3)
         rts
@@ -458,8 +619,9 @@ actor_sort:
 ; Returns whether a key ended it.  With `menu_on` the `scene`, the menu or a room,
 ; goes on after its film's last frame until a place is chosen: menu.md#frame.
 film_play:
-        movem.l d3-d4,-(sp)
         clr.w   frame
+        clr.w   image_steps
+        clr.w   colour_type
         move.l  ticks,d0
         sub.l   #FRAME_TICKS,d0
         move.l  d0,frame_mark
@@ -502,43 +664,10 @@ film_play:
         bsr     pace_ready
         endc
         bsr     wait_frame
-        moveq   #0,d3                   ; step
-        moveq   #0,d4                   ; the last one
-        tst.w   image_steps
-        beq.s   .step
-        tst.b   image_inside
-        beq.s   .step
-        move.w  image_steps,d4
-.step   bsr     colour_step
-        tst.w   d0
-        beq.s   .colours
-        bsr     wait_retrace
-        bsr     colours_set
-.colours
-        cmp.w   d4,d3
-        beq.s   .show
-        move.w  image_steps,d0
-        lsr.w   #1,d0
-        cmp.w   image_n,d0
-        bne.s   .shown
-.show   bsr     page_show
-.shown  move.w  image_steps,d0
-        beq.s   .image
-        addq.w  #1,image_n
-        cmp.w   image_n,d0
-        bhs.s   .image
-        clr.w   image_steps
-.image
-        ifd     TAP_ON
-        bsr     tap
-        endc
-        ifd     PACE_ON
-        bsr     pace_shown
-        endc
-        addq.w  #1,d3
-        cmp.w   d4,d3
-        ble.s   .step
+        bsr     film_present
         ifnd    REPLAY
+        tst.b   keys_on                 ; the scene takes them
+        bne.s   .no_key
         move.w  #$b,-(sp)               ; Cconis
         trap    #1
         addq.l  #2,sp
@@ -578,5 +707,47 @@ film_play:
 .done   moveq   #0,d0
         bra.s   .end
 .key    moveq   #1,d0
-.end    movem.l (sp)+,d3-d4
+.end    rts
+
+; DOS: 0x9FDC0; record: film.md#frame
+; The picture that is made and the colours, with the steps of a transition.
+film_present:
+        movem.l d3-d4,-(sp)
+        moveq   #0,d3                   ; step
+        moveq   #0,d4                   ; the last one
+        tst.w   image_steps
+        beq.s   .step
+        tst.b   image_inside
+        beq.s   .step
+        move.w  image_steps,d4
+.step   bsr     colour_step
+        tst.w   d0
+        beq.s   .colours
+        bsr     wait_retrace
+        bsr     colours_set
+.colours
+        cmp.w   d4,d3
+        beq.s   .show
+        move.w  image_steps,d0
+        lsr.w   #1,d0
+        cmp.w   image_n,d0
+        bne.s   .shown
+.show   bsr     page_show
+.shown  move.w  image_steps,d0
+        beq.s   .image
+        addq.w  #1,image_n
+        cmp.w   image_n,d0
+        bhs.s   .image
+        clr.w   image_steps
+.image
+        ifd     TAP_ON
+        bsr     tap
+        endc
+        ifd     PACE_ON
+        bsr     pace_shown
+        endc
+        addq.w  #1,d3
+        cmp.w   d4,d3
+        ble.s   .step
+        movem.l (sp)+,d3-d4
         rts

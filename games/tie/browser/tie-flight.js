@@ -12,7 +12,8 @@
  * frame is left there too.  What only this frame needs is kept in variables.
  *
  *   var flight = new TIEFlight.Flight(memory, data, log);
- *   flight.draw();      // paints the view into the VGA's 64000 bytes at 0xA0000
+ *   flight.draw();      // paints the view into the VGA's 64000 bytes at 0xA0000, or in
+ *                       640 x 480 into 307200 there: work/README.md, translate/record.py
  *   flight.room(ship, a, b);     // the Tech Room's one ship: tie-tech.js
  *
  * log(name, a, b, ...) is called where work/dos_flight.py has its hooks, with

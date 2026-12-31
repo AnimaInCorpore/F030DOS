@@ -27,7 +27,11 @@ tap_close:
 
 tap:
         ifd     ROOM_ON
+        ifd     DESK_ON
+        cmp.l   #desk_scene,scene
+        else
         cmp.l   #room_scene,scene
+        endc
         beq.s   .wanted
         rts
 .wanted
@@ -120,21 +124,24 @@ tap_views:
 
         ifd     LIVE_ON
 ; The mouse packets of this frame, handed to TOS's mouse vector as its keyboard
-; interrupt does it; then an Escape key into TOS's buffer.  LIVE.RAW has six
-; bytes for each: menu and frame, $F8 and the buttons (0: Escape), x, y, 0.
+; interrupt does it; and keys into TOS's buffer.  LIVE.RAW has six bytes for each:
+; menu and frame, $F8 and the buttons (0: a key), x (or the key), y, 0.  In the
+; registration it is not the frame but how often it has taken its input.
 live_send:
         movem.l d3/a3,-(sp)
+        addq.w  #1,live_taken
         tst.w   frame
         bne.s   .again
+        clr.w   live_taken
         addq.w  #1,live_menu
 .again  move.l  live,a3
         cmp.l   live+4,a3
-        bhs.s   .done
+        bhs     .done
         move.w  live_menu,d0
         lsl.w   #8,d0
-        add.w   frame,d0
+        add.w   live_taken,d0
         cmp.w   (a3),d0
-        bne.s   .done
+        bne     .done
         addq.l  #6,live
         tst.b   2(a3)
         beq.s   .key
@@ -156,8 +163,12 @@ live_send:
         blo.s   .room
         moveq   #0,d0
 .room   move.l  (a0),a1
-        move.l  #$0001001b,(a1,d0.w)
+        moveq   #0,d1
+        move.b  3(a3),d1
+        bset    #16,d1                  ; a scan code, which nobody looks at
+        move.l  d1,(a1,d0.w)
         move.w  d0,8(a0)
+        bra     .again
 .done   movem.l (sp)+,d3/a3
         rts
         endc

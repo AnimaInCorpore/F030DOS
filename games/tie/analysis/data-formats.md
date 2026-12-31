@@ -81,11 +81,12 @@ Header `ff ff 16 00 0d 00 03 00 00 00 02 00 00 01 …` + **plain English briefin
 Open: field-by-field header semantics; record structure after the text; `H*`/`TRAIN`
 variants.
 
-### `.WRK` cutscene audio — `ASTREAM/` (A.WRK, SCENE*.WRK, OS1-V3.WRK …)
-5-byte header `00 00 00 00 00`; then nibble data dominated by `2a 00 2a 00` /
-`15 15 15` (IMA-ADPCM-like silence patterns). Scope: header verified on A.WRK + others.
-Open: codec params (IMA-ADPCM variant? channels? sample rate?), header fields, IMUSE
-integration. Note: duplicate files differ only `-` vs `_` (`OS1-V3.WRK` / `OS1_V3.WRK`,
+### `.WRK` streams of whole pictures — `ASTREAM/` (SCENE*.WRK, OS1-V3.WRK …) — **RESOLVED 2026-12-30** (`A.WRK`: TBD)
+u16 2, u16 number of pictures, 12 bytes; then for each picture a u32 length and 40 × 25 blocks of 8 × 8 pixels in terms of the picture before
+([functions/films.md](functions/films.md#streams)). Invariants on all 25 files, 3,746 pictures: every block ends inside its picture, the last picture at the file's end, no block looks over the
+edge; the 13 files that films play give the pictures of DOS. `A.WRK` has another header and no pictures; the CD check looks for it.
+Corrected 2026-12-30, the old reading was from the look of the bytes: ~~"cutscene audio … 5-byte header `00 00 00 00 00`; then nibble data dominated by `2a 00 2a 00` /
+`15 15 15` (IMA-ADPCM-like silence patterns)"~~. Note: duplicate files differ only `-` vs `_` (`OS1-V3.WRK` / `OS1_V3.WRK`,
 byte-identical sizes) — the game probably matches one naming style.
 
 ### ~~`.GMD` — MIDI container~~ → **RESOLVED 2026-08-22 with `GMID`**, see `LFD.md` §6
@@ -113,10 +114,16 @@ Open: glyph packing (rows-per-glyph, char range, the `64` variant difference).
 `ICONSBLU.FLC` starts `22 59 00 00 12 af b0 00 …`). Plan: try ffmpeg FLI decode, then
 hand-decode (todo P2.6).
 
-### `.TFR` high scores — `NEWACE7/10`, `TOPACE7/10` (3,856 B each)
-Mostly zeroed; head `00 00 00 01`. Cross-ref: 32-bit string pool has `.TFR` /
-`__temp__.tfr` (img+0x0BACE4) and embedded `newtarm`/`tietext0` filenames
-(`uncovered_v2.txt`) — read the TFR handler in the image to pin the layout.
+### `.TFR` pilots — `NEWACE7/10`, `TOPACE7/10` (3,856 B each) — PARTIALLY RESOLVED 2026-12-30
+A pilot: his record of 0x788 bytes, twice. Fate, rank, level and score are read, and twelve bytes that a new record sets to 2;
+offsets, functions and evidence in [functions/register.md](functions/register.md#record). The registration makes, lists and deletes these files.
+Checked on all four: `NEWACE7` and `NEWACE10` begin `00 00 00 01 00 00 00 00`, an active pilot of rank 0 and level 1 without a score; `TOPACE7`
+`00 00 05 01 40 42 0f 00`, rank 5 and 1,000,000 points; `TOPACE10` `00 00 05 01 00 6a 18 00`, rank 5 and 1,600,000.
+Corrected 2026-12-30, the old reading was from the names alone: ~~"`.TFR` high scores … Mostly zeroed; head `00 00 00 01`"~~.
+
+### `.RPY` / `.SPL` / `.CLP` films of flights — IDENTIFIED 2026-12-31
+None is on the CD. The flight recorder writes `start.rpy`, `savegame.rpy` and `input.spl` while its camera runs, and `NAME.clp` when a film is saved
+([functions/recorder.md](functions/recorder.md)). What they hold is TBD.
 
 ### `.LBM` — `HRESICON.LBM`
 Presumed standard Amiga LBM; **unverified**. Check chunk layout (`BMHD`) before assuming.

@@ -1,0 +1,247 @@
+# The whole game on the Falcon: Z_TIE__.EXE translated
+
+Written 2026-12-31. DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE` (1,031,495 bytes, `analysis/ztie.md`). All addresses
+are link addresses as `work/lin.py` shows them; in memory the program lies 0x100000 higher.
+
+**What it is.** The program's 32-bit code is translated to MC68030 code by `translate/`, function by function and
+instruction by instruction. DOS, its extender, BIOS, VGA, timer, keyboard, mouse and the sound driver are replaced by a
+layer written for the Falcon. The flight's view is drawn by the 68030 and the DSP together
+(`src/target/falcon/film/flight.s`, `flight.asm`). It is the original's logic, not a rewrite of it.
+
+**It departs from METHOD.md §4.3a:** there is no semantic JavaScript reference and no function record for the
+translated code. In their place the original program itself runs beside the translation and every write of the two is
+compared ([the proof](#proof)). So this route shows that the program behaves as in DOS, not that anybody has understood
+each function. What is written by hand has its records: `functions/flight.md` and the files under
+`src/target/falcon/film/`.
+
+**Status: PARTIALLY RESOLVED. The game runs from the logos to the end in Hatari**: registration, all rooms, training,
+combat chamber and battles with briefing, flight and debriefing, the pilot's panel, saving, leaving to the desktop.
+The flight is in 640×480 or 320×200, as the player's option says; the game comes with 640×480. It is silent. It has not run on a real Falcon. It needs a Falcon with 14 MB: the program asks its extender for two
+blocks of 4 MB, as on a PC with 8 MB.
+
+```text
+python translate/falcon.py play             build it from the player's files and start it in Hatari
+python translate/storm.py all 10 60         ten random players, the translation beside the original
+python translate/states.py                  players led through every room, talk and film, a tour of duty, the flight recorder
+python translate/states.py missions         every mission of the game, flown at random
+python translate/states.py left             which functions no player has run
+python translate/blocks.py 60000 4000       every block of the code beside the original's from the same random state
+python translate/blocks.py errors 2000      and whether that sees an error
+python translate/picture.py all 20 1        random flights on the Falcon, every pixel beside the original's
+python translate/frames.py all 8            random flights on the Falcon, all memory beside the original's one picture later
+python translate/leaf.py 3000               what is written by hand to be faster, beside the original with random input
+python translate/handover.py all 60         does the game notice that the view is another one
+python translate/seam.py 0x56574 all 60     who reads what the drawing of a picture leaves
+python translate/tour.py                    the same keys on the Falcon and on the PC, the pictures of the rooms
+python translate/tour.py mission leave      a whole mission, saving, the way out; the pilots' files
+python translate/tour.py resolution         the option for the flight's picture, switched there and back with a flight after each
+python translate/cost.py b1m3bm 19 6        where a picture's time goes
+```
+
+With `BIG=1` in the environment the checks fly in 640×480, with `MONITOR=vga` on a VGA monitor instead of an RGB one. `WHAT=desk` has `picture.py` look at the
+flight recorder's desk, `WHAT=pages` at the map, the views and pages behind the flight's keys.
+
+Nothing that `translate/` makes may be committed or published: `tie.s`, `falcon.s` and `TIEF030.DAT` are derived from
+the player's `Z_TIE__.EXE`.
+
+[Translation](#translation) · [By hand](#by-hand) · [Falcon](#falcon) · [View](#view) · [640×480](#resolution) · [Proof](#proof) ·
+[Differences](#differences) · [Speed](#speed) · [Unproven](#unproven)
+
+## Translation
+
+| File | |
+|---|---|
+| `flow.py` | follows the code from the entry, the load module's fixups and the switch tables: 2,190 functions, 182,561 instructions; changes seven numbers in them ([640×480](#resolution)) |
+| `emit.py` | the 68030 source; a register's known value, the addresses in a0–a3 and the flags that are still read are followed through each block |
+| `times.py` | multiplications by a constant as shifts and additions; it tries its own sequences against random numbers |
+| `natives.py` | which functions are written by hand, wrapped, or watched for what they paint; one [error of the original](functions/recorder.md#goals-without-goals) that is mended |
+| `build.py`, `falcon.py` | source and program for the lockstep, and for the Falcon |
+
+**Memory is reversed.** The PC's byte at linear address L is the host's byte at TOP − 1 − L. A word or long then has the
+68030's byte order at TOP − 2 − L or TOP − 4 − L, so no access swaps bytes. Pointers, structures, files and overlapping
+copies stay as they are on the PC. Flat 32-bit code has one address space, so one base register is enough; the
+16-bit games of this repository need one for each segment.
+
+**Registers:** d0–d6 are eax ebx ecx edx esi edi ebp. a5 is TOP, a4 the middle of the busiest 64 KB of the data, so that
+`d16(a4)` reaches 44 % of all fixed addresses; a6 is the program's stack, which grows upwards here; a7 the 68030's own
+stack with the return addresses. Where DOS has a return address there is a hole of four bytes. d7 and a0–a3 are free.
+
+**Flags** come from the 68030 where they agree and are made only where they are read. An instruction whose flags are
+read later is moved there if nothing between them minds. `int`, `in` and `out` are never moved: they act outside of what
+the translator sees.
+
+**Walks through tables.** The game looks through its 120 objects, 64 shots and 32 ships again and again, about 26 times
+in a picture; most entries are empty. The compiled loop multiplies the index by 88 and compares one byte. `emit.py`
+knows this shape (51 loops) and passes over a run of empty entries with a pointer, leaving counters and registers as
+the original has them at the next entry. 105 cycles an entry became 17.
+
+**Data in the code:** 47 bytes that the program reads through `cs:`; `flow.py` puts them among the data.
+
+## By hand
+
+46 functions that speak to DOS or the hardware, or start and end the C library, are not translated. In the lockstep the
+reference runs them; on the Falcon most of them are translated after all and their `int 21h`, `in` and `out` call the
+layer below. Every hand-written routine names its DOS address where it is defined.
+
+`rt/strings.s` has the repeated string instructions. They go element by element, so overlapping copies come out as on
+the PC.
+
+Three functions are written by hand only to be faster; each has to leave what the original leaves:
+
+| DOS | `rt/falcon/` | Difference |
+|---|---|---|
+| `0x4C168`: the nearest of a palette's colours, by the sum of three squares; of equal ones the first | `load.s`: squares from a table, a colour is given up as soon as a part of its sum is too much | none in the result (`leaf.py`) |
+| `0x23E44`: reads a file in pieces of 64 bytes | `load.s`: in one piece | the file's pointer and the memory are the same; DOS is called less often |
+| `0x8FA8C`: `memmove` | `vga.s`: 16 bytes at a time | none (`leaf.py`) |
+
+Loading a mission takes about 10 s less with the first two.
+
+## Falcon
+
+| File | Replaces |
+|---|---|
+| `rt/falcon/loader.s` | the program that is started: memory, the translated program and the PC's memory as it is at `main()`, from `TIEF030.DAT` |
+| `rt/falcon/host.s` | interrupts, timer (`0x8D220`, `0x8D2BC`, `0x8D520`), keyboard, mouse INT 33h, the sound driver |
+| `rt/falcon/dos.s` | INT 21h by way of GEMDOS, the extender's INT 31h, INT 2Fh and the CD drive's answers |
+| `rt/falcon/vga.s`, `page.s` | the VGA and its VESA mode 101h: 320×200 and 640×480 with 256 colours; `page.s` is there once for each size |
+| `rt/falcon/load.s` | two slow functions of the loading, [by hand](#by-hand) |
+| `rt/falcon/view.s` | the flight's view `0x56B3D` to `0x57114`, in Falcon planes |
+| `rt/falcon/test.s`, `check.s` | only with TEST and CHECK: keys and mouse from a file, pictures and a log for Hatari; whether the notes about each page are right |
+
+**Memory:** 10.3 MB for the PC, 1.1 MB in front of it for the view, 0.9 MB for three pages of 640×480. Without room for those the
+flight is in 320×200, whatever the option says; with less than 12 MB free the program says so and ends.
+
+**Picture.** The program draws into its own page, a byte a pixel. Outside of the flight each vertical blank compares it
+with what is shown and turns what differs into eight planes, 16 pixels at a time.
+
+**Drives.** C: is the folder that the program was started from, with `TIECD` and `TIE.CD` as on the PC. D: is the CD: the
+first of the program's folder, its folder `CD` and the roots of all drives that has `ASTREAM\A.WRK`. The game's own CD
+check runs and is satisfied by the files.
+
+**Time.** The program's own timer runs at 250 a second from Timer A; the VGA's 70.09 retraces a second are counted out of
+it, because the game waits for them.
+
+**The sound driver** (`IMUSE.EXE`) is a program of its own that DOS loads. In its place a model answers as the driver does when
+`IMUSE.INI` names no card: music plays, without a sound, until it is stopped or followed by another piece; effects and speech never do.
+The original's answers were logged, and the model gives the same ones. Corrected 2026-12-31: asked whether number 0 plays, it
+said yes (0 is an empty place in its list), and the cockpit's effects then waited in the queue at `0xDED5C` (`frames.py`).
+
+## View
+
+`0x56574` draws a picture of the flight. Its camera is the translated original; at `0x6258C` the Falcon's own view
+takes over: `film/flight.s` and `flight.asm` with the same rules, tested pixel by pixel against 1,315 recorded pictures
+(`functions/flight.md`, `dsp-3d.md`). Here its data come from reversed memory.
+
+- **Three pages.** The view is drawn into planes on the page that is not shown, only where the cockpit does not cover it.
+- **What else is painted** (cockpit, sight, texts, instruments, target display) comes from the translated original, a
+  byte a pixel. While the native view is on, the program's page holds the colour 0xF0 wherever the view is; the program
+  never uses that colour itself. The painters are nine functions, found by watching the original
+  (`seam.py`); each notes in `marks` which 16 pixels it touched.
+- What belongs to the cockpit goes onto all three pages; what lies in front of the view only onto the last one.
+- **A picture without instruments** (the map, the [recorder's desk](functions/recorder.md)) is shown as soon as `0x56574` is done: nothing else tells that it is complete.
+- **Windows** of any size work whose left edge is a multiple of 16; that is all of the game's (the view of the rear in the
+  Assault Gunboat's cockpit is one).
+- The translated original draws instead, into the program's page, when there is no DSP, in hyperspace (`[EB75D]`),
+  and while `[EB29C]` is set.
+- **The rest of the game sees** little of the drawing: its places and flags are listed in `handover.py`, and
+  the view writes those too. One of them is `[EB71C]`, the clock's steps since the last tick (~~a counter of random numbers~~, corrected
+  2026-12-31). What it must *not* write shows as well: DOS's arctangent `0x5C3B4` leaves the length `[EC1BC]` alone, only `0x5C0BC` sets it.
+
+Found with it, about the original:
+
+- `0x2E870` empties the buffer in which turned pictures are kept when a new window opens. A view that keeps its own buffer
+  must do the same, or pixels of explosions of the old window appear beside planets in the new one.
+- The star at the window's first pixel is never put out again, but only in windows that begin at 0,0: the star function
+  adds the window's place first.
+
+## Resolution
+
+**RESOLVED for the reference PC and the Falcon in Hatari.** The CD's version has a second set of cockpits and pictures (`CP640`, `RES640`) and draws
+the flight in 640×480 with 256 colours if the player wants it. `FOPTION.CFG` (26 bytes) has the option in its long at offset 22: 0 for
+320×200, 1 for 640×480; `0x6659A` reads it, the pilot's panel writes it (`0x82E50`). The file that comes with the game says **1**, and the port leaves
+that as it is. Rooms, films and briefings are in 320×200 either way.
+
+**In DOS** the program sets VESA mode 101h (`0x56048`), asks for lines of 1,024 bytes and draws through a window of 64 KB at A0000. Both numbers are
+variables: `[EB150]` is the length of a line, `[CD170]` that of a bank.
+
+**Here** `flow.py` (`LINEAR`) puts 640 and 0x4B000 there, and changes three comparisons that ask whether a letter reaches into the next bank. Then there is one
+bank, and it is the whole picture: plain memory from A0000 on. No other instruction is touched. The original does the same with these seven numbers changed: the lockstep and
+the recordings compare with that.
+
+- **One difference comes with it.** The star function counts banks as lines × bytes / bank and drops the rest: with 64 KB these are seven, so DOS has no stars from line 448 on, and the
+  view goes down to 455. Here they are there.
+- **One source, two programs.** `page.s`, `view.s`, `check.s` and the view (`flight.s`, `space.s`, `sprites.s`, `fview.s`, `fvars.s`, `flight.asm`) are assembled twice, with `WIDTH` and `HEIGHT`. The
+  names of the second get `big_` in front, what the rest calls becomes an entry that asks `big`. Their variables lie at the same addresses: only one of them runs at a
+  time.
+- **The painters** (`natives.py`, `MARK`) find the note of a byte's 16 pixels with 16-bit arithmetic, which 64,000 bytes allow and 307,200 do not. `falcon.py`, `marked_twice()`, makes
+  second copies with 32 bits, and asserts that each note has been found. One painter is used in 640×480 only, `0x4C994` (instruments).
+- **Display.** RGB: 640×480 interlaced, VGA: 60 Hz. The Videl then takes about 17 or 42 % of the bus. A picture appears at a vertical blank when it is complete, in both sizes.
+
+Errors that only this size showed: `bfset (a0){d0:d1}` with d1 = 0 sets 32 bits, not none (an outline's empty line, `sprites.s`); `memmove` copied one byte too many below 20 bytes; a file read of 0 bytes was
+mirrored as 64 KB; the painter `0x4C994` left no notes.
+
+## Proof
+
+| | |
+|---|---|
+| **Lockstep** (`lock.py`, `play.py`, `storm.py`) | The unchanged program runs on a small PC (`pc/cpu.c`, `hw.c`), the translation on a 68030 core (Musashi), both from one function entry to the next. There the order must be the same, all registers, the stack pointer and every byte that either side wrote. Random players: rooms, flights in both sizes, every key. Longest run: 14 players, 124,743,559 entries, no difference. Last run: 8 players, 53,644,748 entries, no difference |
+| **Led players** (`states.py`) | The same lockstep with players who know the way: every room, all states with films and talks, a tour of duty, the pilots' register, the flight recorder's desk and camera, and 105 missions flown at random. No difference; one of the 105, the training, ends at the [original's own crash](functions/recorder.md#goals-without-goals). With the random players 1,951 of the 2,190 functions have been run |
+| **Block by block** (`blocks.py`, `pc/blocks.h`) | What no player meets. Between two blocks the translation owes the PC every register, the stack pointer and the flags that are still read, so a run may begin at any label, with any registers, flags and stack, in the memory of a flight, in which bytes that the block reads or writes are others each time. Both sides go from label to label; a call comes back at once, with anything in the registers. 73 million runs, 813 million comparisons, no difference in any of the 16,658 blocks; 181,068 of the 182,561 instructions (99.2 %) are in it. The rest is behind comparisons with a number that chance does not meet. *Does it see an error?* Of 2,002 single bits turned in the translated code it noticed 1,928; nearly all of the other 74 change nothing (a bit that the 68030 does not look at, a byte that is loaded next, `asr` for `lsr` before a byte is taken), some need one certain number |
+| **Pictures in flight** (`picture.py`) | The Falcon build flies in Hatari with random keys and mouse. For some pictures its memory is taken before the drawing; the original then draws the same picture from that memory on the reference PC, and all pixels are compared. The finished program, 12 missions in both sizes: the view 129 pictures, the recorder's desk 168, map, views and pages behind the keys 206; no difference. Before that some 1,300 more |
+| **The logic in flight** (`frames.py`) | The same flights; all 10,813,440 bytes of the PC's memory are taken where one picture begins and where the next one does. The original goes on from the first on the reference PC, with the time that the Falcon took, and has to arrive at the second. This has everything in it that is written by hand. The finished program, 12 missions in both sizes: 180 steps from one picture to the next, no difference; before that 262 more. It finds what no picture shows: last a byte that `flight.s` set to 1 where DOS has 0x40 (`0xD4055`, only ever compared with 0) |
+| **By hand** (`leaf.py`) | `0x4C168`, `0x8FA8C` and the copies between memory and page, each beside the original with random input: 9,000 rounds, no difference |
+| **The rest of the game** (`handover.py`) | Two reference PCs fly the same mission; on the second everything that the original's drawing wrote is put back, but for what the Falcon's view writes too. The memory at each picture's begin must be the same, but for the two lists of the last picture's stars (`0xDC7E4`, `0xDD3E4`), which `view.s` fills itself when the original needs them: 13 missions |
+| **Who paints** (`seam.py`) | 12 missions of 60 s each: every writer to the VGA in flight is one that the view knows |
+| **Every page** (`picture.py`, CHECK) | Three pages, and notes for each about what the view and the painters left there. After each picture the page is compared with its notes: no group of 16 pixels without one, in all runs since |
+| **Rooms** (`tour.py`) | The same keys on the Falcon and on the PC. What Hatari shows is the program's page, pixel for pixel, but for what changes between the moment of the picture and that of the memory (a door that moves, the line of messages: 10 of 115 pictures); what stands still is as on the PC. 13 tours, one of them switches the resolution there and back |
+| **Files** (`tour.py mission leave`) | A new pilot flies a mission and leaves: the pilot's file and `FOPTION.CFG` have the same bytes as on the PC, in both sizes |
+
+`frames.py` leaves out, and says why: the display, the sound driver's and the interrupts' counters, return addresses (they are on the 68030's own stack), and two places where the original
+stores what lay on its stack before and never looks at it: the bytes behind a message's text (`0x330CC`) and the counter `+0xD7` of a weapon that does not fire (`0x37B25`; `0x2D5AF`
+asks `+0xD5` first).
+
+`picture.py` found two errors that 1,315 recorded pictures had not: the buffer above, and `bfset (a3){d0:1}`, whose
+offset is all 32 bits of d0. A recording shows one picture at a time; a flight also has what the last one left.
+
+## Differences
+
+| | DOS | Here |
+|---|---|---|
+| Sound | music, effects, speech | none (the owner's decision for the first version); everything waits as long as in DOS |
+| Resolution in flight | 320×200 or 640×480, an option | the same (~~320×200; the option has no effect yet~~, 2026-12-31); 320×200 where there is no memory for more |
+| Stars in 640×480 | none below line 447 | down to the view's last line, 455 ([640×480](#resolution)) |
+| Joystick | two axes, calibration | none; mouse and keyboard |
+| Down, then up on the goals of a flight without goals | [a crash](functions/recorder.md#goals-without-goals) | the empty page stands still |
+| Colours | 6 bits | the same 6 bits; the Falcon's palette takes them exactly |
+| Pictures a second | 70 on a fast PC | [below](#speed); the game's own clock compensates, as it does on a slow PC |
+| Order inside a picture | the cockpit's holes are painted from the top | a page appears when it is complete |
+| Where [EB75D] or [EB29C] is set, or no DSP | | the original's code draws, slower |
+
+## Speed
+
+Emulated: patched Hatari `c01bdebf…`, TOS 4.02, cycle-exact 68030 at 16 MHz and DSP at 32 MHz. No real Falcon has been measured.
+
+A picture in flight takes its own time, then the game's logic runs once for the time that has passed. The view alone, over all
+recordings: 320×200 median 70 ms, mean 90 ms; 640×480 median 93 ms, mean 174 ms, 95 % below 517 ms. Mission b1m3bm, eight ships in sight,
+RGB monitor, 2026-12-31:
+
+| ms a picture | 320×200 | 640×480 |
+|---|---:|---:|
+| everything translated, before the native view | 728 | 1,501 |
+| with the view of `flight.s` | 177 | |
+| and with `times.py`, the walks through tables and what followed | **159** | **226** |
+| the same on a VGA monitor | 180 | 304 |
+
+So this scene has about 6 pictures a second in 320×200 and 4 in 640×480. In 640×480 the view takes 70 ms, the instruments 29, bringing what was painted onto the planes 19, stars and lines 18 to 25; the
+game's logic about 100 in both sizes. The logic is 134,600 PC instructions a picture, about 11 cycles each; no function has more than 6 % of it, and most of
+the cycles fetch instructions from ST RAM. So the next step there is not a better translation but fewer instructions.
+
+## Unproven
+
+- 239 of the 2,190 functions, 7 % of the instructions, no player has run. 143 of them nothing calls, or only others of these; among the rest are the end of a level of the training (`0x2AC74`) and parts of the C library. They are proven block by block only,
+  which says that each does what the original's does, not that the layer below them (`rt/falcon/`) has all they would want from it. (~~About 550 functions, and the states 182, 183, 190 and 275~~, 2026-12-31.)
+- 1,493 instructions that no run of `blocks.py` reached, unless a player did.
+- Real hardware: everything above is Hatari's.
+- The order in which interrupts fall between instructions: in the lockstep they come at function entries only.
+- 640×480 on a real monitor: interlaced on RGB, a third of the bus gone on VGA.
+- `[EB75D]` and `[EB29C]` views have been compared in the lockstep, not as pictures from the Falcon.

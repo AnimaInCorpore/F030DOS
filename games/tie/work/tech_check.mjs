@@ -43,7 +43,7 @@ for (const name of process.argv[2] ? [process.argv[2]] : ["tech", "ships"]) {
   const data = inflateSync(readFileSync(join(root, `build/dos/capture/${name}.bin`)));
   const before = { screen: data.subarray(0, 64000), colours: data.subarray(64000, SIZE) };
   const input = new Map(index.map(r => [r.frame, { x: r.taken[0], y: r.taken[1], button: r.buttons !== 0 }]));
-  const room = new globalThis.TIETech.Room(open, true, before, f => input.get(f) ?? input.get(0));
+  const room = new globalThis.TIETech.Room(open, before, f => input.get(f) ?? input.get(0));
   const seen = new Set();
   let n = 0, bad = 0;
   for (const p of room.play()) {

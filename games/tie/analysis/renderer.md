@@ -157,4 +157,5 @@ space". They are, for each mesh. The scan had missed them because of the `0x7Fxx
 - ~~`0x1BBF4`; the use of the shift; the marks; moving parts; `0x5A050` for objects from 0x5000 on.~~ **RESOLVED 2026-12-30**,
   [functions/flight.md](functions/flight.md). What is left is listed there under Unproven.
 - ~~How many objects, faces and pixels a real frame has; the timer's rate in flight~~ **RESOLVED 2026-12-30**, [In flight](#in-flight).
-- 640×480 was not recorded, nor were the views other than the cockpit's front and the one from outside.
+- ~~640×480 was not recorded~~ It is, 2026-12-31: 313 pictures of 12 missions on the reference PC (`translate/record.py`), and the JavaScript and the Falcon agree with them. Views other than the cockpit's front and the one from outside
+  are compared in random flights (`translate/picture.py`).

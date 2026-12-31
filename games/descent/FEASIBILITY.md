@@ -2,6 +2,13 @@
 
 ## Verdict
 
+**Faster way found (2026-12-30):** if the DSP draws the pixels itself and the 68030 only
+feeds it, level 1 comes to about **7.8 pictures a second at 256x200 with its logic and
+moving light, at the original's light on every pixel.** The renderer is built and
+measured, the logic's time is fitted in by calculation; see "The DSP draws". Level 1 can be
+flown through with it, without robots, shots and sound ("Flying it"). The rest of this
+verdict is about the first design, in which the 68030 draws.
+
 It can run, but **renderer and game logic together just miss the 5 pictures a second the
 original needs,** at 256x200 in level 1, and reach them only in a very small picture;
 drawing robots and weapons, and sound, still come on top. As released, the logic takes
@@ -32,12 +39,149 @@ For the later levels it is the logic that has to become faster: 5 pictures a sec
 256x200 leave it 64 to 68 ms. Its time is now spread over many functions (see "Game
 logic").
 
-The figures are measured in cycle-exact Hatari: the renderer with a level 1
+These figures are measured in cycle-exact Hatari: the renderer with a level 1
 fly-through and the way of a played game, the logic with the original's code playing
 five levels. Nothing has run on a physical Falcon. The DMA figures lean harder on the
 emulator than the host port ones (see "DMA against the host port").
 
+## The DSP draws
+
+In the first design the 68030 copies every texel at 23 to 25 clocks a pixel, close to its
+limit, and has no time left for the logic. Here the work is divided the other way:
+
+- **The DSP** walks through the cells, transforms, clips and sorts, then paints the picture
+  row by row, texture and light included. The textures in view lie in its own memory, with
+  as few bits a texel as their colours need.
+- **SSI and record DMA** carry finished rows straight into the hidden screen page.
+- **The 68030** sends cells, camera and new textures, about 2 ms a picture, and flips the
+  pages. The rest of the picture time is free for the game.
+
+Measured with a prototype in Hatari `bb1c5b80` (16 MHz, 14 MB, RGB, cycle-exact, Videl
+contention), 256x200, 300 pictures each: the played flights of "Moving light" with all
+their light, and the calm way. The renderer alone:
+
+| | 68030 draws, light on every pixel | DSP draws, light on every pixel | 95 of 100 below | Slowest |
+|---|---:|---:|---:|---:|
+| Played, 1st part | 193 ms | **124 ms** | 142 ms | 158 ms |
+| Played, 2nd part | 198 ms | **127 ms** | 161 ms | 174 ms |
+| Played, 3rd part | 205 ms | **129 ms** | 173 ms | 233 ms |
+| Played, 4th part | 202 ms | **129 ms** | 154 ms | 185 ms |
+| Calm way | 204 ms | **139 ms** | 196 ms | 209 ms |
+
+The first design's fastest loop, shaded textures in pairs with light every 16 pixels, takes
+139 ms on the played flights. So the new renderer is only 9 % faster than that by
+itself, with better light. The real gain is that the logic can run at the same time.
+
+**Room for the logic.** While the DSP draws, a loop that does nothing but read memory gets
+through as much as in 113 ms without the DMA; the DMA takes about 12 ms a picture from it.
+Below, each step's measured logic and light are set against the spare time of its
+picture, and what does not fit is added. Levels 7 to 24 are rougher: their own logic, 7 ms
+for the light, but level 1's pictures. The logic itself has not run beside the picture. A
+stand-in has: the memory loop, for as long as each step's logic and light took. Over about 450
+pictures of each played flight that gave 127, 128, 130 and 129 ms a picture.
+
+| 256x200 | Logic and light | Average | 95 of 100 below | Over 200 ms | First design |
+|---|---:|---:|---:|---:|---:|
+| Level 1 | 67 ms | **129 ms, 7.8 fps** | 159 ms | 0.5 % | 206 ms, 4.85 fps |
+| Level 15 | 94 ms | 131 ms, 7.6 fps | 174 ms | 1 % | |
+| Level 7 | 126 ms | 148 ms, 6.8 fps | 232 ms | 13 % | |
+| Level 24 | 133 ms | 156 ms, 6.4 fps | 258 ms | 18 % | |
+| Level 9 | 170 ms | 185 ms, 5.4 fps | 312 ms | 28 % | |
+
+**Picture quality.** Light is taken at every pixel from the game's 34 levels, perspective
+is exact every 16 pixels, as in the first design. Against the floating-point reference:
+
+| 70 pictures of all five flights | Pixels that differ | Clearly (by more than 32 of 256) |
+|---|---:|---:|
+| 68030 draws, light on every pixel | 13.7 % | 0.91 % |
+| DSP draws | **11.7 %** | 0.94 % |
+
+Over 295 pictures, every fifth, it is 11.1 % and 0.88 %, and no pixel is left undrawn. No 8x8
+block's average is off by more than 45 of 256; the ones above 24 (71 of 236,000)
+that I looked at lie on near walls seen at a flat angle, where 16 pixels are too long for
+perspective. The first
+picture of a run is one pixel to the right and not counted, see below.
+
+**What limits it now.** The serial port needs 2 us a pixel, 102 ms a picture, and stands
+still during most of the geometry, about 10 ms. So this design cannot get below about 112 ms
+at 256x200. Of the DSP's 126 ms (1st played part) the texel addresses take about 40, the
+pixels 19, setting up rows of faces 19, light 11, watching the ring and waiting 12, the send
+interrupt 10, geometry and the rest 15. Going lower would need part of the pixels over
+the host port, about 17 clocks each for the 68030 (estimate). 256x240 is not built; there the
+serial port alone needs 123 ms.
+
+**Instead: the DSP writes 68030 code,** and the 68030 only runs it (worked out, not built). A
+pixel is then a move with its texel's offset, two words at least. Over the serial port that
+is 204 ms a picture, twice the pixels themselves. The 68030 would also fetch both words from
+ST-RAM, uncached, besides reading the texel and writing the pixel: four accesses a pixel. The DSP
+would save little, as it needs about 40 ms for the texel addresses either way.
+Code with loops is short enough to send and to run from the cache, but that is nearly the
+first design: its DSP already sends steps and jumps for cached loops, which take 23 to 25
+clocks a pixel. New loops would also have to be fetched into the cache each time.
+
+**What the prototype does not have or show:**
+
+- **The DMA into the screen on a real Falcon.** No Falcon has run this route; here everything
+  depends on it, 100 KB a picture instead of 56. The DSP's own speed should be the same there.
+- **Robots, shots and everything else that moves, the status bar, see-through and animated
+  textures.** Drawing robots is more work for the DSP and lengthens the picture directly.
+- **Fuller views.** Its tables hold the fullest of the 1,500 pictures: 100 faces, 40 of
+  them on one row, 130 vertices, with room for 18 textures. The disc has views with 112 faces, 180
+  vertices and 19 textures. In this version faces would be missing there; the one to fly (below)
+  leaves them black.
+- **Loose ends:** the last 32 words flushed out of the serial port land in the status bar's
+  first row; the very first picture starts with an old word and is shifted by one pixel; a
+  part of the DSP memory TOS needs for loading programs is overwritten.
+
+The first thing to settle is the DMA route on a real Falcon. If it fails, what is left is the
+first design with its spans over the host port: 215 to 239 ms a picture on the calm way,
+without the logic.
+
+### Flying it
+
+For the pictures above the PC had chosen cells and textures beforehand. In a second version the
+Falcon does that itself, so the player can fly anywhere in level 1. For each picture the 68030
+moves the ship and keeps it off the walls, finds the cells and faces in view, works out the
+headlight at every corner, finds room for new textures and makes the DSP's lists. If a
+texture has to wait for another's place, the DSP asks for it by interrupt when it gets to
+that row.
+
+Same Hatari, 256x200, with the memory loop as a stand-in for 67 ms of logic:
+
+| | Average | 95 of 100 below | Over 200 ms | Slowest |
+|---|---:|---:|---:|---:|
+| Four flights with random keys, 1,000 pictures played back | 129 ms, 7.7 fps | 190 ms | 3.6 % | 326 ms |
+| The program flying itself with random keys, 2,648 pictures | 122 ms, 8.2 fps | | | |
+
+- **The choice** takes the 68030 23 to 29 ms a picture on average, ship and walls 4 to 6 more, at
+  worst about 230 ms together, in a view with 32 cells and 8 new textures. This comes on top of the
+  logic. The two fit beside the drawing on average, not in wide views.
+- **Checks.** The Falcon's lists are the PC's word for word in all 1,000 pictures. On the PC they
+  were set against the reference's exact walk in 3,000 pictures: in 8 of them cells were left out
+  for lack of room, in 2 a face was missing. What does not fit is black, in at most
+  1 of 100 pictures. 21 pictures against the reference with the same headlight: 7.6 % of the pixels
+  differ, 0.6 % clearly, 2.0 % in the worst.
+- **Banked views needed a fix.** With the ship on its side in a tunnel, each row crosses many
+  levels of light. The DSP's store of shaded colours held about 27 pairs of texture and light and was
+  rebuilt all the time: 290 ms a picture. It now also uses the memory that the picture's faces leave
+  free, and the same views take about 150 ms. The played flights above were not run again with it.
+- **Asking the DSP's port without a break slows the DSP,** by about 8 % here (120 instead of 111 ms).
+  The waiting loops now ask only every half millisecond or so.
+- **Missing:** robots, shots, sound, the original's logic, the light that moves apart from the
+  headlight. All doors stand open. Thrust, drag and the distance to the walls follow the original's
+  figures, but the walls are not its own code and were not checked against it.
+
+`build/rend/fly.cmd` opens it in a Hatari window: W and S go, arrows turn, Q and E roll, A, D, R and F
+slide, M mouse on or off, I arrows the other way, T stand-in on or off, Backspace back to the
+start, space stop.
+
+The prototype is in `build/rend/src`, which git ignores, and is not part of `make -C bench`.
+`build/rend/show.cmd` shows the four played flights in a Hatari window, with that stand-in
+and the speed below the picture (keys: 1 to 4 flight, T stand-in on or off, space stop).
+
 ## Measured
+
+This is the first design: the DSP finds the spans, the 68030 draws.
 
 `bench/` flies 300 pictures of level 1, from the start to the reactor, in a
 256x240 true-colour mode: textured, lit, perspective-correct, clipped. The

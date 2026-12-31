@@ -48,31 +48,32 @@ def put(source, target):
             time.sleep(0.1)
 
 
-def assemble(d):
+def assemble(d, source):
+    name = source.stem.upper()
     for f in ("ASM56000.EXE", "CLDLOD.EXE", "DOS4GW.EXE"):
         shutil.copy(THIRD / "asm56k" / f, d / f)
-    (d / "SHIP.ASM").write_text(SOURCE.read_text(encoding="ascii"), encoding="ascii", newline="\r\n")
-    (d / "BUILD.BAT").write_text("@ECHO OFF\nASM56000.EXE -q -a -bSHIP.CLD -z -lSHIP.LST SHIP.ASM\n"
-                                 "CLDLOD.EXE SHIP.CLD > SHIP.LOD\nEXIT\n", newline="\r\n")
+    (d / f"{name}.ASM").write_text(source.read_text(encoding="ascii"), encoding="ascii", newline="\r\n")
+    (d / "BUILD.BAT").write_text(f"@ECHO OFF\nASM56000.EXE -q -a -b{name}.CLD -z -l{name}.LST {name}.ASM\n"
+                                 f"CLDLOD.EXE {name}.CLD > {name}.LOD\nEXIT\n", newline="\r\n")
     subprocess.run([dosbox(), "--noprimaryconf", "--set", "output=texture", str(d / "BUILD.BAT")],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
-    said = (d / "SHIP.LST").read_text(errors="replace") if (d / "SHIP.LST").exists() else ""
+    said = (d / f"{name}.LST").read_text(errors="replace") if (d / f"{name}.LST").exists() else ""
     if not re.search(r"^0 +Errors", said, re.M) or not re.search(r"^0 +Warnings", said, re.M):
         lines = said.splitlines()
         bad = [i for i, l in enumerate(lines) if l.startswith("**** ")]
-        raise SystemExit(f"{SOURCE.name} does not assemble:\n" + "\n".join(f"{lines[i]}\n    {lines[i - 1]}" for i in bad[:40]))
-    os.utime(d / "SHIP.LOD")                    # DOSBox's clock can be ahead of ours
-    for f in ("SHIP.ASM", "SHIP.LST", "SHIP.LOD"):
-        put(d / f, OUT / f)
+        raise SystemExit(f"{source.name} does not assemble:\n" + "\n".join(f"{lines[i]}\n    {lines[i - 1]}" for i in bad[:40]))
+    os.utime(d / f"{name}.LOD")                 # DOSBox's clock can be ahead of ours
+    for f in (".ASM", ".LST", ".LOD"):
+        put(d / (name + f), OUT / (name + f))
 
 
-def words():
+def words(source=SOURCE):
     """{space: {address: word}} of the assembled program; assembles it if the source is newer."""
     OUT.mkdir(parents=True, exist_ok=True)
-    lod = OUT / "SHIP.LOD"
-    if not lod.exists() or lod.stat().st_mtime < SOURCE.stat().st_mtime:
+    lod = OUT / (source.stem.upper() + ".LOD")
+    if not lod.exists() or lod.stat().st_mtime < source.stat().st_mtime:
         with tempfile.TemporaryDirectory(prefix="asm", dir=OUT) as d:       # tests run side by side
-            assemble(Path(d))
+            assemble(Path(d), source)
     memory, at = {"X": {}, "Y": {}, "P": {}}, None
     for line in lod.read_text(errors="replace").splitlines():
         if m := re.match(r"_DATA ([XYPL]) ([0-9A-F]+)", line):
@@ -86,7 +87,8 @@ def words():
                 assert at[1] not in memory[space], f"{space}:{at[1]:04x} is there twice"
                 memory[space][at[1]] = int(w, 16)
                 at[1] += n % 2 if pair else 1
-    assert max(memory["P"]) < 0xC00, "the program reaches into CODES"
+    if source == SOURCE:
+        assert max(memory["P"]) < 0xC00, "the program reaches into CODES"
     return memory
 
 
@@ -110,20 +112,20 @@ def image(memory):
     return b"".join(struct.pack(">I", w)[1:] for w in boot + rest)
 
 
-def build():
-    memory = words()
+def build(source=SOURCE):
+    memory, name = words(source), source.stem + ".bin"
     data = image(memory)
-    if not (OUT / "ship.bin").exists() or (OUT / "ship.bin").read_bytes() != data:
+    if not (OUT / name).exists() or (OUT / name).read_bytes() != data:
         with tempfile.TemporaryDirectory(prefix="bin", dir=OUT) as d:
-            (Path(d) / "ship.bin").write_bytes(data)
-            put(Path(d) / "ship.bin", OUT / "ship.bin")
+            (Path(d) / name).write_bytes(data)
+            put(Path(d) / name, OUT / name)
     return memory
 
 
-def bench():
-    """work/pc/ship56.c with Hatari's DSP."""
+def bench(name="ship56"):
+    """work/pc/ship56.c or stream56.c with Hatari's DSP."""
     hatari, gcc = THIRD / "hatari", shutil.which("gcc") or "C:/msys64/ucrt64/bin/gcc.exe"
-    exe, own = OUT / "ship56.exe", ROOT / "work/pc/ship56.c"
+    exe, own = OUT / f"{name}.exe", ROOT / f"work/pc/{name}.c"
     if not exe.exists() or exe.stat().st_mtime < own.stat().st_mtime:
         falcon = hatari / "src/falcon"
         env = dict(os.environ, PATH=str(Path(gcc).parent) + os.pathsep + os.environ["PATH"])
@@ -133,14 +135,14 @@ def bench():
     return exe
 
 
-def labels():
+def labels(source=SOURCE):
     """[(address, label)] of the program's own labels."""
-    out, wait = [], []
-    for line in (OUT / "SHIP.LST").read_text(errors="replace").splitlines():
+    out, wait, name = [], [], source.stem.upper()
+    for line in (OUT / f"{name}.LST").read_text(errors="replace").splitlines():
         if m := re.match(r"^(\d+)\s+(?:([XYPL]):([0-9A-F]{4})\b)?(.*)$", line):
             wait.append(m)
-    source = (OUT / "SHIP.ASM").read_text().splitlines()
-    names = {l.split()[0].rstrip(":") for l in source if re.match(r"^[a-z]\w*\s*($|\s)", l)}
+    lines = (OUT / f"{name}.ASM").read_text().splitlines()
+    names = {l.split()[0].rstrip(":") for l in lines if re.match(r"^[a-z]\w*\s*($|\s)", l)}
     pending = []
     for m in wait:
         words_ = m[4].split()
@@ -154,6 +156,18 @@ def labels():
         elif name and len(words_) == 1:
             pending.append(name)
     return sorted(set(out))
+
+
+def profile(files, source=SOURCE):
+    names, sums = labels(source), {}
+    for line in (l for f in files for l in f.read_text().splitlines()):
+        at, clocks, times = line.split()
+        name = next((n for w, n in reversed(names) if w <= int(at, 16)), "start")
+        c, t = sums.get(name, (0, 0))
+        sums[name] = c + int(clocks), max(t, int(times))
+    total = sum(c for c, t in sums.values())
+    for name, (c, t) in sorted(sums.items(), key=lambda s: -s[1][0])[:45]:
+        print(f"{name:16s} {100 * c / total:5.1f} %  {t:9d} times")
 
 
 def main():
@@ -177,15 +191,7 @@ def main():
     found = subprocess.run([str(bench()), str(OUT / "ship.bin"), str(cases), str(a.host), str(OUT / "profile.txt")],
                            env=dict(os.environ, PATH="C:/msys64/ucrt64/bin" + os.pathsep + os.environ["PATH"]))
     if a.what == "profile":
-        names, sums = labels(), {}
-        for line in (OUT / "profile.txt").read_text().splitlines():
-            at, clocks, times = line.split()
-            name = next((n for w, n in reversed(names) if w <= int(at, 16)), "start")
-            c, t = sums.get(name, (0, 0))
-            sums[name] = c + int(clocks), max(t, int(times))
-        total = sum(c for c, t in sums.values())
-        for name, (c, t) in sorted(sums.items(), key=lambda s: -s[1][0])[:45]:
-            print(f"{name:16s} {100 * c / total:5.1f} %  {t:9d} times")
+        profile([OUT / "profile.txt"])
     return found.returncode
 
 

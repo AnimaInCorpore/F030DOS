@@ -51,6 +51,14 @@ within verified function or subsystem boundaries and retain source IDs,
 observable state and side effects. A browser adapter, when in scope, uses
 the same core and runner.
 
+**The whole-program translation (`translate/`) is the owner's exception to the two
+paragraphs above**: no function records and no JavaScript reference. Its gates are
+the lockstep with the unchanged original (`translate/lock.py`, all routes), every
+block from random states (`translate/blocks.py`, with `errors` after each change of
+the test itself) and the Falcon beside the reference PC (`translate/compare.py`,
+`mouse.py`, `hatari.py`). Run them after each change of the translator; a change of the
+Falcon layer only needs the last. Details: `analysis/translation.md`.
+
 ## Cross-port documentation rule
 
 When a change establishes a transferable technique, correction or workflow

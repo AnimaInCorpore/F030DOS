@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""The menu that is played, with a mouse that comes through the keyboard processor.
+"""The rooms that are played, with a mouse and keys that come through the keyboard
+processor.
 
-    python work/falcon_mouse.py          about 75 s; Windows only
+    python work/falcon_mouse.py          about 80 s; Windows only
 
-work/falcon_film.py live hands its packets to TOS's mouse vector.  Here moves and
-a click are posted to the window of an own Hatari, without taking the focus or the
-real pointer (as UW2's translate/storm.py does), so they arrive as bytes at the
-ACIA.  Hatari's debugger writes the program's memory to a file every half second.
-The pointer has to stop at the upper edge and then reach door 3, whose sign and door
+work/falcon_film.py live hands its packets to TOS's mouse vector.  Here moves,
+clicks and keys are posted to the window of an own Hatari, without taking the focus
+or the real pointer (as UW2's translate/storm.py does), so they arrive as bytes at
+the ACIA.  Hatari's debugger writes the program's memory to a file every half second.
+In the registration the pointer has to stop at the upper edge and to choose a pilot of
+the list (the line where the button is let go: Hatari's window puts the pointer back
+when a posted button goes down, so not the one it was on); a letter behind his name
+and Enter make a new one, with his file, and bring the menu.  There the pointer reaches door 3, whose sign and door
 follow; the click has to bring the Tech Room, a click on its button the next ship, and
 one on its door the menu again.  Target artefact: no DOS counterpart.
 """
@@ -21,8 +25,11 @@ import time
 
 import falcon_film as f
 
-FIRST, EVERY, SHOTS = 1260, 30, 44              # vertical blanks
-NAMES = "mouse_x", "menu_on", "sign_place", "frame", "menu_next", "sign", "scene", "room_scene", "room_ship"
+FIRST, EVERY, SHOTS = 1260, 30, 60              # vertical blanks
+NAMES = "mouse_x", "menu_on", "sign_place", "frame", "menu_next", "sign", "scene", "room_scene", "room_ship", \
+    "desk_scene", "name_text"
+MEMORY = 0xC0000                                # the variables lie below that
+SHORT = "NEWACE7", "TOPACE7"                    # of the four pilots that the CD-ROM has
 
 
 def symbols(d):
@@ -55,12 +62,12 @@ def window(pid):
 def main():
     d = f.build("play", "-mouse")
     at, code = symbols(d), (d / "C/TIE.TOS").read_bytes()[28:]
-    for old in d.glob("m*.bin"):
+    for old in (*d.glob("m*.bin"), *(d / f"C/{n}A.TFR" for n in SHORT if (d / f"C/{n}A.TFR").exists())):
         old.unlink()
     lines = []
     for i in range(SHOTS):
         shot = d / f"m{i}.bin"
-        (d / f"m{i}.ini").write_text(f"savebin {shot.as_posix()} 0 $80000\n")
+        (d / f"m{i}.ini").write_text(f"savebin {shot.as_posix()} 0 ${MEMORY:x}\n")
         lines.append(f"b VBL > {FIRST + i * EVERY} :once :trace :quiet :file {(d / f'm{i}.ini').as_posix()}\n")
     (d / "mouse.ini").write_text("".join(lines))
     env = dict(f.ENV, SDL_AUDIODRIVER="dummy", SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0")
@@ -71,7 +78,7 @@ def main():
         try:
             post = ctypes.windll.user32.PostMessageW
             post.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
-            x, y, h, end = 400, 400, None, time.time() + 100
+            x, y, h, end = 400, 400, None, time.time() + 110
 
             def move(dx, dy, times, keys=0):
                 nonlocal x, y
@@ -82,7 +89,7 @@ def main():
 
             def shot(i):
                 path = d / f"m{i}.bin"
-                while not (path.exists() and path.stat().st_size == 0x80000):
+                while not (path.exists() and path.stat().st_size == MEMORY):
                     if time.time() > end or p.poll() is not None:
                         sys.exit(f"no snapshot {i}")
                     time.sleep(.02)
@@ -98,6 +105,8 @@ def main():
                            menu=get("menu_on", ">B") != 0, frame=get("frame", ">H"),
                            door=0 if not place else struct.unpack_from(">H", ram, place + 8)[0] // 4,
                            room=get("scene", ">I") == start + at["room_scene"], ship=get("room_ship", ">H"),
+                           desk=get("scene", ">I") == start + at["desk_scene"],
+                           name=get("name_text", "10s").split(b"\0")[0].decode("ascii"),
                            sign=struct.unpack_from(">H", ram, get("sign", ">I") + 26)[0] if get("sign", ">I") else 0)
                 rows.append(row)
                 print(i, row, flush=True)
@@ -130,6 +139,17 @@ def main():
                 i += 3
                 return there, [shot(k) for k in range(i - 3, i)]
 
+            def key(scan):
+                post(h, 0x100, 0, scan << 16 | 1)
+                time.sleep(.1)
+                post(h, 0x101, 0, 0xC0 << 24 | scan << 16 | 1)
+                time.sleep(.3)
+
+            at_desk, picked = click(100, 113, (20, 3))
+            key(0x1E)                           # A
+            typed = shot(i)
+            key(0x1C)                           # Enter
+            i += 4
             over, room = click(240, 77)
             _, ship = click(279, 157)
             move(6, 0, 90)                      # to the right edge: then there is a way to the left
@@ -139,9 +159,11 @@ def main():
             p.wait()
             for old in d.glob("m*.bin"):
                 old.unlink()
-    good = (edge == 0 and over["door"] == 3 and over["sign"] == 1 and room[-1]["room"] and room[-1]["ship"] == 0
+    good = (edge == 0 and at_desk["desk"] and picked[-1]["name"] in SHORT
+            and typed["name"] == picked[-1]["name"] + "A" and (d / f"C/{typed['name']}.TFR").exists() and (typed["x"], typed["y"]) == (280, 115) and over["menu"] and not over["desk"]
+            and over["door"] == 3 and over["sign"] == 1 and room[-1]["room"] and room[-1]["ship"] == 0
             and ship[-1]["ship"] == 1 and after[-1]["menu"] and not after[-1]["room"])
-    print("the mouse of the program that is played:", "the edge, door 3 with its sign, the room, its next ship, its door "
+    print("the mouse of the program that is played:", "the edge, a new pilot, door 3 with its sign, the room, its next ship, its door "
           "and the menu again" if good else "NOT as expected")
     sys.exit(not good)
 

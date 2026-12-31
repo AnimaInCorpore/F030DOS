@@ -1,6 +1,6 @@
-# The film player, for the LucasArts logo
+# The film player, and the LucasArts logo
 
-Updated 2026-12-30. The main menu and the Tech Room play on it: [menu.md](menu.md), [tech.md](tech.md). DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE`, SHA-256
+Updated 2026-12-30. The menu, the Tech Room, the title and all animations play on it: [menu.md](menu.md), [tech.md](tech.md), [title.md](title.md), [films.md](films.md). DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE`, SHA-256
 `3ed63f4c40513e1a23a847359a3c8b8c6370ba956d49f2fa28147fa8d58f847f`.
 Addresses are link addresses: code from `0x10000`, data from `0xC0000`
 ([ztie.md](../ztie.md) §4). In DOSBox Staging DOS/4GW put the code `0x1EA000` and the data
@@ -15,6 +15,7 @@ Addresses are link addresses: code from `0x10000`, data from `0xC0000`
 first thing the game shows. **Status:** reference and Falcon present the same 105 pictures with the
 same 256 colours as DOS, byte for byte, in the same film frames. What the logo does not use is
 refused by the reference and listed under [Unproven](#unproven).
+**Since then** the 77 recordings of [films.md](films.md) have proven the rest of what the CD's films use; it is said here where it belongs.
 
 ## Evidence
 
@@ -50,7 +51,7 @@ an actor or palette. New actors go into the actor list before those of the same 
 An actor that a scene adds later (`0x910A8`) goes the same way: before the first one that does not lie further back.
 
 **Falcon:** `film.s` `film_load`. **Difference:** none that can be seen; a film with other block
-types is refused. DOS loads a film each time; here the menu's and the room's stay in memory, `film_keep` and `film_take` exchange them.
+types is refused. The callback of a scene gets every block's frame 0 already here: [films.md](films.md#a-scene). DOS loads a film each time; here the menu's and the room's stay in memory, `film_keep` and `film_take` exchange them.
 
 ## Frame
 
@@ -83,7 +84,7 @@ palette is queued as an instant change.
 
 Dispatch `0xA8490` (VIEW), `0xA865C` (PLTT), `0xA8760` → `0xA8858` (actors), `0xA89B4` (VOIC).
 The whole table is in [LFD.md](../LFD.md) §6b. The logo uses 4, 5, 6, 7, 8, 11, 13, 15 and 18, and
-sound operations.
+sound operations; the other films also 9, 10, 14 (mirrored) and 17 ([films.md](films.md#colours)). 12 is only in `train`, the training room's film, not ported yet; 16 is in none.
 
 9 and 10 set two words of the actor, `+0x5A` and `+0x5C`, that only a scene's callbacks read. The menu's film has a 9 without one; the Tech Room
 knows its actors by 9 and numbers its three projectors with 10.
@@ -105,8 +106,11 @@ is not ported.
 `0xA2B08`, blitters `0xB3584` and, with clipping, `0xB3605`. Spans of a place and pixels, plain or run-length
 coded, [LFD.md](../LFD.md) §2. Pixels between them stay as they are.
 
-**Falcon:** `draw.s` `delt_convert`, `delt_draw`. **Difference:** see [Falcon](#falcon). Flip and
-scale are not ported.
+Operation 14 turns the picture over inside the actor's box, across, down or both (`0xA2C4C`, `0xB3790`, `0xB39B0`). Quirk, kept: a mirrored picture that is not all
+inside its window ends one column and one line too early.
+
+**Falcon:** `draw.s` `delt_convert`, `delt_draw`, in animations `layers.s`. **Difference:** see [Falcon](#falcon). The scale is the title's only:
+[title.md](title.md#scaling).
 
 ## Anim
 
@@ -127,6 +131,8 @@ that has six. Operation 15 (`0x9A270`) copies a record into the target palette. 
 with what the DAC has and writes only the changed range, after waiting for the vertical retrace
 (`0x8FE4C`): **no change, no wait**.
 
+A palette has ranges of colours that turn. Only the films 20 and 25 let them: [films.md](films.md#a-scene).
+
 **Falcon:** `palette.s`, `hw.s` `colours_set`. **Difference:** the display gets all 256 colours.
 
 ## Transitions
@@ -144,8 +150,8 @@ has 17.
 
 The logo has `(2, 2)` in frames 0 and 72, `(2, 5)` in frame 18.
 
-**Falcon:** `palette.s` `transition`, `colour_step`; `film.s` `film_play`. **Difference:** none for
-these two; the wipes and the other colour types are not ported.
+**Falcon:** `palette.s` `transition`, `colour_step`; `film.s` `film_play`. **Difference:** none for the pairs that films have: image types 1 to 3 with colours of type 1, 2, 3, 4 and 5 (3 only to black, 4 only from it).
+**Corrected 2026-12-30:** the table of the wipes `0xA010C` is indexed by the type less one; ~~by the type~~. No film of the CD has a wipe.
 
 ## Clock
 
@@ -160,16 +166,15 @@ counted on the same clock, so a fade is as long on every monitor.
 
 `0x66338`, called by the view's callback `0x78500`. **Enter or the right button** go to the state in
 `0xD0D5C`; **Space, the left button or the film's end** to the one in `0xD0CB0`. After the logo that is
-state 7, `perelogo`, which `0x78520` replaces by 8, the title: `perelogo` is never shown, and its file is not
+state 7, `perelogo`, which `0x78520` replaces by 8, the [title](title.md): `perelogo` is never shown, and its file is not
 on the CD.
 
-**Falcon:** `main.s`. **Difference:** any key ends the logo, a mouse button does not, and the main menu follows; title and
-registration are not ported.
+**Falcon:** `main.s` `state_play`, `scene.s` `scene_play`. **Difference:** none in the states; which key or button was pressed is read, not recorded.
 
 ## Falcon
 
 Target: MC68030, supervisor mode, flat ST-RAM; vasm (Motorola syntax, `-m68030`, ELF) and vlink to a TOS
-program, `TIE.TOS`, 31,826 bytes with the menu and the Tech Room, tested with 4 MB. It runs in the player's `TIECD` folder and
+program, `TIE.TOS`, 53,537 bytes with registration, menu and Tech Room, tested with 4 MB. It runs in the player's `TIECD` folder and
 reads the logo from `RESOURCE\LOGO.LFD` and `RESOURCE\EMPIRE.LFD`.
 
 | Difference | Why | Kind |
@@ -196,9 +201,8 @@ compares it with the recording of DOS.
 ## Unproven
 
 - A real Falcon.
-- All films but `logo_f`, `mainmenu` and `blueprnt`. Operations 12, 14, 16 and 17, flips, scale, transitions other than
-  `(2, 2)` and `(2, 5)`, CUST blocks and sound: from the code only.
+- Operation 12 (`train`), 16 and wipes (in no film) and sound: from the code only. ~~All films but five, operations 14 and 17, flips, scale, other transitions, CUST blocks~~: proven the same day, [films.md](films.md),
+  [title.md](title.md).
 - 524 of the 9,775 times lie at or beyond their film's frame count. They are never reached if a film
   ends at its count; not checked in DOS.
 - Leaving the logo early: read, not recorded.
-- What the scene function does between the logo and the next scene.

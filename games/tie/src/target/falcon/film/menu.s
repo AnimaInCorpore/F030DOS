@@ -294,10 +294,20 @@ mouse_take:
         move.l  (a0)+,d0
         move.b  1(a0),d1
         addq.l  #2,a0
-        cmp.l   replay_end,a0
+        tst.b   keys_on
+        beq.s   .mouse
+        move.w  (a0)+,key_now
+        move.w  (a0)+,desk_blink
+.mouse  cmp.l   replay_end,a0
         bhs.s   .last
         move.l  a0,replay_at
-.last   move.l  d0,mouse_x
+        bra.s   .more
+.last   tst.b   keys_on
+        beq.s   .more
+        bset    #0,replay_over          ; the registration has to be at its end too
+        beq.s   .more
+        move.w  #-1,menu_next
+.more   move.l  d0,mouse_x
         st      pointer_new
         rts
         else
@@ -336,6 +346,11 @@ place_take:
         bsr     live_send
         endc
         bsr     mouse_take
+        tst.b   keys_on
+        beq.s   .no_keys
+        bsr     key_take
+.no_keys
+        move.l  d0,place_at
         moveq   #0,d4
         tst.b   d1
         beq.s   .open

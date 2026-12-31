@@ -49,6 +49,8 @@ hw_open:
         st      base_new
         bsr     mouse_open
         bsr     colours_set
+        move.b  $ffff8007.w,old_bus
+        bset    #2,$ffff8007.w          ; the blitter at 16 MHz
         move.w  sr,d4
         or.w    #$700,sr
         move.l  VBL_VECTOR.w,old_vbl
@@ -79,6 +81,7 @@ hw_close:
         move.l  old_vbl,VBL_VECTOR.w
         move.w  d4,sr
         move.l  (sp)+,d4
+        move.b  old_bus,$ffff8007.w
         XBIOS   37,2
         move.w  old_mode,-(sp)
         move.w  #3,-(sp)
@@ -98,7 +101,7 @@ timer:
         bcc.s   .none
         addq.l  #1,ticks
 .none
-        ifd     PACE_ON
+        ifd     RAW_TICKS
         addq.l  #1,raw_ticks
         endc
         move.b  #$df,$fffffa0f.w
@@ -138,6 +141,8 @@ vbl:
         move.l  old_vbl,-(sp)
         rts
 
+AHEAD_TICKS     equ     6               ; of 1/250 s: a picture of a stream is read in less
+
 ; DOS: 0x8D370; record: film.md#clock
 ; The rest of the film frame; what it took too long is not made up for.  Only
 ; the Tech Room keeps the time where the original has no trouble with it: `late`
@@ -146,10 +151,16 @@ wait_frame:
         move.l  ticks,d0
         move.l  d0,d1
         sub.l   frame_mark,d1
-        moveq   #FRAME_TICKS,d2
+        moveq   #0,d2
+        move.w  frame_ticks,d2
         cmp.l   d2,d1
+        bge.s   .over
+        sub.l   d1,d2
+        cmp.w   #AHEAD_TICKS,d2
         blt.s   wait_frame
-        clr.w   late
+        bsr     stream_ahead            ; there is time to read
+        bra.s   wait_frame
+.over   clr.w   late
         tst.b   catch_up
         beq.s   .now
         cmp.w   #2,frame                ; the fade is no part of it

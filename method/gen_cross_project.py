@@ -1694,6 +1694,13 @@ disagree by construction. *(CMN, 2026-10-07.)*
   an animation that depends on the pointer becomes a test. Prove the port's own mouse code separately, first with packets
   at TOS's mouse vector, then with moves posted to the emulator's window. Evidence: TIE `work/dos_capture.py`,
   `work/menu_check.mjs`, `work/falcon_film.py`, `work/falcon_mouse.py`.
+- **Count what the program takes, not frames, as soon as a dialog can open.** A dialog has a loop of its own: TIE's shows a picture for
+  each input it takes while the frame's number stands still, redraws what is behind it once, and puts the old picture back 0 or 1 tick after
+  its last one. A script of clicks by frame number misses it; one by pictures shown does not, and the replay for the port has one entry for each
+  time that input is taken. Evidence: TIE `work/dos_capture.py`, `work/falcon_film.py`, `analysis/functions/register.md`.
+- **Compare what a scene leaves behind, not only what it shows.** TIE's registration makes and deletes the pilots' files. The recorder keeps
+  them from before and after, and reference and port must leave the same bytes. Put faulty files in as well: one that is too short
+  made the original show the wrong pilot, a rule that no intact folder shows. Evidence: TIE `work/register_check.mjs`, `analysis/functions/register.md`.
 - **A value outside the box can be a code.** A scan for vertices inside each model's bounding box found only fragments in TIE's
   ships, and the note said they were not flat arrays. They are; `0x7Fxx` repeats an earlier coordinate. The routine that
   multiplies them showed it in minutes, and then all 7,995 meshes and every box agreed. Evidence: TIE
@@ -3087,6 +3094,58 @@ place where any function can be watched on the target. Hatari only. Evidence: UW
   streams byte for byte, where an own one gave 9, and showed that the unpacker's ring begins with
   spaces, not zeros: a wrong byte that no length check could see.
 
+**A 32-bit program (TIE, 2026-12-31).** 182,561 instructions of Watcom code for a DOS extender, translated in the same way and
+checked in the same lockstep (124 million function entries, no difference) and block by block (813 million comparisons). Hatari only. Evidence: TIE `analysis/translation.md`, `translate/`.
+
+- **Flat 32-bit code suits the reversed memory better than segments do.** One address space needs one base register; with a second one in the middle of the
+  busiest 64 KB, 44 % of all fixed addresses are a displacement. Shifts and additions for constant multiplications, tested against random numbers, and one pass over runs of empty table
+  entries for the loops that look through all objects took 14 ms of 177 a picture.
+- **Measure the logic's share before planning the graphics.** Of TIE's 728 ms a picture with everything translated, the logic is 100. No renderer gets below that, and a flat profile (no function above 6 %) says that no single routine will either.
+- **Replace the view by a renderer of the target's own, and prove the seam three times.** Who else reads what the old one wrote (note every read of a byte that it wrote last), who paints into the same picture (every writer to the display),
+  and does the rest of the game go on alike if those bytes are put back (two reference machines, one of them with the bytes put back).
+- **Let the original draw from the target's memory.** Take the target's whole PC memory where a picture begins, let the original on the reference PC draw the same picture from it, and compare every pixel. Random flights then need no recording, and this found faults that
+  1,315 recorded pictures had not: a recording shows one picture, a flight also what the last one left.
+- **And let it go on until the next picture.** The same dump, the original from there through a whole tick with the target's elapsed time put in where it reads the clock, and all memory compared with the target's second dump: that
+  is the only test which has every hand-written part in it at once. In TIE it found a variable written in one case too many and a silent sound driver that said "it still plays". What differs otherwise is worth a list with reasons:
+  return addresses, and places where the original stores what was on its stack and never looks.
+- **Compare every block from random states, not only what a player meets.** Players, random and led, ran 1,951 of 2,190 functions and far fewer of the branches in them. If the translator owes the original its whole state at each label (registers, stack pointer,
+  flags that are still read), a run may begin at any of them: the same random registers, flags and memory on both sides, to the next label, compare, go on; a call comes back at once with rubbish in the registers. Four minutes reach 99 % of the instructions. What makes it work: bytes that
+  the block reads or writes are changed from run to run; numbers are taken from the block's own code and from those already used, or its comparisons never come out equal; a run that the original itself could not make is thrown away. The first differences were all the test's own; find the rule for each, do not widen the tolerance.
+- **Test the test: turn single bits of the translation** and count how many it notices. Look at the ones it does not: most change nothing, but here they also showed that the test did not compare the return stack, gave up at every search for the end of a text, never put the stack across a 64 KB border, and took a zero for written that had been there before.
+- **Lead a player to what chance leaves out.** A list of the functions that nobody has run, sorted by size, names the rooms to go to; most needed a pilot with a certain rank or a file with a certain name. In TIE one of them crashed the original, too: such a place is worth a sentence in the docs and a repair on the target only.
+- **Two breakpoints at one address are one.** Hatari's second breakpoint at the address where it stands is taken at once: both dumps were the same moment, and the comparison looked like an error in the random numbers. Put another place between them, and compare two
+  dumps with each other before comparing them with anything else.
+- **A banked mode can become a linear one by its own variables.** TIE's 640×480 has the length of a line and the size of a bank in variables. With 640 and the size of the whole picture there, and three constants more, its unchanged code draws into plain memory. Look for
+  what counts banks: a division that drops the rest leaves something out, and now does not.
+- **Two resolutions from one source.** Assemble the display code and the renderer twice with other constants and a prefix for the second one's names; a dispatcher for each entry; let their memory overlap, as they never run together. Count tiles that were painted without a note to find the painters that only the new mode has.
+  Record the new mode in the old recordings' format, and every check runs with it.
+- **A bitfield's width in a register: 0 means 32**, and its offset is all 32 bits of the register. Both were wrong pixels in rare pictures only.
+- **Test hand-written replacements of small functions by themselves, too**: the target's code on the lockstep's 68030 core, the original on the reference PC, random input, all memory compared. A `memmove` that copied one byte too many below 20 bytes had passed everything else.
+- **Keep notes about what is where, and check the notes.** With three pages the renderer erases only what it knows of. A test build compares each finished page with its notes and logs the first faults; a breakpoint on that log gives the whole memory and an instruction trace of the case.
+- **A reference's display is not the target's.** Where the target keeps part of the picture on its screen only (a new cockpit until the next view), the original, going on from the target's memory, reads something else. Know those moments, or they look like faults.
+- **A check that did not run must not look like one that passed.** Twelve flights in parallel, and the report had only lines without a difference: `any(pool.map(...))` ends at the first failure and cancels what still waits, and four
+  comparisons had read a listing that a rebuild was just writing. Let such a tool say "N of N" at its end, keep the program that ran beside its recording, and edit no source while a run may rebuild.
+
+**A second 32-bit program (PG, 2026-12-31).** 100,803 instructions of Panzer General, by the way TIE went: 34 ways through the game in lockstep (51 million events) and every block from random states
+(296 million comparisons), then the layer in Hatari. Only what TIE's list above does not say. Evidence: PG `analysis/translation.md`, `translate/`.
+
+- **The block test finds the faults, the routes do not.** Five rules of the translator were wrong for a kind of code (a frame pointer not given back, flags of the instruction before a shift by 0, a carry lost while an operand was fetched,
+  registers taken for unread before a jump through a pointer, an overlapping copy) while all 34 routes agreed in every byte, and one hand-written loop took the sign of a difference that did not fit. Write it before the tenth route, not after the last.
+- **Its own gaps are found by what it misses and by what it never reaches.** Turned bits that nobody noticed led to: rubbish below the stack pointer and in used-up arguments, or a value that is not pushed goes unseen; registers put away compared at every stop, not only at the end;
+  the port number of `in` and `out`; opcodes that the 68030 core takes for nothing; rubbish where the original is going to write, or a missing write of a 0 onto a 0 goes unseen; a write that only the translation makes. Then list the instructions never run and ask of each why. A test that could take a branch but never does has a gap of its own.
+- **Let the original go ahead alone and see what it reads, then change that, and do it again.** One rehearsal is not enough: behind a variable that is 0 in the snapshot stands a second one that is 0 too, and nobody learns of it. Three rounds, each with the values of the last one, and the same results of
+  calls in rehearsal and run, brought what was left of the game's own code from 109 instructions to 45.
+- **Count what passes through a block, and each way out of it, not what starts at it.** A label that a translator reaches with values still in registers cannot be a start, and "1,000 runs of this block" may all have left it by the same side, while a translator may have something to do on one of the two ways only. Ask for a number of passes for each, and
+  take the values for what is read from the constants of the very instructions that read it.
+- **Give calls through a pointer real addresses, and mind the prefixes.** With random numbers they all fail and count as discarded. With `ss:` in front the test did not know the instruction for a jump and accepted a target in the middle of a function.
+- **Liveness has two readers that are not in the original:** the translation's own epilogue, and whatever a jump through a pointer may reach.
+- **Check a reference PC of your own against somebody else's emulator**, once, with things that a wrong CPU would spoil: a finished picture, a table after loading, the order of the files opened. Every later comparison rests on it.
+- **Begin at `main()` with a snapshot.** The target loads the PC's memory as it is there, so the extender and the C library's start need neither translation nor a layer. What the snapshot has of the PC (selectors, a real-mode address, timer tables) belongs on a list.
+- **Read every INT and port in the code against the layer's own table** before the first long session. That takes minutes and says which calls can still come; playing only says which have.
+- **Compare all memory of target and original when a chosen function is first entered.** The lockstep has the layer replaced by the reference, so only this sees what the layer leaves in the game's variables. Explain every range that differs.
+- **TOS moves its mouse by keys** (Alt and the arrows, Insert for the button) and sends the result to the same vector as the mouse's packets. Keys posted to the emulator's window need no focus, so this tests a mouse handler when posted moves do not arrive.
+- **Run scripted tests without a window** (`SDL_VIDEODRIVER=dummy`). One of many equal runs had its pointer at another place and a scrolled map, 120,000 pixels of difference; the same program was right the next time. Most likely a hand's mouse had passed over the open window. Repeat such a run before looking for the fault, and then shut the door.
+
 ### A console's programs by way of C
 
 F030TREX runs seventeen PlayStation programs (WipEout, Destruction Derby, three Tomb Raiders, Gran Turismo, Tekken 3 and others) on the Falcon: MIPS to C to 68030, 0.1 to 1.5
@@ -3452,13 +3511,17 @@ every item reads DONE and the reader cannot say what to do next.
    the whole opening, and a recording that carries the keys pressed. Sound is left out
    by the owner's decision.
 9. **~~A recording that carries the input~~ DONE 2026-12-30** for the main menu
-   (`analysis/functions/menu.md`).
+   (`analysis/functions/menu.md`), and with keys, a dialog and the files left behind for the
+   registration (`analysis/functions/register.md`).
 10. **Take the 3D pipeline of F030TREX's `chase` as the model for the flight**, without its ships:
    transform, back faces and hidden pixels on the DSP, filling by the 68030 and the blitter. TIE has flat and
    Gouraud faces instead of textures. `analysis/dsp-3d.md` has the comparison of the ports and what a real
    frame of the original draws, from 20 recorded flights (`work/dos_flight.py`, 2026-12-30). The reference in
    JavaScript is done (`browser/tie-flight.js`, `analysis/functions/flight.md`), and the DSP draws the Tech Room's single
-   ships to the planes (`src/target/falcon/film/ship.asm`, 2026-12-30); the trial of the two picture depths and a whole scene are next.
+   ships to the planes (`src/target/falcon/film/ship.asm`, 2026-12-30); ~~the trial of the two picture depths and a whole scene are next.~~ **DONE 2026-12-31**: the whole view on the DSP in
+   256 colours (`flight.asm`), 1,314 of 1,315 recorded pictures as in DOS.
+11. **~~The rest of the game by translation, from UW2~~ DONE 2026-12-31** (§8, "A whole program by translation"; `analysis/translation.md`): all rooms, briefing, flight in both resolutions, debriefing. The functions that no
+   random player had run are covered by led players and block by block (`translate/states.py`, `blocks.py`). Open: a real Falcon, joystick, sound.
 """,
  'CMN': r"""
 ---
@@ -3896,8 +3959,15 @@ image/archive hashes that produced them.
 7. **Display driver identified:** the game loads `LIB/DRV/VESA480.DLL` itself
    (`analysis/display-driver.md`); its 13-entry export vector sits in globals
    `0x55B8..0x55E8` and carries every draw and palette call (49 decoded call
-   sites). Mode info, vsync and palette get/set have traced cdecl contracts; the
-   copy exports are open.
+   sites). Mode info, vsync and palette get/set have traced cdecl contracts.
+   The nine entries that the program calls, the copies among them, are written
+   for the Falcon in `translate/rt/falcon/video.s`.
+8. **The whole program is translated (2026-12-31)** and runs in Hatari from the
+   credits to the desktop, without sound (`analysis/translation.md`). The owner
+   chose this beside the function-by-function route; its proof is the lockstep
+   with the original, not a semantic reference. Sound is next: the AIL drivers
+   are units of their own, so UW2's "a sound driver in a file is one more unit"
+   applies.
 """
 }
 

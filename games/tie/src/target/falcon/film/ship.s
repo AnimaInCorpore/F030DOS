@@ -1175,7 +1175,7 @@ in_sight:
         move.w  #8,(a2)
         moveq   #1,d5
         dbra    d6,.corner
-        bra.s   .all
+        bra     .all
 .left   move.w  #2,(a2)
         addq.w  #1,d4
         beq.s   .no
@@ -2105,7 +2105,7 @@ mark_place:
         move.b  (a3)+,d4
         beq.s   .after
         move.w  -4(a2),d0
-        bsr.s   .towards
+        bsr     .towards
 .after  moveq   #0,d4
         move.b  (a3)+,d4
         beq.s   .placed

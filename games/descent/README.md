@@ -7,9 +7,16 @@ stock Falcon030 (16 MHz, 14 MB) run Descent at the 5 pictures a second the origi
 
 Almost. At 256x200 the played level 1, with game logic and moving light, comes to 206 ms a
 picture, 4.85 pictures a second. Robots, weapons, cockpit and sound are not drawn or played, and
-later levels are slower. [FEASIBILITY.md](FEASIBILITY.md) has the verdict, every figure and its
-limits. All of it is measured in F030Arcade's patched, cycle-exact Hatari; nothing has run on a
-real Falcon.
+later levels are slower.
+
+A prototype in which the DSP draws the pixels itself, with light on every pixel, takes 124 to 129 ms
+for the same flights and leaves the 68030 free for the logic. By calculation that makes 7.8
+pictures a second. Level 1 can be flown through with it in Hatari, without robots, shots, sound or
+the original's logic. It depends on DMA straight into the screen, which no real Falcon has run yet,
+and it is not in `bench/`.
+
+[FEASIBILITY.md](FEASIBILITY.md) has the verdict, every figure and its limits. All of it is
+measured in F030Arcade's patched, cycle-exact Hatari; nothing has run on a real Falcon.
 
 | Directory | What it is |
 |---|---|

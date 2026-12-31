@@ -15,22 +15,19 @@
 
 G_SIZE          equ     20
 
-        macro   EXCHANGE                ; shift, mask, x, y: x's low bits, y's high ones
-        move.l  \4,d4
-        lsr.l   #\1,d4
-        eor.l   \3,d4
-        and.l   \2,d4
-        eor.l   d4,\3
-        lsl.l   #\1,d4
-        eor.l   d4,\4
-        endm
+        include "planar.s"
 
-        macro   HALVES                  ; x's low word, y's high one
-        swap    \2
-        move.w  \1,d4
-        move.w  \2,\1
-        move.w  d4,\2
-        swap    \2
+        macro   PLANES                  ; sixteen pixels of the canvas, (a0)+, which is
+        movem.l (a0),d0-d3              ; black then, to (a1)+
+        clr.l   (a0)+
+        clr.l   (a0)+
+        clr.l   (a0)+
+        clr.l   (a0)+
+        PLANAR
+        move.l  d1,(a1)+
+        move.l  d3,(a1)+
+        move.l  d0,(a1)+
+        move.l  d2,(a1)+
         endm
 
 ; Target artefact: turn the little-endian words of a DELT.  a0 = DELT; returns
@@ -304,25 +301,7 @@ delt_convert:
         move.w  (a0),(a1)+
         clr.w   (a0)
         lea     (a4,d0.l),a0
-        movem.l (a0),d0-d3
-        clr.l   (a0)+
-        clr.l   (a0)+
-        clr.l   (a0)+
-        clr.l   (a0)+
-        EXCHANGE 4,d5,d0,d1
-        EXCHANGE 4,d5,d2,d3
-        EXCHANGE 8,#$00ff00ff,d0,d2
-        EXCHANGE 8,#$00ff00ff,d1,d3
-        EXCHANGE 1,d7,d0,d2
-        EXCHANGE 1,d7,d1,d3
-        HALVES  d2,d0
-        HALVES  d3,d1
-        EXCHANGE 2,d6,d2,d0
-        EXCHANGE 2,d6,d3,d1
-        move.l  d1,(a1)+
-        move.l  d3,(a1)+
-        move.l  d0,(a1)+
-        move.l  d2,(a1)+
+        PLANES
 .new    moveq   #0,d0
         move.w  (a6)+,d0
         cmp.w   #-1,d0
@@ -445,6 +424,8 @@ page_clear:
 page_show:
         tst.b   page_ready
         beq.s   .done
+.before tst.b   base_new                ; the last one has not been seen yet
+        bne.s   .before
         sf      page_ready
         moveq   #1,d0
         sub.w   page,d0
@@ -459,11 +440,12 @@ video_init:
         lea     canvas_space+15,a0
         lea     canvas,a1
         moveq   #3,d1
-.space  move.l  a0,d0
+        move.l  a0,d0
         and.w   #$fff0,d0
-        move.l  d0,(a1)+                ; canvas, pages, pages+4, page_space
-        add.l   #WIDTH*HEIGHT,a0
+.space  move.l  d0,(a1)+                ; canvas and three pages
+        add.l   #WIDTH*HEIGHT,d0
         dbra    d1,.space
+        move.l  d0,page_space
         lea     lines,a0
         moveq   #0,d0
         move.w  #HEIGHT-1,d1

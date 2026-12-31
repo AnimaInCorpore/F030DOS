@@ -30,17 +30,37 @@ palette_load:
         rts
 
 ; DOS: 0xA7D00, 0x9F9F8, 0x9FA94, 0x9FB60; record: film.md#transitions
-; A crossfade of the colours under a plain picture goes on over the following
-; film frames; anything else runs inside this one.
+; `asked_image` and `asked_colour` begin.  A crossfade of the colours under a plain
+; picture goes on over the following film frames; anything else runs inside this one.
+; Returns 0 if it is one that is not proven.
 transition:
-        move.w  #16,image_steps         ; type 2, the only one that is proven
+        lea     current,a0
+        lea     old,a1
+        bsr     palette_copy
+        move.w  asked_image,d0
+        moveq   #1,d1                   ; the steps of 1, 2 and 3
+        subq.w  #1,d0
+        beq.s   .steps
+        moveq   #16,d1
+        subq.w  #1,d0
+        beq.s   .steps
+        moveq   #32,d1
+        subq.w  #1,d0
+        bne.s   .no
+.steps  move.w  asked_colour,d0
+        beq.s   .no
+        cmp.w   #5,d0
+        bhi.s   .no
+        move.w  d1,image_steps
         clr.w   image_n
-        move.w  #16,colour_steps
+        move.w  d1,colour_steps
         clr.w   colour_n
-        move.w  asked_colour,d0
         move.w  d0,colour_type
         cmp.w   #5,d0
         sne     image_inside
+        moveq   #1,d0
+        rts
+.no     moveq   #0,d0
         rts
 
 ; DOS: 0x9FB94; record: film.md#transitions
@@ -58,9 +78,13 @@ colour_step:
         move.w  d2,d3
         lsr.w   #1,d3
         cmp.w   #1,d1
-        beq.s   .instant
+        beq     .instant
         lea     old,a0                  ; 2: to black, and from black
         lea     black,a1
+        cmp.w   #3,d1                   ; 3: only to it, 4: only from it
+        beq.s   .mix
+        cmp.w   #4,d1
+        beq.s   .from
         cmp.w   d3,d0
         blt.s   .half
         move.l  a1,a0
@@ -70,13 +94,9 @@ colour_step:
         move.w  d2,d3
 .half   move.w  d3,d2
         bra.s   .mix
-.instant
-        cmp.w   d3,d0
-        bne.s   .after
-        lea     target,a0
-        lea     current,a1
-        bsr     palette_copy
-        bra.s   .after
+.from   move.l  a1,a0
+        lea     target,a1
+        bra.s   .mix
 .cross  lea     old,a0
         lea     target,a1
 .mix    ext.l   d0                      ; 0x9A7A0, 0x9A904, 0x9AA3C
@@ -100,14 +120,35 @@ colour_step:
         add.w   d2,d1
 .same   move.b  d1,(a2)+
         dbra    d4,.channel
-.after  move.w  colour_n,d0
+.after  bsr.s   .count
+        lea     current,a0
+        bsr.s   dac_set
+.done   movem.l (sp)+,d3-d4/a3
+        rts
+
+.instant                                ; at half its time, else the display is let alone,
+        cmp.w   d3,d0                   ; with what has turned there
+        beq.s   .now
+        bsr.s   .count
+        moveq   #0,d0
+        bra.s   .done
+.now    lea     target,a0
+        lea     current,a1
+        bsr     palette_copy
+        bra.s   .after
+
+.count  move.w  colour_n,d0
         addq.w  #1,d0
         move.w  d0,colour_n
         cmp.w   colour_steps,d0
         bls.s   .goes_on
         clr.w   colour_type
 .goes_on
-        lea     current,a0
+        rts
+
+; Target artefact: a0 = what the display has to show, into `dac`; returns whether it
+; is something else.
+dac_set:
         lea     dac,a1
         move.w  #COLOURS/4-1,d1
         moveq   #0,d0
@@ -118,5 +159,4 @@ colour_step:
         move.l  d2,-4(a1)
         moveq   #1,d0
 .next   dbra    d1,.compare
-.done   movem.l (sp)+,d3-d4/a3
         rts

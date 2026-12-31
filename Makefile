@@ -42,8 +42,10 @@ list:
 	@echo "wc1       make wc1        -> games/wc1/release/wc1.tos            (WC1DATA: make -C games/wc1 data)"
 	@echo "uw2       make uw2        -> games/uw2/build/falcon/uw2-falcon-smoke.tos (presenter smoke harness)"
 	@echo "descent   make descent    -> games/descent/build/disk/BENCH.TOS + build/logic/falcon/LOGIC.TOS (feasibility study; needs your disc image and the released source)"
-	@echo "tie       cd games/tie && python work/falcon_film.py build -> build/falcon/build-vga/C/TIE.TOS (the LucasArts logo and the main menu)"
-	@echo "pg uw falcon3 links386 lol magiccarpet icr: analysis and tools; no Falcon program yet"
+	@echo "tie       cd games/tie && python translate/falcon.py build -> build/falcon/game/hd/C/TIEF030.PRG, TIEF030.DAT (the game; from the player's files, not to be published)"
+	@echo "          and python work/falcon_film.py build -> build/falcon/build-vga/C/TIE.TOS (opening, registration, menu and Tech Room written by hand)"
+	@echo "pg        cd games/pg && python translate/falcon.py build -> build/falcon/game/C/PG/EXE/PGF030.PRG, PGF030.DAT (the game; from the player's files, not to be published)"
+	@echo "uw falcon3 links386 lol magiccarpet icr: analysis and tools; no Falcon program yet"
 
 pybin:
 	@mkdir -p $(PYBIN)
