@@ -6,7 +6,7 @@ overview is [renderer.md](../renderer.md).
 | | Source | Checked by |
 |---|---|---|
 | Reference | [`browser/tie-flight.js`](../../browser/tie-flight.js) | `node work/flight_check.mjs` against recorded flights of DOS |
-| Falcon | not begun | |
+| Falcon | not begun; the Tech Room draws single ships with [`ship.asm`](../../src/target/falcon/film/ship.asm) on the DSP or `ship.s` and `scan.s` on the 68030, [tech.md](tech.md#dsp) | |
 
 **Slice:** `0x56574`, the main view of a frame at 320×200, from the camera to the stars: the cockpit's front view
 and the view from outside. **Status:** in every frame that was recorded with its memory the reference takes the same steps as DOS
@@ -247,7 +247,10 @@ line fades to dark across. `0x1D81C` draws a mesh of lines in one colour each, s
 What is painted on a face: `0x1EC68`. A list of polygons and lines, surfaces from 0xF0 on; a corner lies at
 a vertex and so many 32nds along the two edges there. Near the eye they are placed in space, else in the
 picture. A line with both ends behind the eye has no points and leaves nothing. 0xFF and a distance: the rest only nearer than that. `0x633E6`: at such an edge the face's colour in the mesh's
-record is exchanged for the mark's, `0x631D5` puts it back at the line's end. `0x5ABF8` to `0x5AE30`, `0x58F4C` draw a polygon of its own.
+record is exchanged for the mark's; a mark that runs out of the window on the right is open at the line's end, and `0x631D5` puts the face's colour back there. `0x5ABF8` to `0x5AE30`, `0x58F4C` draw a polygon of its own.
+
+**A face's list goes on behind the corner that closes it** (found with the Tech Room, 2026-12-30): the first vertex again, a byte, the second vertex again. A mark
+names a corner by its place in that list, and one at the closing corner goes towards the entry behind it. That entry was taken for a pad before.
 
 **Reference:** `markings`, `markInSpace`, `markInPicture`, `mark`, `closeMarks`, `freePolygon`. **Difference:** none.
 

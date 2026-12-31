@@ -179,5 +179,5 @@
     self.film = film;
   }
 
-  global.TIEMenu = { Menu: Menu, Font: Font, textLine: textLine, PLACES: PLACES };
+  global.TIEMenu = { Menu: Menu, Font: Font, textLine: textLine, drawPointer: drawPointer, PLACES: PLACES };
 }(typeof globalThis !== "undefined" ? globalThis : this));

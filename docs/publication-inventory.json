@@ -13471,6 +13471,15 @@
    "sha256": "d7dede3e8a9fc18c7072b99fcedfb05b6c301e7cf1a511c46452d5184f50fbfb"
   },
   {
+   "path": "games/tie/analysis/functions/tech.md",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "8cbecfedcc8ba7fc1e502e5f3d824981ce6c0a8f",
+   "bytes": 9763,
+   "sha256": "1ad1a3163fb4d62bfd543cdaafc9a7394c951d6c73992bd802e7b2224b23c123"
+  },
+  {
    "path": "games/tie/analysis/qemu-boot.md",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -13541,6 +13550,15 @@
    "git_object": "52623a98681c337b4351522857a815f97368b1ab",
    "bytes": 7147,
    "sha256": "be280b5957bb761d130b5ed21f49f6f999fff446c373a6c1458d945dc3570bfa"
+  },
+  {
+   "path": "games/tie/browser/tie-tech.js",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "f7509a85e06da4d8e67a74a40d7e7098e8e59698",
+   "bytes": 11788,
+   "sha256": "c05535350825e00bcf83dbdc1bd8965e8cde699dba1aa344f581b120b0f342f6"
   },
   {
    "path": "games/tie/game/SWTieCD/TIE.CD",
@@ -17701,6 +17719,15 @@
    "sha256": "7e6871868765977efd4b90673b9b73c44a155b561aa7f26437319a0fd4732730"
   },
   {
+   "path": "games/tie/src/target/falcon/film/dsp.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "196dee1557acc92bc3c937d9cb36b4c557c8e3fc",
+   "bytes": 25038,
+   "sha256": "71daa22578dac1189d8115fc7bec5ae5e34bd2460c5a38c3388ffaaa37672ce2"
+  },
+  {
    "path": "games/tie/src/target/falcon/film/film.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -17753,6 +17780,42 @@
    "git_object": "12af11bd4c7fbd6dced1679b3558b048bb40f83d",
    "bytes": 5538,
    "sha256": "bb8d3e05ad7fd33fcf5df4ab0c8c9c0db952d9a92c2e0e17da61a93fea0f0b95"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/room.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "eceaa3a39f8b68c50a1222e92a44e8bc11fc6339",
+   "bytes": 31671,
+   "sha256": "640ecc0a7d009e8e5ea746022b7028d5ec55d92ed80b7dd4ccce1876d6bf977e"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/scan.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "0a6ce5352fe31993f44d4a8a388dd2e513446a2e",
+   "bytes": 26230,
+   "sha256": "b21d6caa98019d6f4886c8628d4aa652ca806db1e2516358a7081c8915d5456a"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/ship.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ac1e610b7d658bbab524bbea8963b6c509a1e05f",
+   "bytes": 79741,
+   "sha256": "14e7d1249149bebc52ce5e8de2aa9d41dcd8bbf843f2ec058297fa90ed2a42b6"
+  },
+  {
+   "path": "games/tie/src/target/falcon/film/ship.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a31b5aeca6a9bdde44e8129d782eac0d51d03c57",
+   "bytes": 62197,
+   "sha256": "43bc76738063f7a84b71745556a7a7016a32de8c8d925d65897ecff3f3a80a3a"
   },
   {
    "path": "games/tie/src/target/falcon/film/tap.s",
@@ -22282,6 +22345,15 @@
    "sha256": "dc2dedbebbd6ab57017f7c8e7e7ded50b35d2d0e512d56ce0246d4c491be1e36"
   },
   {
+   "path": "games/tie/work/pc/ship56.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "ca2a584eb17fa0e91ded6ed37949150e5cb6e853",
+   "bytes": 6167,
+   "sha256": "190724db9745729dc6be9586dac045e448531c99ce516fdbbe68c6be6904c339"
+  },
+  {
    "path": "games/tie/work/ratchet/probe.asm",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -22372,6 +22444,33 @@
    "sha256": "2b5e78aef7e5b8380580831c60995c0eeee772f9c2378023d4ae4b10fb531161"
   },
   {
+   "path": "games/tie/work/ship_dsp.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "9e6418bee03b3aa517ee4486c64d88d6a0e3ca7c",
+   "bytes": 11469,
+   "sha256": "0130c6a9b6b4b17c4c92cf3df0d2b7d936df932aec7004601fce4ae067bfba04"
+  },
+  {
+   "path": "games/tie/work/ship_dsp.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4ed4970d334d0d3902de7854280ba15b97be979b",
+   "bytes": 8257,
+   "sha256": "e57761b746ea2e0e1f5d7cb8092d7d23878a1021adddcac2d392e5f56698ec6c"
+  },
+  {
+   "path": "games/tie/work/ship_views.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "a8cafec6fc0f18ff30c6cbc403584bb6c6a0e1ac",
+   "bytes": 3158,
+   "sha256": "3916599be982ffbdd2ddf0de87c686c88c7d6a6130f488575484525693a2186c"
+  },
+  {
    "path": "games/tie/work/slice_objects.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -22415,6 +22514,15 @@
    "git_object": "f412d1f7b637bc0740aebdfa04efd9a9bc997a08",
    "bytes": 8996,
    "sha256": "e75aede9fe0977fcf657da863b5156ea174ed0eb24d62cdfb9bc6be3e2237e59"
+  },
+  {
+   "path": "games/tie/work/tech_check.mjs",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "25a92d7831ec9db1257917521346449435dc14a1",
+   "bytes": 3469,
+   "sha256": "acfc79a1f961011c7edcf4d962cbfc2a85844b798b6db4a9ba78b2aefcaec4e8"
   },
   {
    "path": "games/tie/work/tie.exe",

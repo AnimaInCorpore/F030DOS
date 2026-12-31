@@ -139,7 +139,9 @@ vbl:
         rts
 
 ; DOS: 0x8D370; record: film.md#clock
-; The rest of the film frame; what it took too long is not made up for.
+; The rest of the film frame; what it took too long is not made up for.  Only
+; the Tech Room keeps the time where the original has no trouble with it: `late`
+; are the frames that go by without a picture.  Record: tech.md#falcon
 wait_frame:
         move.l  ticks,d0
         move.l  d0,d1
@@ -147,7 +149,19 @@ wait_frame:
         moveq   #FRAME_TICKS,d2
         cmp.l   d2,d1
         blt.s   wait_frame
-        move.l  d0,frame_mark
+        clr.w   late
+        tst.b   catch_up
+        beq.s   .now
+        cmp.w   #2,frame                ; the fade is no part of it
+        blo.s   .now
+        divu.w  d2,d1
+        move.w  d1,d0
+        subq.w  #1,d0
+        move.w  d0,late
+        mulu.w  d2,d1
+        add.l   d1,frame_mark
+        rts
+.now    move.l  d0,frame_mark
         rts
 
 ; DOS: 0x8FE4C, the wait before the DAC is written; record: film.md#clock

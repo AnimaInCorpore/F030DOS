@@ -1,5 +1,6 @@
 ; The recorders of a test build; work/falcon_film.py reads what they write.
-; Its menu gets the input that DOS had: INPUT.RAW, x, y and button of each frame.
+; Its menu gets the input that DOS had: INPUT.RAW, x, y and button of each frame,
+; and so does the Tech Room: ROOM.RAW.
 ; Target artefact: nothing of this is in the program that is played.
 
         ifd     TAP_ON
@@ -25,6 +26,12 @@ tap_close:
         rts
 
 tap:
+        ifd     ROOM_ON
+        cmp.l   #room_scene,scene
+        beq.s   .wanted
+        rts
+.wanted
+        endc
         movem.l d0-d4/a0-a3,-(sp)
         move.l  ticks,d4
 .wait   move.b  base_new,d0
@@ -63,6 +70,53 @@ tap:
         move.l  d4,ticks
         movem.l (sp)+,d0-d4/a0-a3
         rts
+
+        ifd     VIEWS_ON
+; The ships of VIEWS.RAW, each three words: its number and the two angles.  For
+; each a word, `ship_good`, and what the ten groups of the window's lines have on a
+; page that is empty but for the ship.
+tap_views:
+        movem.l d3/a3-a6,-(sp)
+        lea     views_name,a0
+        lea     views,a1
+        bsr     file_load
+        lea     view_spans,a0
+        move.w  #VIEW_H-1,d0
+.none   move.w  #$7fff,(a0)+
+        dbra    d0,.none
+        lea     page_maps,a0
+        move.l  a0,map_now
+        move.l  views,a3
+        bra     .next
+.view   move.w  (a3)+,room_ship
+        bsr     ship_take
+        movem.w (a3)+,d0-d1
+        bsr     room_ship_begin
+        move.l  pages,a4
+        lea     room_behind,a5
+        lea     view_spans,a6
+        bsr     room_ship_show
+        moveq   #0,d0
+        move.b  ship_good,d0
+        move.w  d0,view_result
+        lea     (VIEW_TOP*WIDTH+VIEW_LEFT-CHUNKY_X)(a4),a0
+        lea     view_picture,a1
+        move.w  #VIEW_H-1,d1
+.line   moveq   #160/4-1,d0
+.four   move.l  (a0)+,(a1)+
+        dbra    d0,.four
+        lea     WIDTH-160(a0),a0
+        dbra    d1,.line
+        pea     view_result
+        move.l  #2+160*VIEW_H,-(sp)
+        move.w  tap_file,-(sp)
+        GEMDOS  $40,12
+.next   cmp.l   views+4,a3
+        blo     .view
+        bsr     tap_close
+        movem.l (sp)+,d3/a3-a6
+        rts
+        endc
 
         ifd     LIVE_ON
 ; The mouse packets of this frame, handed to TOS's mouse vector as its keyboard
@@ -119,17 +173,26 @@ pace_begin:
 pace_ready:
         moveq   #1,d0
         bra.s   pace_note
+        ifd     ROOM_ON
+pace_part:
+        moveq   #3,d0
+        bra.s   pace_note
+pace_load:
+        moveq   #4,d0
+        bra.s   pace_note
+        endc
 pace_shown:
         moveq   #2,d0
 pace_note:
-        movem.l d1-d2/a0,-(sp)
+        movem.l d1-d2/a0-a1,-(sp)
         lea     pace_log,a0
         add.l   pace_at,a0
         move.w  d0,(a0)+
         move.w  frame,d1
         tst.b   menu_on
         beq.s   .film
-        add.w   #$1000,d1
+        move.l  scene,a1
+        add.w   S_PACE(a1),d1
 .film   move.w  d1,(a0)+
         move.l  ticks,(a0)+
 .again  move.l  raw_ticks,d1
@@ -140,7 +203,7 @@ pace_note:
         move.l  d1,(a0)+
         move.l  d2,(a0)+
         add.l   #16,pace_at
-        movem.l (sp)+,d1-d2/a0
+        movem.l (sp)+,d1-d2/a0-a1
         rts
 
 pace_write:

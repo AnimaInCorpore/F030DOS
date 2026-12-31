@@ -4,6 +4,8 @@
     python work/dos_capture.py logo            the LucasArts logo, logo_f
     python work/dos_capture.py title           the title: Star Wars, and the text that scrolls
     python work/dos_capture.py menu            the main menu: the pointer visits every door, then clicks
+    python work/dos_capture.py tech            the Tech Room behind door 3: its buttons, some ships, the way out
+    python work/dos_capture.py ships           the same, one ship after the other for eight frames each
     python work/dos_capture.py logo --times    how long its frames take
 
 The game runs in DOSBox Staging (work/dos_oracle.py).  It is stopped at
@@ -30,13 +32,32 @@ OUT = dos.ROOT / "build/dos/capture"
 PRESENTED, FRAME_DONE = 0x9FFEC, 0x9F48B
 FILM, SHADOW, RATE, HEAP = 0xF64A8, 0xD2C58, 0xD2B82, 0xD2F84
 GAME, TITLE_FRAME = 0xF56F8, 0xF5688
-SCENES = {"logo": 6, "title": 8, "menu": 110}   # numbers of the state machine 0x672DF
+SCENES = {"logo": 6, "title": 8, "menu": 110, "tech": 150, "ships": 150}   # numbers of the state machine 0x672DF
 REGISTER = 100
 VIEW, MOUSE, PRESSED, BUTTON, TAKEN, DRAWN, PILOT = 0xD2F64, 0xD2BE6, 0xD2BEA, 0xD2BFA, 0xD2BE2, 0xD2E62, 0xFAE30
 # frame of the menu: where the pointer goes, and whether the button is down
 TOUR = {8: (100, 77, 0), 20: (100, 60, 0), 21: (150, 78, 0), 34: (152, 95, 0), 47: (235, 75, 0), 60: (290, 80, 0),
         73: (16, 128, 0), 86: (60, 110, 0), 92: (190, 100, 0), 94: (16, 128, 0), 96: (60, 110, 0), 99: (319, 199, 0),
         104: (0, 0, 0), 108: (235, 75, 0), 111: (235, 75, 1), 114: (240, 77, 1), 116: (240, 77, 0)}
+TO_TECH = {3: (235, 75, 0), 5: (235, 75, 1), 8: (235, 75, 0)}
+BEFORE, NEXT, TURN, BACK, DOOR = (77, 157), (279, 157), (77, 171), (279, 171), (40, 70)      # places in the Tech Room
+
+
+def clicks(*what):
+    """{frame: (x, y, down)} from (frame, place, frames that the button is down) and so on."""
+    out = {}
+    for f, (x, y), n in what:
+        out[f] = (x, y, 0)
+        if n:
+            out[f + 1], out[f + 1 + n] = (x, y, 1), (x, y, 0)
+    return out
+
+
+TECH = clicks((20, (200, 100), 0), (165, TURN, 1), (175, TURN, 30), (215, BACK, 9), (232, BEFORE, 2), (260, NEXT, 1), (268, NEXT, 12),
+              (300, BEFORE, 1), (310, BEFORE, 1), (320, BEFORE, 1), (480, DOOR, 0), (490, (300, 100), 0), (500, DOOR, 0), (505, DOOR, 2))
+SHIPS = clicks(*((8 * k + 8, NEXT, 1) for k in range(72)), (8 * 73, DOOR, 2))
+TOURS = {"menu": {"menu": TOUR}, "tech": {"menu": TO_TECH, "tech": TECH}, "ships": {"menu": TO_TECH, "tech": SHIPS}}
+SHIP, WRITTEN, TURNED, ROUND = 0xFB3FE, 0xF599A, 0xF6534, 0xF6546      # of the Tech Room: which ship, how far its text is, its angles
 
 
 def pointer(b, handle):
@@ -51,17 +72,18 @@ def frame(b):
     scene = b.g.u16(b.u32(GAME) + 0x14)
     if scene == SCENES["title"]:
         return scene, b.u16(TITLE_FRAME)
-    if scene == SCENES["menu"]:
+    if scene in (SCENES["menu"], SCENES["tech"]):
         return scene, b.g.u16(b.u32(VIEW) + 0xE8)
     film = b.u32(FILM) if scene == SCENES["logo"] else 0        # another scene leaves it dangling
     return scene, b.g.u16(film + 0x2E) if film else -1
 
 
 class Player:
-    """Plays the way to the menu and the tour through it, one call for every stop."""
+    """Plays the way to the menu and the tours through the rooms, one call for every stop."""
 
-    def __init__(self, b):
+    def __init__(self, b, name):
         self.b, self.scene, self.stops, self.done = b, None, 0, -1
+        self.tours = {SCENES[k]: v for k, v in TOURS[name].items()}
 
     def key(self, ch, scan):
         """A key into the BIOS buffer at 40:1E."""
@@ -71,14 +93,16 @@ class Player:
         g.write(0x41C, (tail + 2 if tail < 0x3C else 0x1E).to_bytes(2, "little"))
 
     def __call__(self, scene, frame):
-        self.stops = self.stops + 1 if scene == self.scene else 0
+        if scene != self.scene:
+            self.stops, self.done = -1, -1
+        self.stops += 1
         self.scene = scene
         if scene in (SCENES["logo"], SCENES["title"]) and self.stops == 5:
             self.key(13, 0x1C)
         elif scene == REGISTER and self.stops in (30, 33, 36, 45):
             self.key(*{30: (98, 0x30), 33: (111, 0x18), 36: (98, 0x30), 45: (13, 0x1C)}[self.stops])
-        elif scene == SCENES["menu"]:
-            for f, (x, y, down) in TOUR.items():
+        elif scene in self.tours:
+            for f, (x, y, down) in self.tours[scene].items():
                 if self.done < f <= frame:
                     self.at = x.to_bytes(2, "little") + y.to_bytes(2, "little")
                     self.b.g.write(self.b.host(MOUSE), self.at)
@@ -98,7 +122,7 @@ def times(name, port, seconds):
         code, dat = dos.loaded(g, lin.MEM)
         b = dos.Stops(g, code, dat, lin.MEM)
         b.set(FRAME_DONE)
-        play = Player(b) if name == "menu" else None
+        play = Player(b, name) if name in TOURS else None
         end = time.time() + seconds
         while time.time() < end and b.wait(10):
             scene, f = frame(b)
@@ -118,7 +142,9 @@ def record(b):
     shadow = pointer(b, g.u16(b.u32(SHADOW) + 0x10))
     scene, f = frame(b)
     r = dict(scene=scene, frame=f, step=c["ebp"], clock=b.clock, rate=b.u16(RATE))
-    if scene == SCENES["menu"]:
+    if scene == SCENES["tech"]:
+        r.update(ship=b.u16(SHIP), written=b.u16(WRITTEN), angles=[b.u16(TURNED), b.u16(ROUND)])
+    if scene in (SCENES["menu"], SCENES["tech"]):
         r.update(taken=[b.u16(TAKEN), b.u16(TAKEN + 2)], buttons=b.u16(0xD2BF8),
                  drawn=[b.u16(DRAWN), b.u16(DRAWN + 2)], pilot=b.u16(PILOT))
     return r, \
@@ -133,7 +159,7 @@ def capture(name, port, seconds):
         code, dat = dos.loaded(g, lin.MEM)
         b = dos.Stops(g, code, dat, lin.MEM)
         b.set(PRESENTED)
-        play = Player(b) if name == "menu" else None
+        play = Player(b, name) if name in TOURS else None
         end = time.time() + seconds
         while time.time() < end and b.wait(10):
             scene, f = frame(b)

@@ -1714,6 +1714,15 @@ disagree by construction. *(CMN, 2026-10-07.)*
   91 of 80. Keep the background as a page, copy the 16-pixel groups under a changed box from it and draw what
   lies above them again: 22.0 ms, 56.1 at most. With two pages the change before this one has to be drawn again
   as well. Hatari only. Evidence: TIE `src/target/falcon/film/menu.s`, `draw.s`.
+- **Keep the 68030's renderer when the DSP takes over, and try the DSP program without the machine first.** TIE's ships were drawn by the 68030, pixel for
+  pixel like DOS, before the DSP had a line of code. The DSP program is the same routines, so each one had an answer to be compared with. It was written against
+  Hatari's DSP core alone, called from a small C program with the model, the angles and the wanted pixels: 3,168 views in ten seconds, a profile and a
+  count of words that came late. In the whole machine all 66 ships were then right at the first start. The old renderer stays as the stand-in for a DSP that
+  another program has, chosen by a word that the DSP program sends when it begins. Hatari only. Evidence: TIE `work/ship_dsp.py`, `work/pc/ship56.c`, `src/target/falcon/film/dsp.s`.
+- **The DSP can fill planar pages too: a line at a time, by adding table words.** For 256 colours let each colour have two long words with one byte for
+  each plane; shift and add them for sixteen pixels and the eight plane words are there, with a ninth for the pixels that are not the background. It takes 17 percent of
+  the DSP's time for TIE's ships. The 68030 gets nine words for sixteen pixels straight onto the page and needs no buffer: 28 ms a picture instead of 95.
+  Hatari only (F030Arcade's patched build of 2026-12-28). Evidence: TIE `src/target/falcon/film/ship.asm`, `analysis/functions/tech.md` (DSP).
 - **Let the vertical blank own the mouse pointer.** Put it on the page that is shown, keep what is under it, take it off
   before the pages change. It never gets into a page that is being drawn and moves at the monitor's rate over a
   scene of 12.5 pictures a second. Evidence: TIE `src/target/falcon/film/pointer.s`.
@@ -1726,6 +1735,17 @@ disagree by construction. *(CMN, 2026-10-07.)*
   ships, and the note said they were not flat arrays. They are; `0x7Fxx` repeats an earlier coordinate. The routine that
   multiplies them showed it in minutes, and then all 7,995 meshes and every box agreed. Evidence: TIE
   `analysis/renderer.md`, `work/ship.py`.
+- **Try every model from random sides, not only what a recording shows.** The recordings of TIE's Tech Room had all 66 ships,
+  but only eight frames of most. Once the reference agrees with the original, it can judge the port alone: a test build takes a list of
+  ships and angles from a seed and draws them, 792 views a run. Name the seeds beside the result. Evidence: TIE `work/ship_views.mjs`,
+  `work/falcon_film.py views`, `analysis/functions/tech.md`.
+- **Divide a renderer into passes that each fit the 68030's instruction cache.** For TIE's ships the first
+  traces all edges, the second writes the picture's runs into a list, the third paints them. The pixels are the same, and one loop for
+  all had taken 9 % longer. Hatari only. Evidence: TIE `src/target/falcon/film/scan.s`, `analysis/functions/tech.md`.
+- **Too slow for the original's rate: leave pictures out, not steps.** Of TIE's 66 ships, 52 need more than
+  the 80 ms of a frame on the 68030 (VGA). The port counts the frames that have gone by, does the input and the step of each and draws only the last, so a ship turns as fast
+  as in DOS (587 frames in 46.94 s against 46.88) and only the number of pictures falls. Test the two separately: the pictures with the clock
+  stopped and a picture for every frame, the pace in a build that writes no pictures. Hatari only. Evidence: TIE `src/target/falcon/film/film.s`, `hw.s`.
 - **One log format for the original and the port.** The Falcon test build writes the same records,
   and one checker runs the reference against either. Let the reference take its clock from the
   recording, and let it decide only deadlines that both reached within a few ticks. Read the
@@ -3243,4 +3263,5 @@ its `docs/ENGINE.md` / `HUD.md` / `MENU.md` and METHOD.md §4.6–4.7.
    transform, back faces and hidden pixels on the DSP, filling by the 68030 and the blitter. TIE has flat and
    Gouraud faces instead of textures. `analysis/dsp-3d.md` has the comparison of the ports and what a real
    frame of the original draws, from 20 recorded flights (`work/dos_flight.py`, 2026-12-30). The reference in
-   JavaScript is done (`browser/tie-flight.js`, `analysis/functions/flight.md`); the trial of the two picture depths is next.
+   JavaScript is done (`browser/tie-flight.js`, `analysis/functions/flight.md`), and the DSP draws the Tech Room's single
+   ships to the planes (`src/target/falcon/film/ship.asm`, 2026-12-30); the trial of the two picture depths and a whole scene are next.

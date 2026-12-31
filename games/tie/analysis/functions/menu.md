@@ -10,7 +10,7 @@ Updated 2026-12-30. DOS image and addresses as in [film.md](film.md): `Z_TIE__.E
 **Slice:** state 110 of the state machine `0x672DF`, function `0x70820`, for a new pilot: the hangar, six
 doors, the sign, the pointer, the click. **Status:** reference and Falcon present the same 130 pictures
 with the same 256 colours as DOS, byte for byte, in the same frames, and end in the same one with
-the same next state. What the recording does not have is under [Unproven](#unproven).
+the same next state. What the recording does not have is under [Unproven](#unproven). Behind door 3 is the [Tech Room](tech.md).
 
 ## Evidence
 
@@ -41,7 +41,7 @@ with the pointer; the view's callback. **A door opens in the frame that takes th
 callback `0x70C8C` shows the pointer after frame 0, so the fade is without it. The view ends after
 the frame in which `0x9F15C` got a next state; that frame is presented.
 
-**Falcon:** `film_play` with `menu_on`. **Difference:** frames in which nothing changes are not drawn
+**Falcon:** `film_play` with `menu_on` and `menu_scene`. **Difference:** frames in which nothing changes are not drawn
 again, see [Falcon](#falcon).
 
 ## Places
@@ -61,7 +61,7 @@ Areas in the order they are searched; left, top, right, bottom, the last two out
 Door 1 (text 0x24) has no area. Callback `0x70CC0`: the door's and the sign's `+0x5A` = 1, the sign's
 `+0x5C` = door; at a release the area's `+0x1F` = state. `0x70DD4` hands that to `0x9F15C`.
 
-**Falcon:** `places`, `menu_input`, `menu_update`. **Difference:** the states are not ported. A click
+**Falcon:** `places`, `menu_input`, `menu_update`. **Difference:** only state 150 is ported, the [Tech Room](tech.md). A click on another door
 ends the menu as in DOS, and it comes again.
 
 ## Input
@@ -71,7 +71,7 @@ where they were; a release between two presses is not lost. `0xABC00` makes 1 (d
 3 (up) of it. `0xAB5A8`: a press on a type-4 area keeps the pointer (`[0xD300C]`); the area gets every
 frame until the release, **which counts even if the pointer has left it**. Both buttons act.
 
-**Falcon:** `mouse`, `mouse_take`, `menu_input`. **Difference:** a step of the mouse is a pixel; DOS
+**Falcon:** `mouse`, `mouse_take`, `place_take`. **Difference:** a step of the mouse is a pixel; DOS
 scales by `0x8FD08`, not read. Escape ends the program, a target artefact: what keys do in the menu was not read.
 
 ## Doors
@@ -87,7 +87,7 @@ down to the first. Sounds at the ends are not ported (user decision).
 its box twice: one to the right and down in colour 16, then in colour 15. The box is left to
 right + 1 and top to bottom + 1; halves are rounded down.
 
-**Falcon:** `sign_paint`. **Difference:** the text is drawn into the converted picture, once for
+**Falcon:** `sign_paint`, `sign_middle`. **Difference:** the text is drawn into the converted picture, once for
 each place.
 
 ## Text
@@ -96,7 +96,7 @@ each place.
 menu's are lines `i` of the first block of `TIETEXT0.LFD`, `TEXT tietext0`. A block is a word of
 length and lines that end with 0.
 
-**Falcon:** `sign_paint`. **Difference:** only the menu's lines are looked up.
+**Falcon:** `text_line`. **Difference:** only lines of the first block are looked up.
 
 ## Font
 
@@ -106,7 +106,7 @@ pixel in the highest bit. Font 0 is `font8` of `EMPIRE.LFD`, font 1 `font6` (`0x
 pixel apart (`0x9C9C3`). `0x9D4D0` measures, `0xB2A80` draws; characters outside the font are left out.
 In a text, bytes 1 and 2 change the colour: not used by the menu, refused by the reference.
 
-**Falcon:** `text_width`, `text_draw`. **Difference:** fonts of 16 bits a row only.
+**Falcon:** `font_load`, `font_use`, `text_width`, `text_draw`; `label_make` in the Tech Room. **Difference:** `text_draw` takes fonts of 16 bits a row only.
 
 ## Pointer
 
@@ -119,27 +119,27 @@ frame, `0x8D3AC` → `0x8F20C` → `0x9B8FD` moves it on the display, so it is n
 
 ## Falcon
 
-`TIE.TOS`, 11,962 bytes, tested with 4 MB: the logo, then the menu. It reads `LOGO`, `MAINMENU`, `EMPIRE` and
+`TIE.TOS`, 31,826 bytes with the Tech Room, tested with 4 MB: the logo, then the menu. For these two it reads `LOGO`, `MAINMENU`, `EMPIRE` and
 `TIETEXT0.LFD` from `RESOURCE`. A key ends the logo, Escape the menu.
 
 | Difference | Why | Kind |
 |---|---|---|
 | `main-1` and `main-2` are kept as a page; when a door or the sign changes, the groups under it are copied from there and what lies over them is drawn again | drawing the whole hangar took 71 ms on average on a VGA and up to 91 of the 80 there are | target artefact |
 | the pointer is put on the shown page and taken off in the vertical blank | it never is in a page that is being drawn, and moves at the monitor's rate | target artefact |
-| no title and no registration between logo and menu; no scenes behind the doors | not ported yet | open |
+| no title and no registration between logo and menu; behind the doors only the Tech Room | not ported yet | open |
 | no sound | user decision | open |
 
 | Hatari, 16 MHz, 4 MB | Pictures like DOS | Work for a frame with something new, mean | Most | Frames 1 to 113 |
 |---|---|---|---|---|
-| VGA monitor | 235 of 235, logo and menu | 22.0 ms | 56.1 ms | 2,253 ticks, DOS 2,244 |
-| RGB monitor | 235 of 235 | 23.9 ms | 51.7 ms | 2,253 ticks, DOS 2,244 |
+| VGA monitor | 235 of 235, logo and menu | 22.2 ms | 55.9 ms | 2,253 ticks, DOS 2,244 |
+| RGB monitor | 235 of 235 | 23.8 ms | 51.6 ms | 2,253 ticks, DOS 2,244 |
 
 - Hatari as in [film.md](film.md#falcon). These are emulator times, not a Falcon's.
 - The most is frame 1, which fills the second page; it is the nine ticks. DOS's clock stood still while it was recorded.
 - In the check the first eight pictures are compared with the logo's last picture and the first half of a fade from it.
-- `falcon_film.py live`: 191 pictures like the reference with packets through TOS's mouse vector: both far
-  corners, a press on door 6 let go elsewhere, a click between two frames, two returns to the menu, Escape.
-- `falcon_mouse.py`: the program that is played, moves and a click through Hatari's keyboard processor.
+- `falcon_film.py live`: 314 pictures like the reference with packets through TOS's mouse vector: both far
+  corners, a press on door 6 let go elsewhere, a click between two frames, two visits to the [Tech Room](tech.md#falcon), Escape.
+- `falcon_mouse.py`: the program that is played, moves and clicks through Hatari's keyboard processor.
 
 ## Unproven
 

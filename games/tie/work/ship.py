@@ -55,9 +55,9 @@ def mesh(d, o):
         if n == 2:                                      # a line: v, v, edge
             vs, es = d[at + 3:at + 5], d[at + 5:at + 6]
             out["lines"] += 1
-        else:                                           # v, edge, v, edge ... and the first v again
-            vs, es = d[at + 3:at + 4 + 2 * n:2], d[at + 4:at + 3 + 2 * n:2]
-            assert vs[0] == vs[-1], "a face is not closed"
+        else:                                           # n times v, edge; the first v again, a byte, the second again
+            vs, es = d[at + 1:at + 4 + 2 * n:2], d[at + 2:at + 1 + 2 * n:2]
+            assert vs[-2:] == vs[:2], "a face is not closed"
         assert max(vs) < nv and max(es) < ne, "an index is out of range"
         out["gouraud"] += d[at] >> 6 & 1
         out["two-sided"] += d[at] >> 7

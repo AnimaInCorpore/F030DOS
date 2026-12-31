@@ -68,15 +68,20 @@ All output goes to `build/` (gitignored): recordings and listings of the origina
 | the game running in DOSBox Staging, screens sampled | `python work/dos_oracle.py boot --seconds 60` (`--sound none` or `sb16`, `--keep`; `stop boot`) | `analysis/qemu-boot.md` §DOSBox Staging |
 | `build/dos/capture/logo.bin`, `.json`: every picture the logo presents | `python work/dos_capture.py logo` | `analysis/functions/film.md` |
 | `build/dos/capture/menu.bin`, `.json`: the menu's pictures, the input it took and the pilot, with a tour of the doors and a click | `python work/dos_capture.py menu --seconds 100` | `analysis/functions/menu.md` |
+| `build/dos/capture/tech.bin`, `ships.bin`, `.json`: the Tech Room's pictures with its ship, text and angles; every button and eight ships, or every ship for eight frames | `python work/dos_capture.py tech --seconds 200` · `ships` | `analysis/functions/tech.md` |
 | `build/dos/capture/logo.times.json` | `python work/dos_capture.py logo --times` | same |
 | `build/dos/flight/<mission>.bin`, `.json`: a mission flown by a simple pilot, with a log of every mesh, polygon, edge and run of pixels a frame, the camera, the objects and the screen | `python work/dos_flight.py record b8m6dm --seconds 50` (`--close fighters\|ships`: set down near them, 25 s; `--missiles`: fire those too; `--port` for several side by side) | `analysis/renderer.md` §In flight |
 | `…-memN.mem`: the same with the machine's whole memory in every Nth frame, 3 to 13 MB | `python work/dos_flight.py record b8m6dm --seconds 25 --memory 10` | `analysis/functions/flight.md` §Evidence |
 | the flight view's reference against every recording that has memory, step by step and pixel by pixel (47 flights: 1 min) | `node work/flight_check.mjs [NAME [from [to]]]` | same |
 | each recorded frame drawn again from its runs and compared; what a frame holds | `python work/dos_flight.py check\|stats b8m6dm b8m6dm-ships …` | same, `dsp-3d.md` |
 | listing of the 32-bit image with fixups applied and strings and modules named | `python work/lin.py dis\|fn\|xref\|calls\|str …` | its docstring |
-| the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` | `analysis/functions/film.md`, `menu.md` |
-| the Falcon program, its check, the menu with a mouse, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb]` | same |
-| the program that is played, moves and a click through Hatari's window (Windows, about 45 s) | `python work/falcon_mouse.py` | `analysis/functions/menu.md` |
+| the reference against the recording | `node work/film_check.mjs` · `node work/menu_check.mjs` · `node work/tech_check.mjs [tech\|ships]` | `analysis/functions/film.md`, `menu.md`, `tech.md` |
+| the Falcon program, its check, menu and room with a mouse, its times | `python work/falcon_film.py build\|check\|live\|pace\|play [--monitor rgb] [--scene tech\|ships]` | same |
+| the Tech Room's ships on the Falcon from random sides, against the reference (`work/ship_views.mjs`) | `python work/falcon_film.py views --count 12 --seed 1` | `analysis/functions/tech.md` |
+| the same drawn by the 68030 alone, as where the DSP is not to be had; also with `check`, `pace` and `play` | `python work/falcon_film.py views --count 6 --seed 5 --no-dsp` | same |
+| `build/dsp/SHIP.LOD`, `ship.bin`: the DSP's part of `TIE.TOS` (needs DOSBox for Motorola's assembler); `falcon_film.py` calls it | `python work/ship_dsp.py build` | `analysis/functions/tech.md` §DSP |
+| that program alone in Hatari's DSP core (`work/pc/ship56.c`, needs gcc and Hatari's sources), against the reference (`work/ship_dsp.mjs`); where its time goes | `python work/ship_dsp.py check --count 12 --seed 1` · `profile` | same |
+| the program that is played, moves and clicks through Hatari's window: into the Tech Room and out (Windows, about 75 s) | `python work/falcon_mouse.py` | `analysis/functions/menu.md`, `tech.md` |
 | `SHIP`: check of every record, sizes, and what a ship covers on the screen | `python work/ship.py audit\|count\|cover` | `analysis/renderer.md`, `dsp-3d.md` |
 
 ## Reassembly ratchet (P4.2)

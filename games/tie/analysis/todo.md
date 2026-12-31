@@ -240,18 +240,22 @@ reassembles byte-identically (`reassembly.md`).
   `0x78520` replaces state 7 by 8, and the file is not on the CD (corrected 2026-12-30).
 - [x] **P5.3 The main menu** (state 110) **DONE 2026-12-30** for a new pilot: doors, sign,
   pointer and click as in DOS on all 130 pictures; `functions/menu.md`.
-- [ ] **P5.4 Behind the doors.** The registration (state 101, door 5) gives the menu its pilot, and
+- [ ] **P5.4 Behind the doors.** **The Tech Room** (state 150, door 3) **DONE 2026-12-30**: 1,129 pictures with all 66 ships as in
+  DOS, `functions/tech.md`. ~~Heavy ships have no picture in every frame yet (95 of 80 ms in the mean, 269 at most): the DSP's first task.~~ **DONE
+  2026-12-30:** the DSP draws the ships, 28 ms a picture in the mean, all 66 with a picture for every frame (`functions/tech.md` §DSP).
+  Next: the registration (state 101, door 5) gives the menu its pilot, and
   the menu's other texts need one with a tour. Then the rooms that lead to a flight.
 - [ ] **P5.5 Flight.** Read so far: `renderer.md`, `SHIP` complete. **Recorded 2026-12-30:** 20 flights of
   the original, every pixel of the view explained (`work/dos_flight.py`, `renderer.md` §In flight).
   **Reference in JavaScript 2026-12-30:** `browser/tie-flight.js`, every step and pixel of 1,315 frames from 32 missions as in
-  DOS (`node work/flight_check.mjs`, `functions/flight.md`). Next the trial of the two picture depths, step 3 of
-  `dsp-3d.md` §Order of work. Open in the reference: what `functions/flight.md` lists under Unproven, first the side
+  DOS (`node work/flight_check.mjs`, `functions/flight.md`). **The first ship on the DSP 2026-12-30**, in the Tech Room. Next the trial of the
+  two picture depths and a whole scene, steps 3 and 4 of `dsp-3d.md` §Order of work. Open in the reference: what `functions/flight.md` lists under Unproven, first the side
   and rear views and the target's display.
 
 ## Suggested order (updated 2026-12-30)
 
-The trial of the two picture depths (P5.5) and P5.4 → P5.2, with the static work below
+~~The DSP program for the Tech Room's ship~~ is done (`dsp-3d.md` §Order of work, step 4). Next the DSP program for a scene of the flight and the trial of the two
+picture depths (P5.5), and the rest of P5.4 → P5.2, with the static work below
 beside it. ~~The trace of a flight~~ is done and confirms the DSP plan; so is ~~the flight's reference in JavaScript~~. The CD driver decision is
 no longer needed for DOSBox Staging; it would only open QEMU and 86Box.
 

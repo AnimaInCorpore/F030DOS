@@ -43,9 +43,26 @@ A_NAME          equ     58              ; its eight letters in the file
 A_FLAG          equ     62              ; +5A, for the scene
 A_PAINT         equ     64              ; what else belongs into its picture
 A_UNDER         equ     68              ; it is a part of the background, `under`
-A_SIZE          equ     70
+A_SECOND        equ     70              ; +5C, for the scene too
+A_SIZE          equ     72
 
-FILES           equ     4
+; What a menu or a room does in each frame
+S_INPUT         equ     0               ; what the mouse does
+S_UPDATE        equ     4               ; returns whether something is new
+S_DRAW          equ     8               ; that, onto the page that is not shown
+S_WHOLE         equ     12              ; frames at its beginning that draw_actors makes
+S_PACE          equ     14              ; its mark in PACE.LOG
+
+; A font
+FONT_WIDTHS     equ     0
+FONT_GLYPHS     equ     4
+FONT_FIRST      equ     8               ; the first letter that it has
+FONT_COUNT      equ     10
+FONT_HEIGHT     equ     12
+FONT_WIDE       equ     14              ; a word for each line of a letter, not a byte
+FONT_SIZE       equ     16
+
+FILES           equ     5
 
         macro   GEMDOS                  ; number, bytes on the stack with it
         move.w  #\1,-(sp)
@@ -64,6 +81,16 @@ FILES           equ     4
         addq.l  #\2,sp
         else
         lea     \2(sp),sp
+        endc
+        endm
+
+; A note for the times of the Tech Room: PART part, a part of a picture's work is
+; done; PART load, a ship begins or ends to be loaded
+        macro   PART
+        ifd     PACE_ON
+        ifd     ROOM_ON
+        bsr     pace_\1
+        endc
         endc
         endm
 

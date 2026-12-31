@@ -1,6 +1,7 @@
 # What the DSP can do for the 3D view
 
-2026-12-30, with the figures of [recorded flights](renderer.md#in-flight) since the same day. No 3D code of this port exists yet. Three kinds of statement are kept apart:
+2026-12-30, with the figures of [recorded flights](renderer.md#in-flight) since the same day. The flight has no Falcon code yet; the
+Tech Room's ships do, first [on the 68030 alone](#what-the-68030-does-alone), now [on the DSP](#what-the-dsp-does-in-the-tech-room). Three kinds of statement are kept apart:
 **measured** (by a script here or by a sibling port, in Hatari unless a real Falcon is named), **read** (from the
 DOS code, [renderer.md](renderer.md)) and **inferred**.
 
@@ -56,6 +57,44 @@ What follows (inferred):
   what the last two covered.
 - **The target's display is a second scene.** It is small on the screen, but near fighters it has 32 of the 48 faces that show. It must be in the budget.
 
+### What the 68030 does alone
+
+**Measured** (Hatari, 16 MHz, VGA; [functions/tech.md](functions/tech.md#falcon)): the Tech Room draws one ship of the finest mesh in a window of 147×170,
+all pixels as in DOS, without the DSP: 95 ms a picture as the mean of 66 ships, 173 for the TIE Fighter, 269 for a TIE Defender near the viewer. A profile of
+the ships' part, earlier the same day (`ship.s`, `scan.s`; 83 ms then as the mean of random views):
+
+| Part | Share |
+|---|---:|
+| vertices, faces, light, edges | about 40 % |
+| the scan: which face is seen from where to where | 28 % |
+| painting, flat and Gouraud | 10 % |
+| the list of runs between the two | 5 % |
+
+The rest is spread over marks, lines and loading of the caches. Turning the bytes into planes comes on top: 12 ms in the mean, 25 for a ship that fills the window.
+
+What follows (inferred): **the split holds, and the scan belongs to the DSP as much as the geometry does.** Both are two thirds of the time, painting is a tenth. A
+16-bit picture would save the planes, not more. The room is also the place to try the DSP program: one ship, no cockpit, and every picture can be compared with DOS.
+
+### What the DSP does in the Tech Room
+
+**Measured** (the same Hatari, the same window, 2026-12-30; [functions/tech.md](functions/tech.md#dsp)): the DSP draws the ship from the model to the planes, every picture
+still as in DOS. A picture takes 28 ms instead of 95 in the mean of 66 ships, 51 instead of 175 for the TIE Fighter, 59 instead of 269 for the TIE Defender near the viewer.
+
+| | |
+|---|---:|
+| the DSP for a picture, in the mean of 3,168 views, with sending | 19.7 ms |
+| of it until the first line comes: vertices, faces, light, edges | 6.2 ms |
+| the longest | 57.2 ms |
+| the largest single part: a byte a pixel into planes | 17 % |
+| the 68030 to take the lines, in the mean / near the viewer | 13 / 32 ms |
+
+What follows (inferred):
+
+- **The scan went to the DSP and stays there.** With it the 68030 gets finished pixels, not spans: nine words for sixteen pixels. Near a large ship the host port is then what costs most.
+- **256 colours are possible without a chunky buffer on the 68030.** The DSP makes the planes a line at a time, for a sixth of its time.
+- The flight's window is about twice as wide and has up to 120 objects. A model of the finest mesh takes 1,540 words of X and of Y in the median, 4,225 at most
+  (C-3 Passenger Liner), of 5,812 that this program leaves free. Two to four ships fit together, not all of a mission: the coarser meshes have to be counted too.
+
 ## What the siblings show
 
 | Port | Work of the DSP | Measured |
@@ -79,7 +118,7 @@ What follows (inferred):
 | Transform, back faces, light, projection | DSP | multiplications; up to 1,357 vertices and 837 faces a frame. The meshes of a mission can stay in its memory if they fit (to be counted) |
 | Order | both: components by the 68030 with the BSP in the record, faces by the DSP with the BSP in the mesh | the exact test of the original (`0x1BBF4`) needs the face that is open at that pixel, its plane and two points |
 | Hidden surfaces, cockpit | DSP, front to back with a bit a pixel, the cockpit set first | proven in the chase, and it writes every pixel once like the original |
-| Spans to the 68030 | host port, {place, length, colour, step}; runs of one to four pixels as place and colours | a few words a span, not the pixels |
+| Spans to the 68030 | host port, {place, length, colour, step}; runs of one to four pixels as place and colours. The Tech Room sends finished groups instead, see above | a few words a span, not the pixels |
 | Flat fill | 68030 for short runs, blitter for the long ones of large ships | 5.7 against 16.6 cycles a pixel |
 | Gouraud fill | 68030, from a ramp; long runs in pieces of one shade | needs a trial: 77 % of all faces are Gouraud |
 | Stars, sprites, instruments | 68030 | dots and bitmaps |
@@ -129,5 +168,6 @@ F030TREX or from Underworld II's `faces.asm`.
    [functions/flight.md](functions/flight.md). Two things matter for the split: the original decides between two meshes by the faces that are
    **open at that pixel** (`0x1BBF4`), so an order made once a frame can differ from it; and pictures (glows, explosions, planets)
    go through the same hidden surfaces, as holes that show a second buffer.
-3. The trial of the two depths with the recorded spans, 68030 only.
-4. The DSP program for one ship, then for a scene.
+3. The trial of the two depths with the recorded spans, 68030 only. For 256 colours the Tech Room's figures above are a first answer.
+4. ~~The DSP program for one ship, in the Tech Room, where the 68030's version is the yardstick~~ **DONE 2026-12-30**, `src/target/falcon/film/ship.asm`, `dsp.s`,
+   [functions/tech.md](functions/tech.md#dsp): 66 of 66 ships in every frame. Then for a scene: several objects, the near plane, erasing, the cockpit.
