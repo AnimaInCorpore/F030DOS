@@ -62,7 +62,7 @@ class Play:
         """A snapshot from now on, the next but `skip`: the pointer in pixels, its buttons, the screen."""
         self.k = max([int(f.suffix[1:]) for f in self.d.glob("mouse.*")], default=0) + 1 + skip
         f, g = self.d / f"mouse.{self.k:03d}", self.d / f"mouse.{self.k + 1:03d}"
-        end = time.time() + 100
+        end = time.time() + 600                 # the computer may have other things to do
         while not g.exists():                   # then this one is complete
             if time.time() > end or self.p.poll() is not None:
                 raise SystemExit(f"no snapshot {self.k}")

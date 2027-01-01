@@ -63,14 +63,23 @@ def assemble(name, lines):
     return (OUT / f"{name}.bin").read_bytes()
 
 
-# What is written by hand, in rt/shapes.s: functions, and parts from a label to another with what stands there instead.
+# What is written by hand, in rt/shapes.s and rt/plan.s: functions, and parts from a label to another with what stands there instead.
 # At the end of a loop its last line stays when it puts a6 where the other label expects it.  LEFT: places at the ends
 # where ecx and edx are left as they happen to be; nobody looks at them, but some function may save them (lock.c).
 HAND = {"f58eb8": None, "f59476": None, "f58ab4": ("L58c34", " bra clip_58ab4"), "f58f9e": ("L5911e", " bra clip_58f9e"),
         "L58c34": ("L58e9a", " moveq #0,d7", " bsr shape_rows"), "L5911e": ("L59458", " moveq #1,d7", " bsr shape_rows"),
-        "L5c756": ("L5c772", " bsr letter_rows")}
+        "L5c756": ("L5c772", " bsr letter_rows"),
+        "f4874f": ("f",), "f48dfe": ("f",), "f4d211": ("f",), "f6bc17": ("f",)}
 # What is added to a function: behind its label, and behind a line of it.  None of it touches a register.
 MORE = {"f14aef": (" bsr shapes_begin", (" bsr f47d28", " sf shapes_map")), "f58f7f": (" clr.w shape_now", None)}
+AGAIN = {"f485be": "R485be"}        # the one written by hand goes on in the translation's for what it does not do itself
+# The heads of loops through the 200 units, where rt/plan.s goes on to the next one that counts, and the labels up to there.
+LOOPS = {0x2A271: (0x2A27C, 0x2A284, 0x2A2A3), 0x2A339: (0x2A344, 0x2A34C, 0x2A36B), 0x46097: (0x460A2, 0x460AA, 0x460C9),
+         0x461E9: (0x461F4, 0x461FC, 0x4621B), 0x14F7C: (0x14F87, 0x14F8F), 0x23D37: (0x23D42, 0x23D4A), 0x26EDB: (0x26EE8, 0x26EF0),
+         0x27EE3: (0x27EF0, 0x27EF8), 0x29489: (0x29496, 0x2949E), 0x42652: (0x4265C, 0x42664), 0x4B7D4: (0x4B7DF, 0x4B7E7),
+         0x4B9F8: (0x4BA03, 0x4BA0B), 0x4BEE4: (0x4BEEF, 0x4BEF7, 0x4BF1E, 0x4BF2D)}
+# Functions that the original calls where what is written by hand does not: no run stops in them (their entries, as well).
+PASSED = 0x484D8, 0x48350, 0x4D211, 0x67D6E
 KEPT = 0x30000                      # bytes for the shapes that are kept, in the tests: so few that they are forgotten now and then
 LEFT = 0x58E9A, 0x59458, 0x58B33, 0x58B3E, 0x58EA2, 0x58EAD, 0x5901D, 0x59028, 0x59460, 0x5946B
 
@@ -91,7 +100,7 @@ def by_hand(d):
             h = HAND[label]
             until, loop = h[0] if h else "f", h and label[0] == "L"
             if h:
-                out += [l, *h[1:]]
+                out += [l, *h[1:]] if h[1:] else []
             else:
                 gone.add(label)
             continue
@@ -102,7 +111,19 @@ def by_hand(d):
             continue
         out.append(l)
     assert until is None and out.pop() == "f_end:"
-    for f, (first, more) in MORE.items():
+    need = dict(d["places"])
+    for v in LOOPS:
+        assert not need[v] & 3, f"{v:x}: somebody looks at ax"
+        gone |= {f"L{x:05x}" for x in (v, *LOOPS[v])}
+    for f, name in AGAIN.items():
+        out[out.index(f + ":")] = name + ":"
+    of = None                           # the function that a label is in
+    for l in text:
+        if l.endswith(":") and l[0] in "fL":
+            of = int(l[1:-1], 16) if l[0] == "f" else of
+            if of in PASSED or of == 0x485BE and l[0] == "L":
+                gone.add(l[:-1])
+    for f, (first, more) in {**MORE, **{f"L{v:05x}": (f" bsr units_{v:05x}", None) for v in LOOPS}}.items():
         k = out.index(f + ":")
         out.insert(k + 1, first)
         if more:
@@ -165,7 +186,7 @@ def build(name="pg"):
     t = time.time()
     text = d["text"]
     ext = sorted({l[6:-3] for l in text if l.startswith(" jsr (")})
-    lines = ["        mc68030", "POOL equ 1", f"B equ ${TOP:x}", f"        org ${ORG - 8:x}", " dc.l evtab,last", *text, (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(),
+    lines = ["        mc68030", "POOL equ 1", f"B equ ${TOP:x}", f"        org ${ORG - 8:x}", " dc.l evtab,last", *text, (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(), (HERE / "rt/plan.s").read_text(),
              *(f"{x}:" for x in ext), " illegal", " cnop 0,4", "evtab:", *(f" dc.l {l}" for l, *_ in d["events"]), "pointed:", *(f" dc.l f{v:05x}" for v in d["pointed"]),
              *(f" dc.l L{v:05x}" for v, _ in d["places"]), *driver_tables(d), "last:", "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " SHAPE_VARS kept,kept_end,-1", "kept:", f" ds.b {KEPT}", "kept_end:"]
     b = assemble(name, lines)

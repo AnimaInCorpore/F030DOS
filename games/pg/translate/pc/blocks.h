@@ -107,11 +107,12 @@ static void scratch(void) { TS(D6, pick()); TS(D7, pick()); TS(A0, rnd()); TS(A1
 
 static u32 seg[1 << 14], nseg, left_by, a3;
 /* the reference to its next stop; 0: it cannot */
+static int inside;                                      /* how many calls deep it is in functions that no run stops in (build.py, PASSED) */
 static int by_pointer;                                  /* the last instruction was a call or a jump through a pointer */
 static int ref_step(void) {
     do {
         u32 l = R.ip, v = code_v(l); u8 *p = mem + l;
-        if (!v || !own[v] || nseg >= 8000) return 0;
+        if (!v || !own[v] || nseg >= 16000) return 0;
         if (*p == 0xCF) {                               /* IRET: who calls it here puts the rest back */
             seg[nseg++] = left_by = v; R.ip = *(u32 *)(mem + R.r[SP]); R.r[SP] += 4; by_pointer = 0;
             return R.ip == RETX;
@@ -138,7 +139,8 @@ static int ref_step(void) {
             while (pair[h] && pair[h] != key) h = h + 1 & PAIRS - 1;
             if (!pair[h] && (tabled[v] || !pointed[code_v(R.ip)])) return 0;
         }
-        if ((*p == 0xC3 || *p == 0xC2) && R.ip != RETX) return 0;                             /* from a stack that nobody has called with */
+        if (*p == 0xE8 && !xkind[pc_at()]) inside++;
+        if ((*p == 0xC3 || *p == 0xC2) && R.ip != RETX && !inside--) return 0;                /* from a stack that nobody has called with */
         if (*p == 0xFF && (p[1] >> 3 & 7) == 2 && !pointed[code_v(R.ip)]) return 0;
         by_pointer = *p == 0xFF && ((p[1] >> 3 & 7) == 2 || (p[1] >> 3 & 7) == 4 && !tabled[v]);
     } while (R.ip != RETX && !xkind[pc_at()]);
@@ -199,7 +201,7 @@ static u32 mut[4096][3], nmut;                          /* what is read on the w
 static u32 wmut[4096], nwmut;                           /* what is written: rubbish, or a write of what is there already is not missed */
 static int may_change(u32 a) { return a + 4 <= memtop_l && !(a + 4 > CODE && a < CODE + NCODE) && !iscode[code_v(a)] && !iscode[code_v(a + 1)] && !iscode[code_v(a + 2)] && !iscode[code_v(a + 3)] && !(a + 4 > 0xA0000 && a < 0xB0000); }
 static void prepare(u32 at) {
-    remember(); undo(); near = code_l(at); nwas = 0; memset(was, 0, sizeof was);
+    remember(); undo(); inside = 0; near = code_l(at); nwas = 0; memset(was, 0, sizeof was);
     s32 d = depth_of[at]; int entry = xkind[at] == 1;
     ra = sp0 - 4 * (rnd() % 64); lowest = ra - 4 * nsave[at];
     u32 esp = R.r[SP] = ra - d;

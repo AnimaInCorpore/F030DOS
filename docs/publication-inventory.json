@@ -11752,6 +11752,15 @@
    "sha256": "e1313b4cfaaa6abca021b365de4154e352f4997b5e27de35db40e9d4dbe84b33"
   },
   {
+   "path": "games/pg/translate/rt/plan.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c5a2467e40411cf72cddcd7fe9adf480ebfe509d",
+   "bytes": 10965,
+   "sha256": "e0536f9b2e180423f1dc85231777cb8eab88701116b11fe33c1d02dc3c24d81d"
+  },
+  {
    "path": "games/pg/translate/rt/rt.s",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",

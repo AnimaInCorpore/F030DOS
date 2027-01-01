@@ -15,8 +15,8 @@ desktop: all menus, the scenarios, the map with movement, fights, purchases and
 refitting, the computer's turns, the campaign, saving and loading, in 640×480
 with 256 colours on a VGA monitor or a television, with music and sound effects.
 **It needs 14 MB and has never run on a real Falcon.** It is slow: choosing a unit takes
-1.8 s and moving it 4.9 s, more than twice as long as the original on a 386DX/16 and more than three times
-as long as on a 386DX/33 ([figures](analysis/translation.md#speed); both sides emulated, Hatari and 86Box).
+1.6 s, moving it 4.7 s and the computer's first turn in Poland 6.0 s, about twice as long as the original on a 386DX/16
+and three times as long as on a 386DX/33 ([figures](analysis/translation.md#speed); both sides emulated, Hatari and 86Box).
 
 ```text
 python translate/falcon.py play

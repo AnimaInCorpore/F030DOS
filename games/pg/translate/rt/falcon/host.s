@@ -176,15 +176,17 @@ PIT     equ     19090912                ; 1193182 / TICKS, in 4096ths
 PITMOST equ     733000000               ; what is later than 150 ms is not made up for
 
 timer:  move.b  #$df,$fffffa0f.w        ; keyboard, mouse and the next tick may come as soon as sr lets them
-        movem.l d0-d7/a0-a6,-(a7)
+        movem.l d0-d1,-(a7)             ; the rest only when the game gets its interrupt
         add.w   #100,tick_part
         cmp.w   #TICKS,tick_part
         blo.s   .same
         sub.w   #TICKS,tick_part
         addq.l  #1,ticks                ; 100 a second
         ifd     TEST
-        move.l  15*4+2(a7),d0
+        move.l  2*4+2(a7),d0
+        movem.l d2-d4/a0-a2,-(a7)
         bsr     test_tick
+        movem.l (a7)+,d2-d4/a0-a2
         endc
 .same   jsr     opl_host_clock
         move.l  #PITMOST,d1
@@ -193,7 +195,9 @@ timer:  move.b  #$df,$fffffa0f.w        ; keyboard, mouse and the next tick may 
         cmp.l   d1,d0
         bls.s   .gone
         ifd     TEST
+        move.l  a0,-(a7)
         bsr     test_lose
+        move.l  (a7)+,a0
         endc
         move.l  d1,d0
 .gone   move.l  d0,pit_gone
@@ -235,52 +239,55 @@ timer:  move.b  #$df,$fffffa0f.w        ; keyboard, mouse and the next tick may 
         ifd     TEST
         addq.l  #1,test_served
         endc
+        movem.l d2-d7/a0-a6,-(a7)
         move.w  #$2400,sr               ; the screen's interrupt would take too long
         move.b  rt_df,-(a7)
         move.w  rt_es,-(a7)
         sf      rt_df
         lea     B,a5
         lea     B-A3L,a3
-        moveq   #0,d5
-.next   move.l  d5,B-AIL_NOW-4
-        move.l  d5,d0
-        add.l   d0,d0
-        lea     B-AIL_STATE-2,a0
-        sub.l   d0,a0
-        cmp.w   #2,(a0)
-        bne.s   .not
-        add.l   d0,d0
-        lea     B-AIL_GONE-4,a0
-        sub.l   d0,a0
-        lea     B-AIL_EVERY-4,a1
-        sub.l   d0,a1
-        move.l  (a0),d1
+        lea     B-AIL_STATE,a0
+        moveq   #2,d6
+        moveq   #15,d5                  ; the seventeenth, 0x652DA, would hand on to the PC's own clock
+.next   cmp.w   -(a0),d6
+        dbeq    d5,.next                ; four of them run
+        bne.s   .all
+        moveq   #-15,d0
+        add.l   d5,d0                   ; -its number
+        lea     B-AIL_GONE-4,a1
+        lea     (a1,d0.l*4),a1
+        move.l  (a1),d1
         add.l   B-AIL_TICK-4,d1
-        cmp.l   (a1),d1
+        cmp.l   AIL_GONE-AIL_EVERY(a1),d1
         blo.s   .wait
-        sub.l   (a1),d1
-        move.l  d1,(a0)
-        lea     B-AIL_CALL-4,a0
-        sub.l   d0,a0
-        move.l  (a0),d7
+        sub.l   AIL_GONE-AIL_EVERY(a1),d1
+        move.l  d1,(a1)
+        neg.l   d0
+        move.l  d0,B-AIL_NOW-4
+        move.l  AIL_GONE-AIL_CALL(a1),d7
+        move.l  a0,-(a7)
         move.l  d5,-(a7)
         lea     B-AIL_STACK,a6
         bsr     rt_icall
         move.l  (a7)+,d5
+        move.l  (a7)+,a0
         lea     B,a5
-        bra.s   .not
-.wait   move.l  d1,(a0)
-.not    addq.l  #1,d5
-        cmp.w   #16,d5                  ; the seventeenth, 0x652DA, would hand on to the PC's own clock
-        blo.s   .next
+        moveq   #2,d6
+        dbra    d5,.next
+        bra.s   .all
+.wait   move.l  d1,(a1)
+        dbra    d5,.next
+.all    moveq   #15,d0
+        move.l  d0,B-AIL_NOW-4
         move.w  (a7)+,rt_es
         move.b  (a7)+,rt_df
         move.w  #$2700,sr
         clr.l   opl_stamp
         clr.w   B-AIL_BUSY-2
         st      rt_if
+        movem.l (a7)+,d2-d7/a0-a6
         bra     .music
-.none   movem.l (a7)+,d0-d7/a0-a6
+.none   movem.l (a7)+,d0-d1
         rte
 
 ; The DSP's stream goes on as far as it can without waiting.  At IPL 5.  Changes d0

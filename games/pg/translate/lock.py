@@ -30,7 +30,7 @@ def newer(a, *b):
 
 def library():
     made = OUT / "pg.bin"
-    if newer(made, HERE / "rt/rt.s", HERE / "rt/shapes.s", *(HERE / f"{x}.py" for x in build.SOURCES)):
+    if newer(made, HERE / "rt/rt.s", HERE / "rt/shapes.s", HERE / "rt/plan.s", *(HERE / f"{x}.py" for x in build.SOURCES)):
         build.build()
     src = [HERE / "pc/cpu.c", HERE / "pc/hw.c", HERE / "pc/lock.c"]
     objs = []

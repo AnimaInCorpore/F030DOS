@@ -6,7 +6,7 @@ drivers `game/EXE/A32SBFM.DLL` and `A32SBDG.DLL` (hashes in `translate/drivers.p
 
 **What it is.** The program's 32-bit code is translated to MC68030 code by `translate/`, function by function and
 instruction by instruction, and so are the game's own drivers for music and effects. DOS, its extender, the display driver,
-timer, sound card, keyboard and mouse are replaced by a layer written for the Falcon; the loops that draw a shape are written by hand. It is
+timer, sound card, keyboard and mouse are replaced by a layer written for the Falcon; the loops that draw a shape and what the computer looks for most are written by hand. It is
 the original's logic, not a rewrite of it.
 
 **It departs from METHOD.md §4.3a and this port's `AGENTS.md`**, as the owner decided for this route: there is no semantic
@@ -73,12 +73,15 @@ handlers that the Falcon has its own for, and `lsl`, `sidt` and `int 3` that are
 |---|---|
 | `0x58AB4`, `0x58F9E` with `0x58EB8`, `0x59476` | a shape is clipped and drawn, plain or through a table of colours: `rt/shapes.s` |
 | the loop at `0x5C756` | the pixels of a letter: `rt/shapes.s` |
+| `0x485BE`, `0x4874F`, `0x48DFE`, `0x4D211` | what the map has at a hex; the next hex in a direction; how far two are apart; the class of a unit: `rt/plan.s` |
+| the heads of thirteen loops through the units (`LOOPS` in `build.py`) | on to the next unit that counts: `rt/plan.s` |
+| `0x6BC17` | the library's fill: `rt/plan.s` |
 | `0x6C78E`, `0x6DE92` | an interrupt from C; the way back to the text screen: `rt/falcon/dos.s`, `video.s` |
 | `0x651F3` | the timer interrupt of the sound library, which calls the game's own clocks: `rt/falcon/host.s` |
 | `A32SBFM.DLL` + `0x13B6`, `A32SBDG.DLL` + `0x338` | a register of the Ad Lib with its waits; a wait for the screen's retrace: `rt/falcon/sound.s` |
 | the nine entries of `LIB/DRV/VESA480.DLL` that the program calls (0, 1, 2, 5–9, 11) | [display-driver.md](display-driver.md): `rt/falcon/video.s` |
 
-`build.py` puts them in (`HAND`, `MORE`). The shapes and letters run in the lockstep like translated code. The rest is the layer that the lockstep replaces by the
+`build.py` puts them in (`HAND`, `MORE`, `AGAIN`, `LOOPS`). The shapes, the letters and the planning run in the lockstep like translated code. The rest is the layer that the lockstep replaces by the
 reference PC, and is looked at on the Falcon.
 
 **Shapes are kept as solid runs.** The game draws the whole map for each click, from some fifty shapes with a run for every four or five pixels.
@@ -89,6 +92,13 @@ are forgotten and kept anew. Without that memory, and for an interrupt that come
   writes to a shape or to the colours while that function runs. A shape that changes without changing its sum would be drawn as it was; the game has no reason to make one.
 - *What is kept:* on the map each shape, elsewhere one that comes a second time, and none that needs more than 64 KB.
 - *In the tests* there are only 192 KB, so that they are forgotten now and then there, too.
+
+**The computer's planning looks for units.** To learn who stands on a hex the game goes through all 200 records of a side, six times for the six hexes around one, and the compiler left every variable of it in
+memory: some twenty of its instructions for each record, and most records are empty.
+
+- *The loop stays, its head skips.* There a search of four instructions goes on to the next unit at that hex, or the next that there is, and only for that one the translated body runs. So what the body does is not
+  written a second time. What the loop leaves behind for others to read (a pointer, edx, the upper half of eax) is set as by the last record, or that record still goes through the body.
+- *What the map has at a hex* went through three functions. The usual case, a byte inside the map, is done at once; all others go on in the translation.
 
 ## Falcon
 
@@ -163,8 +173,8 @@ to the machine only the reference does, and its result is copied over.
 | `shop1`–`shop4`, `refit` | buying, placing, replacements, every button of a unit's menu |
 | `saves`, `custom`, `menu1`–`menu3`, `busy1`, `busy2` | saving, loading and quitting; the settings; the menus; much of all of it |
 
-All 34 pass twice, silent and with sound, where every byte to and from the cards counts as well: no difference in 123 million events, 25.2 billion
-instructions of the original and 2.5 billion bytes compared, more than 200 minutes of play. Five of them leave the game; both sides do so at the same place.
+All 34 pass twice, silent and with sound, where every byte to and from the cards counts as well: no difference in 139 million events, 27.0 billion
+instructions of the original and 2.6 billion bytes compared, more than 200 minutes of play. Five of them leave the game; both sides do so at the same place.
 
 **Every block** (`pc/blocks.h`, `blocks.py`). What no player of these ways meets is run all the same. A run begins at any
 label with random registers, flags and stack, in the memory of the Poland map, and goes from label to label; a call comes back
@@ -179,21 +189,24 @@ whatever it writes. Pointers to functions get
 the addresses of real ones. It is counted how often each block is passed and each conditional jump taken and not taken, and a
 label gets more runs until both have come often enough.
 
-22.7 million runs with 315 million comparisons, the drivers' code included, showed no difference (`blocks.py 20000 1000 17`). They reach 103,688 instructions;
-with the ways above it is **105,531 of 106,127 (99.4 %)**. Of 15,580 ways out of a conditional jump 14,909 were gone fifty times or more,
-178 less often and 493 never.
+22.2 million runs with 303 million comparisons, the drivers' code included, showed no difference (`blocks.py 20000 1000 17`). They reach 103,758 instructions;
+with the ways above it is **105,538 of 106,127 (99.4 %)**. Of 15,580 ways out of a conditional jump 14,857 were gone fifty times or more,
+232 less often and 491 never. Where the code written by hand does not call what the original calls, the original is followed through those calls.
 
 **Does it see an error?** `blocks.py errors` turns one bit of the translation at a time. Of 1,200 it noticed
-1,118 in the last run. The other 82 are of kinds that change nothing the program does: the next instruction overwrites the
+1,134 in the last run. The other 66 are of kinds that change nothing the program does: the next instruction overwrites the
 register, that bit of the instruction means nothing, the other condition is always the same there, a variable that nobody reads again. In earlier runs some did
 change something, and each showed what the test had not looked at.
+
+That covers what is translated. In `rt/plan.s` 300 errors of a bit were planted in the same way, and each of the 1,392 possible ones in `0x4874F`, whose cases at the map's edges come up seldom. What was not noticed there, with up to
+200 times as many runs, changes nothing either, would need a map of 256 rows or columns, or lets a search stop earlier than it should, and then the translated loop goes on by itself.
 
 **On the Falcon** the layer itself is at work, so there it is looked at from outside:
 
 | | |
 |---|---|
-| `compare.py pictures` | eight screens from the menu to a move in Poland: what the game has drawn is DOS's pixel for pixel in the first six; in the last two 66 pixels differ, the frame around a unit's strength, whose colour changes with the clock. The monitor shows what the game has drawn, but for 88 pixels of such a colour on the map, and two lines of text that the game had just written when the picture was taken; 0.3 s later they are there |
-| `compare.py memory` | `1b21a`, when the map is first entered: 2,104 of 2.9 million bytes differ (1,609 before there was sound); none of them is in a picture. The clock and what comes of it (random numbers, colours that cycle, the table for a fade between them); the timer of the sound library, which is replaced, with its interrupt stack; what the two drivers keep about the song, which is at another place, and which half of its buffer a sample is at; old interrupt vectors and the jumps to the translated drivers; selectors, segments and handles of DPMI and DOS; the variables of `VESA480.DLL`, which the game loads but which does not run here; on the stack return addresses, saved `ebp` and what a driver's call leaves in the upper bytes of eax |
+| `compare.py pictures` | eight screens from the menu to a move in Poland: what the game has drawn is DOS's pixel for pixel in seven; in one 66 pixels differ, the frame around a unit's strength, whose colour changes with the clock. The monitor shows what the game has drawn, but for three lines of text in one of them that the game had just written when the picture was taken; taken 0.3 s later, all eight are on the monitor as they were drawn |
+| `compare.py memory` | `1b21a`, when the map is first entered: 2,103 of 2.9 million bytes differ (1,609 before there was sound); none of them is in a picture. The clock and what comes of it (random numbers, colours that cycle, the table for a fade between them); the timer of the sound library, which is replaced, with its interrupt stack; what the two drivers keep about the song, which is at another place, and which half of its buffer a sample is at; old interrupt vectors and the jumps to the translated drivers; selectors, segments and handles of DPMI and DOS; the variables of `VESA480.DLL`, which the game loads but which does not run here; on the stack return addresses, saved `ebp` and what a driver's call leaves in the upper bytes of eax |
 | `compare.py sound` | below |
 | `screen.py` | the copy to the planes on Musashi, random rectangles in 600 rounds from four seeds, in two of three rounds another copy that comes as an interrupt after any number of instructions: copy and planes are as they should be. With a mistake put in on purpose (two planes swapped, an edge a pixel short, a mark missing after an interrupt, two places) it reports a difference each time |
 | `mouse.py` | the pointer stops at the edges and reaches a button, clicks and keys go through the menus to the map: 7 of 7 |
@@ -203,10 +216,10 @@ change something, and each showed what the test had not looked at.
 
 - *Registers:* the first 10,897 writes to the music chip, 23.2 s of the title, are the same in the same order. Then a key comes at another moment of the song.
 - *Music:* an exact model of the chip plays the original's writes. Each three seconds of that are found in the recording at the same distance, to a hundredth of a second,
-  with a likeness of 0.81 to 0.95; at any other place it is 0.00. The rest of the way to 1 is F030OPL2, which does not follow the chip exactly, and the recording.
+  with a likeness of 0.75 to 0.94; at any other place it is 0.00. The rest of the way to 1 is F030OPL2, which does not follow the chip exactly, and the recording.
 - *Effects:* each block is looked for in pieces of 1/15 s. The click, a speech and the sound of a moving unit are there, whole and in step, as often as the game has played them.
-- *Time:* in 14 runs with sound (the seven ways above, two of them recorded, the other three choices, the television, the pictures) none of 332,746 periods of the DSP,
-  86 minutes, came late, and no interrupt of the PC's clock was lost once the game wanted them.
+- *Time:* in 13 runs with sound (five of the seven ways above, the clicks of [Speed](#speed) on both monitors, the pictures, the memory, two recordings) none of 271,592 periods of the DSP,
+  70 minutes, came late, and no interrupt of the PC's clock was lost once the game wanted them. The same held for the version before, with the other two ways and with each choice of music and effects.
 
 <a name="faults"></a>
 ## Faults found
@@ -222,6 +235,8 @@ not one place; the last is in a loop written by hand:
 - `rep movsw` with the target one byte above the source has to go word by word;
 - the clipped shapes counted their lines with a subtraction and looked at its sign, which is wrong when the difference does
   not fit into a long. No shape of the game is that high.
+
+While the planning was written by hand, the block test found one more, which `turn` and `fight` had passed over: one of the thirteen searches looked at the byte beside the one that the original's loop tests (`0x42652`).
 
 <a name="differences"></a>
 ## Difference ledger
@@ -249,13 +264,13 @@ until the game has done what it has to do; where a click came several times, the
 | | **Falcon** | 386DX/16 | 386DX/33 | 386DX/40 | 486DX/33 | 486DX2/66 |
 |---|---:|---:|---:|---:|---:|---:|
 | the list of scenarios | **1.5** | 0.6 | 0.4 | 0.4 | 0.3 | 0.3 |
-| choosing a unit (7 times) | **1.8** | 0.8 | 0.5 | 0.5 | 0.4 | 0.3 |
-| leaving its menu (6 times) | **2.4** | 1.2 | 0.8 | 0.7 | 0.6 | 0.5 |
-| moving it by one hex | **4.9** | 2.0 | 1.3 | 1.2 | 1.0 | 0.7 |
-| the other side's first turn in Poland | **8.3** | 3.2 | 2.4 | 2.1 | 1.8 | 1.4 |
+| choosing a unit (7 times) | **1.6** | 0.8 | 0.5 | 0.5 | 0.4 | 0.3 |
+| leaving its menu (6 times) | **2.3** | 1.2 | 0.8 | 0.7 | 0.6 | 0.5 |
+| moving it by one hex | **4.7** | 2.0 | 1.3 | 1.2 | 1.0 | 0.7 |
+| the other side's first turn in Poland | **6.0** | 3.2 | 2.4 | 2.1 | 1.8 | 1.4 |
 
-On average (geometric mean of the five) the Falcon takes 2.4 times as long as a 386DX/16, 3.4 times as long as a 386DX/33, 4.6 times as long as a 486DX/33 and 5.8 times
-as long as a 486DX2/66. A second run gave the PCs' medians within 0.05 s and the Falcon's within 0.3 s.
+On average (geometric mean of the five) the Falcon takes 2.1 times as long as a 386DX/16, 3.0 times as long as a 386DX/33, 4.1 times as long as a 486DX/33 and 5.2 times
+as long as a 486DX2/66. A second run gave the PCs' and the Falcon's medians within 0.05 s.
 
 - *The PCs:* an OPTi 495SX board with 128K of cache, 8 MB, ET4000AX with the game's own UNIVBE, Sound Blaster Pro, FreeDOS. Neither side waits for a disk; with a hard disk
   of 1994 (86Box's `1994_4500rpm`) a 386DX/33 took the same time but for up to 0.1 s more at the list of scenarios.
@@ -264,9 +279,9 @@ as long as a 486DX2/66. A second run gave the PCs' medians within 0.05 s and the
   list to the map is not in the table, as the song fades there for 2.4 s. In the other side's turn a space is pressed every 0.25 s, for what is told meanwhile.
 - *Pictures* after the clicks show the same menus on all six, and that the unit that was moved can move again.
 
-On the Falcon alone, without sound: 1.3, 1.4, 1.9, 3.6 and 6.6 s. On a television with sound: 1.3, 1.3, 1.8, 3.7 and 6.4 s, as its picture takes less of the memory's time than the monitor's.
+On the Falcon alone, without sound: 1.3, 1.3, 1.8, 3.4 and 4.8 s. On a television with sound: 1.2, 1.2, 1.7, 3.4 and 4.5 s, as its picture takes less of the memory's time than the monitor's.
 
-**Drawing was made faster** on the same day; before, the Falcon's column was 1.8, 2.3, 3.5, 6.8 and 8.7 s. The time went neither into the translated functions nor into the order of the bytes but into the bus: under
+**Drawing was made faster** on the same day; before, the Falcon's column was 1.8, 2.3, 3.5, 6.8 and 8.7 s, after it 1.5, 1.8, 2.4, 4.9 and 8.3 s. The time went neither into the translated functions nor into the order of the bytes but into the bus: under
 640×480 in 256 colours an aligned long costs 17 cycles, one at an odd address 25. So less is written and read:
 
 - the picture is turned into planes where it is compared, not in a second pass ([Picture](#falcon));
@@ -277,7 +292,12 @@ On the Falcon alone, without sound: 1.3, 1.4, 1.9, 3.6 and 6.6 s. On a televisio
 *The Blitter does not help here.* On an area of 500×480 bytes, each loop in the instruction cache: it clears in 62.5 ms, the 68030 with `movem.l` in 53; it copies in 125 ms, the 68030 with `move.l` in 110. On a television it
 is 45 against 37.5 and 89.5 against 77.5. Keeping the bus for itself it also holds up the interrupts of the sound.
 
-*What is left:* choosing a unit takes the Falcon 0.4 s for the picture's planes, 0.3 to 0.4 s for shapes and 0.2 s for sound; the rest is spread over many functions. The other side's turn is mostly the game's own computing.
+**Then the other side's turn,** from 8.3 to 6.0 s. A profile of it (Hatari's, by function) showed the game's own planning in front: who stands on which hex, and what the map has there ([By hand](#by-hand)). That
+went from 2.1 s to 0.8 in this turn. The sound library's clock interrupt now saves only the registers it needs when nothing is due, and looks for the timers that run with a loop of two instructions; that and the library's fill
+made the other clicks faster, too.
+
+*What is left:* choosing a unit takes the Falcon 0.4 s for the picture's planes, 0.3 to 0.4 s for shapes and 0.2 s for sound; the rest is spread over many functions. In the other side's turn it is 1.2 s for the planes, 0.9 for
+shapes, 0.9 for sound, 0.4 for a pause by the clock that the original makes, too, and the planning, now spread over many functions.
 
 Music costs about 28 % of the 68030 in the title's song, which has many notes: half of it for the synthesizer's decoder and the DSP, a third for the game's own driver.
 Each of these clicks makes the original draw the whole map anew, with the hexes in reach shaded, and a move does it several times. Where the game changes the song it waits until the old one has faded away, 2.4 s, in DOS as here.
@@ -294,8 +314,8 @@ The figures were taken with `hatari.py`'s test build.
   `saves` and `monkey1` ran to their end in it;
 - the screen's share of the memory on a real machine: the mode is TOS's own, 640x480 in 256 colours ($1B), but Hatari's model of the
   bus says that it wants 160 longs a line and gets 153. Hatari shows the whole picture all the same;
-- 596 instructions that neither the ways nor the block test have run, none of them in the sound drivers: 534 in the libraries, mostly for other extenders and
-  video cards and for the end of the program; 62 in the game. Of these 17 are calls of the display driver, where the test of a block ends,
-  31 are for shapes in which something passed over is followed by more of it or by the line's end, which none of the
-  game's 3,582 shapes has, and 14 lie behind comparisons that the random numbers did not meet;
+- 589 instructions that neither the ways nor the block test have run, none of them in the sound drivers: 531 in the libraries, mostly for other extenders and
+  video cards and for the end of the program; 58 in the game. Of these 17 are calls of the display driver, where the test of a block ends,
+  22 are for shapes in which something passed over is followed by more of it or by the line's end, which none of the
+  game's 3,582 shapes has, and 19 lie behind comparisons that the random numbers did not meet;
 - a whole campaign to its end, and the game between two people for more than some turns.
