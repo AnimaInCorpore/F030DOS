@@ -63,11 +63,16 @@ def assemble(name, lines):
     return (OUT / f"{name}.bin").read_bytes()
 
 
-# What is written by hand, in rt/shapes.s: whole functions, and loops from a label to another with what stands there
-# instead.  The last line of a loop, which puts a6 where the other label expects it, stays.  LEFT: places at the ends
+# What is written by hand, in rt/shapes.s: functions, and parts from a label to another with what stands there instead.
+# At the end of a loop its last line stays when it puts a6 where the other label expects it.  LEFT: places at the ends
 # where ecx and edx are left as they happen to be; nobody looks at them, but some function may save them (lock.c).
-HAND = {"f58eb8": None, "f59476": None, "L58c34": ("L58e9a", " moveq #0,d7"), "L5911e": ("L59458", " moveq #1,d7")}
-LEFT = 0x58F77, 0x595A1, 0x58E9A, 0x59458
+HAND = {"f58eb8": None, "f59476": None, "f58ab4": ("L58c34", " bra clip_58ab4"), "f58f9e": ("L5911e", " bra clip_58f9e"),
+        "L58c34": ("L58e9a", " moveq #0,d7", " bsr shape_rows"), "L5911e": ("L59458", " moveq #1,d7", " bsr shape_rows"),
+        "L5c756": ("L5c772", " bsr letter_rows")}
+# What is added to a function: behind its label, and behind a line of it.  None of it touches a register.
+MORE = {"f14aef": (" bsr shapes_begin", (" bsr f47d28", " sf shapes_map")), "f58f7f": (" clr.w shape_now", None)}
+KEPT = 0x30000                      # bytes for the shapes that are kept, in the tests: so few that they are forgotten now and then
+LEFT = 0x58E9A, 0x59458, 0x58B33, 0x58B3E, 0x58EA2, 0x58EAD, 0x5901D, 0x59028, 0x59460, 0x5946B
 
 
 def by_hand(d):
@@ -76,15 +81,19 @@ def by_hand(d):
     for l in [*text, "f_end:"]:
         label = l[:-1] if l.endswith(":") and l[0] != " " else None
         if until and label and (label == until or until == "f" and label[0] == "f"):
-            if until != "f":
-                assert last.startswith(" lea ") and last.endswith("(a6),a6"), last
-                out.append(last)
+            if loop:
+                if last.startswith(" lea ") and last.endswith("(a6),a6"):
+                    out.append(last)
+                else:
+                    assert last.startswith(" bne "), last
             until = None
         if label in HAND:
             h = HAND[label]
-            until = h[0] if h else "f"
+            until, loop = h[0] if h else "f", h and label[0] == "L"
             if h:
-                out += [l, h[1], " bsr shape_rows"]
+                out += [l, *h[1:]]
+            else:
+                gone.add(label)
             continue
         if until:
             last = l
@@ -93,6 +102,13 @@ def by_hand(d):
             continue
         out.append(l)
     assert until is None and out.pop() == "f_end:"
+    for f, (first, more) in MORE.items():
+        k = out.index(f + ":")
+        out.insert(k + 1, first)
+        if more:
+            k = out.index(more[0], k)
+            assert " rts" in out[k:k + 6], f
+            out.insert(k + 1, more[1])
     return {**d, "text": out, "events": [e for e in d["events"] if e[0] not in gone] + [(f"L{v:05x}", v, 4, 0, 0) for v in LEFT], "places": [p for p in d["places"] if f"L{p[0]:05x}" not in gone]}
 
 
@@ -149,9 +165,9 @@ def build(name="pg"):
     t = time.time()
     text = d["text"]
     ext = sorted({l[6:-3] for l in text if l.startswith(" jsr (")})
-    lines = ["        mc68030", f"B equ ${TOP:x}", f"        org ${ORG - 8:x}", " dc.l evtab,last", *text, (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(),
+    lines = ["        mc68030", "POOL equ 1", f"B equ ${TOP:x}", f"        org ${ORG - 8:x}", " dc.l evtab,last", *text, (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(),
              *(f"{x}:" for x in ext), " illegal", " cnop 0,4", "evtab:", *(f" dc.l {l}" for l, *_ in d["events"]), "pointed:", *(f" dc.l f{v:05x}" for v in d["pointed"]),
-             *(f" dc.l L{v:05x}" for v, _ in d["places"]), *driver_tables(d), "last:", "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " cnop 0,4"]
+             *(f" dc.l L{v:05x}" for v, _ in d["places"]), *driver_tables(d), "last:", "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " SHAPE_VARS kept,kept_end,-1", "kept:", f" ds.b {KEPT}", "kept_end:"]
     b = assemble(name, lines)
     pickle.dump({k: d[k] for k in ("events", "pointed", "code", "own", "bad", "places", "owner")}, open(OUT / f"{name}.pick", "wb"))
     print(f"{len(d['events'])} events, {len(b)} bytes, {round(time.time() - t, 1)} s")

@@ -10,6 +10,8 @@
 ;   5  take a picture: hatari.py watches the word at PICTURES
 ;   6  a = 0: remember what the lowest button shows; else wait until it shows that again, with a space every
 ;      a hundredths, b times at most
+;   7  wait until the game has asked for keys a hundredths long without a pause of 15; b hundredths at most.
+;      The time of this step is the end of the last such pause: then the game was done with what it had to do
 ; Times and the steps they belong to are kept in test_times.
 
 PICTURES equ    $3fc                    ; TOS uses these only when a program crashes
@@ -21,6 +23,7 @@ WRITES  equ     $3e8                    ; what the sound cards were told, 8 byte
 MOSTWRITES equ  98304
 MOSTSAMPLES equ 65536
 MOSTSTEPS equ   4000
+TEST_PAUSE equ  15                      ; box86.py and pc/pgtest.s have the same
 
 test_open:
         clr.w   PICTURES.w
@@ -113,6 +116,17 @@ test_tick:
         addq.l  #1,(a0)
         and.l   #MOSTSAMPLES-1,d1
         move.l  d0,4(a0,d1.l*4)
+        move.l  ticks,d2
+        move.l  test_polls,d0
+        cmp.l   test_asked,d0
+        beq.s   .step
+        move.l  d0,test_asked
+        move.l  d2,d0
+        sub.l   test_asked_at,d0
+        move.l  d2,test_asked_at
+        cmp.l   #TEST_PAUSE,d0
+        blo.s   .step
+        move.l  d2,test_pause
 .step   move.l  test_at,a2
         move.w  2(a2),d1
         move.w  (a2),d0
@@ -170,7 +184,39 @@ test_tick:
         bsr     mouse_to
         bra     .next
 
-.button moveq   #0,d2                   ; 32 x 18 pixels
+.quiet  move.l  ticks,d0
+        tst.b   test_waits
+        bne.s   .still
+        st      test_waits
+        move.l  d0,test_end             ; here: since when
+.still  move.l  d0,d2
+        sub.l   test_end,d2
+        cmp.w   4(a2),d2
+        bhs.s   .over
+        move.l  d0,d2
+        sub.l   test_asked_at,d2
+        cmp.l   #TEST_PAUSE,d2          ; at work
+        bhs     .rts
+        move.l  test_pause,d2
+        cmp.l   test_end,d2
+        bpl.s   .later
+        move.l  test_end,d2
+.later  sub.l   d2,d0
+        and.l   #$ffff,d1
+        cmp.l   d1,d0
+        blo     .rts
+.over   sf      test_waits
+        move.l  a2,d0
+        sub.l   #test_steps,d0
+        lsr.l   #1,d0
+        lea     test_times,a0
+        move.l  test_pause,(a0,d0.l)
+        addq.l  #8,test_at
+        bra     .step
+
+.button cmp.w   #2,d0
+        beq.s   .quiet
+        moveq   #0,d2                   ; 32 x 18 pixels
         lea     shown_end-422*WIDE-594,a0
         moveq   #17,d3
 .line   moveq   #7,d4
@@ -232,6 +278,9 @@ test_button: ds.l 1
 test_spaces: ds.w 1
         cnop    0,4
 test_polls: ds.l 1
+test_asked: ds.l 1
+test_asked_at: ds.l 1
+test_pause: ds.l 1
 test_served: ds.l 1
 test_lost: ds.l 5                       ; no timer, the DSP, unknown, the PC's flag, still at work
 test_log: ds.l  1

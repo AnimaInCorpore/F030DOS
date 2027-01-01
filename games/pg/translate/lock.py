@@ -63,7 +63,7 @@ class Lock(PC):
         self.info = pickle.load(open(OUT / "pg.pick", "rb"))
         self.host = (C.c_uint8 * 0x1000000).in_dll(L, "host")
         L.lock_run.argtypes = [C.c_uint64]
-        for n, v in (("plo", ORG), ("phi", struct.unpack_from(">I", self.bin, 4)[0]), ("TOP", TOP), ("memtop_l", MEMTOP), ("stack_hi", image.STACK + 16)):
+        for n, v in (("plo", ORG), ("phi", struct.unpack_from(">I", self.bin, 4)[0]), ("vhi", ORG - 8 + len(self.bin)), ("TOP", TOP), ("memtop_l", MEMTOP), ("stack_hi", image.STACK + 16)):
             C.c_uint32.in_dll(L, n).value = v
         for n in ("events", "tcount", "compared", "nests", "nest_events", "ticked"):
             setattr(self, n, C.c_uint64.in_dll(L, n))

@@ -17,7 +17,7 @@
 #define HOST 0x1000000
 u8 host[HOST + 8];
 u32 TOP, memtop_l;                  /* the byte with the linear address L is at TOP - 1 - L */
-u32 plo, phi;                       /* the translation */
+u32 plo, phi, vhi;                  /* the translation, its variables behind it */
 u8 tkind[HOST / 2]; u32 taddr[HOST / 2];                /* by address: 1 a function begins, 2 the reference alone, 3 a block, 4 the end of what is written by hand */
 u8 xkind[VMAX], xlen[VMAX]; u32 xneed[VMAX];            /* by vaddr: the same, the instruction's length, registers needed */
 u8 own[VMAX];                       /* instructions that are in the translation */
@@ -52,7 +52,7 @@ unsigned int m68k_read_disassembler_32(unsigned int a) { return m68k_read_memory
 static inline void put(u32 a, u8 v) {
     if (a >= HOST) { bad = 2; strayed = a; return; }
     s32 i = guest(a);
-    if (i < 0) { if (a >= plo && a - phi > 255) { bad = 4; strayed = a; return; } host[a] = v; return; }     /* below the translation: its stack */
+    if (i < 0) { if (a >= plo && a - phi >= vhi - phi) { bad = 4; strayed = a; return; } host[a] = v; return; }     /* below the translation: its stack */
     if (i - 0xA0000 < 0x10000u) { bad = 3; strayed = a; return; }
     host[a] = v;
     if (lwatch && i == (s32)lwatch) fprintf(stderr, "event %llu: translation %x = %02x at pc %x\n", (unsigned long long)events, i, v, m68k_get_reg(0, M68K_REG_PPC));

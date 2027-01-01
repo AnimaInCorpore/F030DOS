@@ -121,6 +121,28 @@ STRSRC  macro
 
 rt_rep_movsl:
         STRSRC
+        cmp.l #8,d2
+        bcs.s .as_it_is
+        move.w a1,d7                    ; the target odd: each long would take three accesses on the Falcon, not two
+        lsr.w #1,d7
+        bcc.s .as_it_is
+        move.l d5,d7                    ; less than four bytes above the source: long by long, as the 386 does
+        sub.l d4,d7
+        subq.l #4,d7
+        bcs.s .as_it_is
+        move.l d2,d7
+        lsl.l #2,d7
+        add.l d7,d4
+        add.l d7,d5
+        move.b -(a0),-(a1)
+        move.l d2,d7
+        subq.l #1,d7
+        bsr.s rt_longs
+        move.w -(a0),-(a1)
+        move.b -(a0),-(a1)
+        moveq #0,d2
+        rts
+.as_it_is:
         move.l d2,d7
         lsl.l #2,d7
         add.l d7,d4
@@ -315,10 +337,45 @@ rt_rep_stosl:
         movea.l a5,a1
         suba.l d5,a1
         move.l d2,d7
+        beq.s .none
         lsl.l #2,d7
         add.l d7,d5
+        move.w a1,d7                    ; the target odd: a byte first, as above
+        lsr.w #1,d7
+        bcc.s rt_stosl
+        move.b d0,-(a1)
+        ror.l #8,d0
+        subq.l #1,d2
+        bsr.s rt_stosl
+        move.w d0,-(a1)
+        swap d0
+        move.b d0,-(a1)
+        ror.l #8,d0
+.none:  rts
+rt_stosl:                               ; d2 longs d0 below a1.  Changes d6 d7 a0 a2; d2 = 0
         move.l d2,d7
-        lsr.l #2,d7
+        cmp.l #96,d7
+        bcs.s .few
+        movem.l d1-d5/a3-a5,-(a7)       ; a movem takes a sixth less than longs
+        move.l d0,d1
+        move.l d0,d2
+        move.l d0,d3
+        move.l d0,d4
+        move.l d0,d5
+        move.l d0,d6
+        move.l d0,a0
+        move.l d0,a2
+        move.l d0,a3
+        move.l d0,a4
+        move.l d0,a5
+        sub.l #12,d7
+.l12:   movem.l d0-d6/a0/a2-a5,-(a1)
+        sub.l #12,d7
+        bcc.s .l12
+        add.l #12,d7
+        movem.l (a7)+,d1-d5/a3-a5
+        move.l d7,d2
+.few:   lsr.l #2,d7
         bra.s .in
 .l:     move.l d0,-(a1)
         move.l d0,-(a1)

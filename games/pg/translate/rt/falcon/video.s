@@ -1,11 +1,12 @@
 ; The display driver: what VESA480.DLL does for the game, on the Falcon's screen of 640x480 in 256 colours.
 ; Target: Falcon030, MC68030, supervisor mode.
 ;
-; `shown` has the screen a byte a pixel, in the order of the game's memory: downwards.  A copy to the screen goes
-; there and marks the groups of 16 pixels that are not as before; the vertical blank turns them into the Falcon's
-; eight planes, each once however often it was drawn meanwhile.  What is written comes first and its mark after it,
-; and a mark is taken away before what it stands for is read: so the interrupt that draws the pointer may come at
-; any time, too.
+; `shown` has the screen a byte a pixel, in the order of the game's memory: downwards.  A copy to the screen changes that
+; and the Falcon's eight planes where the 16 pixels of a group are not as before.  Of a group that it has only a part of
+; it changes `shown` alone and marks the group; the vertical blank turns those into planes, each once however often it
+; was drawn meanwhile.  What is written comes first and its mark after it, and a mark is taken away before what it stands
+; for is read.  The interrupt that draws the pointer may come at any time, between `shown` and the planes, too: so what
+; interrupts another copy or the vertical blank's (drawing) marks all of its groups.
 ; The driver's functions are called with their arguments on the game's stack: number k is at -4*k-4(a6).
 ; They keep every register but d0.
 
@@ -19,6 +20,10 @@ GROUPS  equ     WIDE/16
 C2P     macro
         MERGE   d0,d2,8,#$00ff00ff
         MERGE   d1,d3,8,#$00ff00ff
+        C2P_MIDDLE
+        MERGE   d2,d3,4,d7
+        endm
+C2P_MIDDLE macro                        ; to d0 and d1 as they are to be
         MERGE1  d0,d2
         MERGE1  d1,d3
         swap    d0
@@ -34,7 +39,6 @@ C2P     macro
         MERGEX  d0,d2,2,d6
         MERGEX  d1,d3,2,d6
         MERGE   d0,d1,4,d7
-        MERGE   d2,d3,4,d7
         endm
 MERGE   macro                           ; the high fields of \1 with the low ones of \2
         move.l  \1,d4
@@ -298,136 +302,248 @@ stretch:
         movem.l (a7)+,d0-d5/a2-a4
         rts
 
-; A rectangle to `shown`: a0 = behind its first pixel, d6 = from a line to the next, d0 = x, d1 = y, d2.w = lines - 1,
-; d3.w = pixels a line, not 0.  Each line from its right end, which is the lower address.  Changes all but a5-a7
+; A rectangle to `shown` and the screen: a0 = behind its first pixel, d6 = from a line to the next, d0 = x, d1 = y,
+; d2.w = lines - 1, d3.w = pixels a line, not 0.  Its last group and its first if it has only a part of them, and the
+; whole ones between them, each for all the lines: the loops are to stay in the instruction cache.  They begin at a
+; line's right end, which is the lower address.  Changes all but a5-a7
+        rsreset
+BF_LINES rs.w   1                       ; lines - 1
+BF_INSIDE rs.w  1                       ; it has interrupted another copy
+BF_STEP rs.l    1                       ; from a line to the next, here
+BF_LINE rs.l    1                       ; the first line in lines_new
+BF_MARK rs.l    1                       ; its group with the first pixel
+BF_LAST rs.w    1                       ; pixels in the last group
+BF_FIRST rs.w   1                       ; and in the first, 0: it is a whole one
+BF_WHOLE rs.w   1                       ; whole groups
+BF_LEFT rs.w    1                       ; for groups: lines still to come, - 1
+BF_RIGHT rs.l   1                       ; behind the last whole one, on the screen
+BF_BACK rs.l    1                       ; from a line's end to the next one's start
+BF_SHOWN rs.l   1                       ; what the next line is nearer here than in shown,
+BF_PLANES rs.l  1                       ; and than on the screen
+BF_SIZE rs.w    0
 blit:   movem.l a5-a6,-(a7)
-        lea     lines_new,a6
-        add.l   d1,a6
+        lea     -BF_SIZE(a7),a7
+        move.l  a7,a6
+        move.w  drawing,BF_INSIDE(a6)
+        move.w  #-1,drawing
+        move.w  d2,BF_LINES(a6)
+        move.l  d6,BF_STEP(a6)
+        lea     lines_new,a2
+        add.l   d1,a2
+        move.l  a2,BF_LINE(a6)
         move.l  d1,d4
         mulu.w  #WIDE,d4
         add.l   d0,d4
-        lea     shown_end,a4
-        sub.l   d4,a4
+        lea     shown_end,a1
+        sub.l   d4,a1
         moveq   #0,d4
         move.w  d3,d4
-        sub.l   d4,a4                   ; the last pixel there
-        move.l  a0,a3
-        sub.l   d4,a3                   ; and here
-        mulu.w  #GROUPS,d1
-        lea     groups_new,a5
-        add.l   d1,a5
+        sub.l   d4,a1                   ; the last pixel there
+        sub.l   d4,a0                   ; and here
+        move.w  d1,d4
+        mulu.w  #GROUPS,d4
         move.w  d0,d5
-        add.w   d3,d5                   ; x behind the rectangle
-        move.w  d5,d1
-        lsr.w   #4,d1
-        add.w   d1,a5                   ; the group with it
+        lsr.w   #4,d5
+        add.w   d5,d4                   ; the group with the first pixel
+        lea     groups_new,a2
+        add.l   d4,a2
+        move.l  a2,BF_MARK(a6)
         move.w  d0,d4
-        lsr.w   #4,d4
-        cmp.w   d1,d4
-        beq.s   .one                    ; the first is in the same
-        moveq   #15,d3
-        and.w   d5,d3                   ; pixels in the last group, if it is not whole
+        add.w   d3,d4                   ; x behind the rectangle
+        move.w  d4,d7
+        lsr.w   #4,d7                   ; the group with it
+        sub.w   d5,d7
+        bne.s   .wide
+        move.w  d3,d0                   ; there is no other
+        bsr     edge
+        bra     .done
+.wide   add.w   d7,a2                   ; the last one
         neg.w   d0
-        and.w   #15,d0                  ; and in the first
-        beq.s   .left
-        addq.w  #1,d4
-.left   sub.w   d4,d1
-        subq.w  #1,d1                   ; whole ones between them, - 1
-        swap    d3
-        move.w  d0,d3
-        swap    d3
-        bra.s   .count
-.one    moveq   #-1,d1
-        ext.l   d3
-.count  tst.w   d3
-        beq.s   .row
-        addq.l  #1,a5                   ; behind the last group that is touched
-.row    move.w  d2,-(a7)
-
-.line   move.l  a3,a0
-        move.l  a4,a1
-        move.l  a5,a2
-        moveq   #0,d7                   ; has anything changed?
-        move.w  d3,d0
+        and.w   #15,d0
+        move.w  d0,BF_FIRST(a6)
+        beq.s   .even
+        subq.w  #1,d7
+.even   move.w  d7,BF_WHOLE(a6)
+        moveq   #-16,d5
+        and.w   d4,d5                   ; eight planes: as many bytes as pixels
+        mulu.w  scr_line,d1
+        add.l   scr_base,d1
+        add.w   d5,d1
+        bcc.s   .low
+        add.l   #$10000,d1
+.low    move.l  d1,BF_RIGHT(a6)
+        and.w   #15,d4
+        move.w  d4,BF_LAST(a6)
         beq.s   .whole
-        bsr.s   part
-.whole  move.w  d1,d0
-        bmi.s   .first
-.group  cmpm.l  (a0)+,(a1)+
-        bne.s   .new4
-        cmpm.l  (a0)+,(a1)+
-        bne.s   .new3
-        cmpm.l  (a0)+,(a1)+
-        bne.s   .new2
-        cmpm.l  (a0)+,(a1)+
-        bne.s   .new1
-        subq.l  #1,a2
-        dbra    d0,.group
-.first  swap    d3
-        move.w  d3,d0
-        beq.s   .none
-        bsr.s   part
-.none   swap    d3
-        tst.b   d7
-        beq.s   .old
-        st      (a6)
-        st      screen_new
-.old    addq.l  #1,a6
-        lea     GROUPS(a5),a5
-        lea     -WIDE(a4),a4
-        sub.l   d6,a3
-        subq.w  #1,(a7)
-        bpl.s   .line
-        addq.l  #2,a7
+        movem.l a0-a1,-(a7)
+        move.w  d4,d0
+        bsr     edge
+        movem.l (a7)+,a0-a1
+        add.w   BF_LAST(a6),a0
+        add.w   BF_LAST(a6),a1
+.whole  move.w  BF_WHOLE(a6),d7
+        beq.s   .left
+        tst.w   BF_INSIDE(a6)
+        bne     .inside
+        movem.l a0-a1,-(a7)
+        bsr     groups
+        movem.l (a7)+,a0-a1
+.behind move.w  BF_WHOLE(a6),d7
+        lsl.w   #4,d7
+        add.w   d7,a0
+        add.w   d7,a1
+.left   move.w  BF_FIRST(a6),d0
+        beq.s   .done
+        move.l  BF_MARK(a6),a2
+        bsr.s   edge
+.done   move.w  BF_INSIDE(a6),drawing
+        lea     BF_SIZE(a7),a7
         movem.l (a7)+,a5-a6
         rts
-.new1   move.l  -4(a0),-4(a1)
-        bra.s   .mark
-.new2   move.l  -4(a0),-4(a1)
-        move.l  (a0)+,(a1)+
-        bra.s   .mark
-.new3   move.l  -4(a0),-4(a1)
-        move.l  (a0)+,(a1)+
-        move.l  (a0)+,(a1)+
-        bra.s   .mark
-.new4   move.l  -4(a0),-4(a1)
-        move.l  (a0)+,(a1)+
-        move.l  (a0)+,(a1)+
-        move.l  (a0)+,(a1)+
-.mark   st      -(a2)
-        st      d7
-        dbra    d0,.group
-        bra.s   .first
 
-; d0.w pixels of a group, fewer than 16, from a0 to a1; a2 = behind its mark.  Changes d2 d4 d5
-part:   sf      d5
+.inside movem.l a0-a1,-(a7)
+        move.l  BF_MARK(a6),a2
+        add.w   d7,a2
+        tst.w   BF_FIRST(a6)
+        bne.s   .column
+        subq.l  #1,a2
+.column movem.l d7/a0-a2,-(a7)
+        moveq   #16,d0
+        bsr.s   edge
+        movem.l (a7)+,d7/a0-a2
+        lea     16(a0),a0
+        lea     16(a1),a1
+        subq.l  #1,a2
+        subq.w  #1,d7
+        bne.s   .column
+        movem.l (a7)+,a0-a1
+        bra     .behind
+
+; d0.w pixels of a group in all the lines, 16 at most, from a0 to a1 in shown; a2 = the group's mark.  Changes d0-d7 a0-a4
+edge:   move.w  BF_LINES(a6),d1
+        move.l  BF_LINE(a6),a4
+        moveq   #0,d7
+        move.w  d0,d7
+        move.l  d7,d3
+        add.l   BF_STEP(a6),d7          ; from behind the pixels to the next line's, here
+        add.l   #WIDE,d3                ; and there
+        moveq   #3,d6
+        and.w   d0,d6                   ; bytes
+        lsr.w   #2,d0                   ; longs
+.line   moveq   #0,d5
         move.w  d0,d2
-        lsr.w   #2,d2
         bra.s   .l
 .long   move.l  (a0)+,d4
         cmp.l   (a1)+,d4
         beq.s   .l
         move.l  d4,-4(a1)
-        st      d5
+        moveq   #1,d5
 .l      dbra    d2,.long
-        moveq   #3,d2
-        and.w   d0,d2
+        move.w  d6,d2
         bra.s   .b
 .byte   move.b  (a0)+,d4
         cmp.b   (a1)+,d4
         beq.s   .b
         move.b  d4,-1(a1)
-        st      d5
+        moveq   #1,d5
 .b      dbra    d2,.byte
-        subq.l  #1,a2
-        tst.b   d5
-        beq.s   .rts
+        tst.w   d5
+        beq.s   .same
         st      (a2)
-        st      d7
-.rts    rts
+        st      (a4)
+        st      screen_new
+.same   lea     GROUPS(a2),a2
+        addq.l  #1,a4
+        sub.l   d7,a0
+        sub.l   d3,a1
+        dbra    d1,.line
+        rts
+
+; d7.w whole groups in all the lines, from a0 to a1 in shown and to the screen.  Changes d0-d7 a0-a5
+; In it: a3 = the line's end here, a4 = a place here - the one in shown, a5 = a place here + the one on the screen + 16
+groups: move.w  BF_LINES(a6),BF_LEFT(a6)
+        ext.l   d7
+        lsl.l   #4,d7
+        lea     (a0,d7.l),a3
+        move.l  BF_STEP(a6),d6
+        add.l   d6,d7
+        move.l  d7,BF_BACK(a6)
+        move.l  #WIDE,d7
+        sub.l   d6,d7
+        move.l  d7,BF_SHOWN(a6)
+        moveq   #0,d7
+        move.w  scr_line,d7
+        sub.l   d6,d7
+        move.l  d7,BF_PLANES(a6)
+        move.l  BF_RIGHT(a6),a5
+        lea     16(a5,a0.l),a5
+        move.l  a0,a4
+        sub.l   a1,a4
+        move.l  #$55555555,d5
+        move.l  #$33333333,d6
+        move.l  #$0f0f0f0f,d7
+        bra.s   .group
+
+        cnop    0,16
+.group  movem.l (a0)+,d0-d3
+        cmp.l   (a1)+,d0
+        bne.s   .new
+        cmp.l   (a1)+,d1
+        bne.s   .new
+        cmp.l   (a1)+,d2
+        bne.s   .new
+        cmp.l   (a1)+,d3
+        bne.s   .new
+.next   cmp.l   a3,a0
+        bne.s   .group
+        sub.l   BF_BACK(a6),a0
+        sub.l   BF_STEP(a6),a3
+        add.l   BF_SHOWN(a6),a4
+        add.l   BF_PLANES(a6),a5
+        move.l  a0,a1
+        sub.l   a4,a1
+        subq.w  #1,BF_LEFT(a6)
+        bpl.s   .group
+        rts
+.new    move.l  a0,a1
+        sub.l   a4,a1
+        lea     -16(a1),a1
+        move.l  a5,a2
+        sub.l   a0,a2
+        move.l  d0,(a1)+                ; C2P with the writes between its steps: they go on while it computes
+        move.l  d0,d4
+        lsr.l   #8,d4
+        move.l  d1,(a1)+
+        eor.l   d2,d4
+        and.l   #$00ff00ff,d4
+        move.l  d2,(a1)+
+        eor.l   d4,d2
+        lsl.l   #8,d4
+        move.l  d3,(a1)+
+        eor.l   d4,d0
+        MERGE   d1,d3,8,#$00ff00ff
+        C2P_MIDDLE
+        move.l  d1,-(a2)
+        move.l  d2,d4
+        lsr.l   #4,d4
+        eor.l   d3,d4
+        and.l   d7,d4
+        eor.l   d4,d3
+        move.l  d3,-(a2)
+        lsl.l   #4,d4
+        move.l  d0,-(a2)
+        eor.l   d4,d2
+        move.l  d2,-(a2)
+        bra     .next
+.end
+        ifgt    .end-.group-256
+        fail    "the loop is too long for the instruction cache"
+        endc
 
 ; What is marked, to the planes.  From the vertical blank; changes all but a7
 refresh:
+        move.w  drawing,-(a7)
+        move.w  #-1,drawing
         sf      screen_new
         lea     lines_new,a6
         lea     shown_end-16,a5
@@ -443,6 +559,7 @@ refresh:
         add.w   scr_line,a3
         cmp.l   #lines_new+HIGH,a6
         bne.s   .line
+        move.w  (a7)+,drawing
         rts
 .some   sf      -1(a6)
         move.l  a5,a0
@@ -593,6 +710,7 @@ old_base: ds.l  1
 scr_line: ds.w  1
 old_mode: ds.w  1
 screen_new: ds.w 1                      ; something is marked
+drawing: ds.w   1                       ; a copy is at work
 lines_new: ds.b HIGH                    ; these lines,
         cnop    0,4
 groups_new: ds.b HIGH*GROUPS            ; these groups of 16 pixels

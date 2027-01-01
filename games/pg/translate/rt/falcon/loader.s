@@ -9,6 +9,7 @@ GEMDOS  macro                           ; number, bytes on the stack with it
         endm
 
 SCREEN  equ     768*480                 ; as much as a television takes (video.s)
+KEPT    equ     $100000                 ; for the map's shapes, unpacked (../shapes.s)
 
         text
         xdef    _main
@@ -43,7 +44,17 @@ _main:  move.l  4(a7),a5                ; the base page
         add.l   #15,d0
         and.w   #$fff0,d0
         move.l  d0,pr_screen
-        move.l  HE_LINEAR(a4),d0        ; the PC's memory, with the program in a hole of it
+        move.w  #3,-(a7)
+        move.l  #KEPT,-(a7)
+        GEMDOS  $44,8                   ; Mxalloc; it goes without, too
+        tst.l   d0
+        ble.s   .poor
+        addq.l  #3,d0
+        and.w   #$fffc,d0
+        move.l  d0,pr_kept
+        add.l   #KEPT-4,d0
+        move.l  d0,pr_kept+4
+.poor   move.l  HE_LINEAR(a4),d0        ; the PC's memory, with the program in a hole of it
         move.l  d0,pr_heap
         add.l   #$10000,d0
         moveq   #3,d1
@@ -173,5 +184,6 @@ params:                                 ; host.s, host_start
 pr_ssp: ds.l    1
 pr_screen: ds.l 1
 pr_heap: ds.l   1
+pr_kept: ds.l   2                       ; from, to; 0: none
         ds.l    512
 stack:  ds.l    1

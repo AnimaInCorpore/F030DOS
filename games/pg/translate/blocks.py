@@ -42,7 +42,6 @@ from pcrun import PC
 DLL = pcrun.OUT / "blocks.dll"
 JOBS = int(os.environ.get("JOBS", "6"))
 VMAX = 0x80000
-WHOLE = 0x58EB8, 0x59476                # by hand as a whole: they count a shape's lines in 16 bits.  lock.py has them with real ones
 ORDER = (emit.EAX, emit.EBX, emit.ECX, emit.EDX, emit.ESI, emit.EDI, EBP)       # as movem has them
 
 
@@ -231,7 +230,7 @@ def begin(name):
         depth[v], frame[v], delta[v], needf[v], down[v], through[v] = h, fr, dl, fl, dn, stay
         ns[v], nk[v] = len(saves), len(kept)
         sr[8 * v:8 * v + len(saves)], kr[8 * v:8 * v + len(kept)] = saves, kept
-        if ok and xk[v] != 4 and v not in WHOLE:
+        if ok and xk[v] != 4:
             start[v] = 1
             p.starts.append(v)
     must, clob, need, pops, quiet = arr(u32, "cmust"), arr(u32, "cclob"), arr(u32, "cneed"), arr(u32, "cpops"), arr(u8, "quiet")

@@ -11491,6 +11491,15 @@
    "sha256": "2d25a9846c82e98d3926b0be6f533bb740921304d14b0af6a1d923ffe3af314f"
   },
   {
+   "path": "games/pg/translate/box86.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "e96a64dfe6d8a2ce6f9374487f8528245e995567",
+   "bytes": 12804,
+   "sha256": "24ce1bcd72558034866ad587f4d17b03329c6e547c8a6a6fe1d33b75767dc8a6"
+  },
+  {
    "path": "games/pg/translate/build.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -11662,6 +11671,15 @@
    "sha256": "09bd9cda864199a2ea7104028d610f82be3a9bfe7015d04cb39d90af595f1959"
   },
   {
+   "path": "games/pg/translate/pc/pgtest.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "28865dde122b01f51e320f1f38b376f0aa04b94a",
+   "bytes": 11921,
+   "sha256": "02e343767246791a5100b0556f192a6627237c4db4ea4f6994673fd21539e594"
+  },
+  {
    "path": "games/pg/translate/pcrun.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -11750,6 +11768,15 @@
    "git_object": "74bc5ba7459c1b69c432a735dfb89aefd1316756",
    "bytes": 8813,
    "sha256": "307a1abdfc8102e763a928677e87600d773b7e5f7ce3e83fd1f7fff026548e18"
+  },
+  {
+   "path": "games/pg/translate/screen.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "75a85804c004cd63e4fb8b1a448395574b9cbbf2",
+   "bytes": 9981,
+   "sha256": "c4b7b159ecc4cd62744514e158b7327168a2a7ab7a7c7664f72773cb78700b03"
   },
   {
    "path": "games/pg/web/index.html",
