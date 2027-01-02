@@ -3194,6 +3194,29 @@ checked in the same lockstep (124 million function entries, no difference) and b
 - **A check that did not run must not look like one that passed.** Twelve flights in parallel, and the report had only lines without a difference: `any(pool.map(...))` ends at the first failure and cancels what still waits, and four
   comparisons had read a listing that a rebuild was just writing. Let such a tool say "N of N" at its end, keep the program that ran beside its recording, and edit no source while a run may rebuild.
 
+Then its sound: the game's own engine and Ad Lib driver translated like the program, the music on F030OPL2's synthesizer, in the same DSP that draws the flight. Hatari only. *(TIE `analysis/translation.md`, "Sound", `analysis/dsp-3d.md`, 2027-01-01.)*
+
+- **Two programs can share one DSP if they take turns, and sound can be made ahead.** Both programs stay loaded; only the working memory changes hands, in 1.4 and 0.35 ms. Between two pictures the DSP makes as much music as the next picture should take, and some to spare. Write each note for a later
+  moment that follows the music that is ahead, or the notes move against each other with every long picture.
+- **An answer that nobody has read belongs to whoever reads next.** On a shared host port the last word of a picture became the first sample of the music, and everything after it was one word off until the DSP stopped. Collect every answer before the DSP changes hands.
+- **Keep the commands in main memory while the DSP is busy with something else.** The 68030's own work for a picture took as long as the DSP's. Written to memory first and sent in one go, the DSP was away 45 ms of a picture instead of 90.
+- **What an interrupt takes, the picture pays twice.** A game that steps its world by elapsed time has more steps to do in a longer picture. 49 ms of sound in TIE's flight made a picture 78 ms longer. So measure the sound's share at the speed it leads to, and count a saved millisecond as nearly two.
+- **Measure sound while it is heard.** With nobody at the controls the effects cost nothing. With the guns firing they took 100 ms of 377 a picture, most of it in one loop that was longer than the 68030's 256 bytes of cache: 130 cycles a sample, 52 after it had been made to fit.
+  A profiler that samples from a timer interrupt does not see what other interrupts do; count cycles instead.
+- **Measure the busiest scene, not a moderate one.** In a mission with eight ships the sound seemed paid for. Among many ships, where the picture already took 190 ms, it took nearly half of the time and a picture became 330 to 800 ms: sound's share s and the logic's share l make T = V/(1 - l - s), and that runs away.
+- **Mix effects when all pieces are known, in one pass.** An engine for DOS clears a buffer, adds one voice after the other and copies the sum. Note the pieces instead, and go once from the samples into the ring, with one loop for one voice, one for two, and a table for each pair of volumes that gives both ears' values at once.
+- **A fast way for the common case needs a count of the other one, in every part of the program.** "All effects are of 11 kHz" was true of the flight. A room plays one of 22 kHz all the time, went the slow way, and that took 30 % of the 68030 until a slow fade was profiled. It had looked like the old slowness of the films.
+- **Do not let a picture wait for sound without a limit.** If the next picture needs more music than can be made, waiting makes it longer still. 0.1 s at most, and then a gap.
+- **An estimate must only learn from what comes again.** The time that entering the cockpit takes, a second and once, went into "how long does a picture's list take", and the next pictures waited half a second each for music that nobody needed.
+- **Give music and effects a half of the range each**, limited where they are made, and no sum has to be tested for an overflow.
+- **In a lockstep an interrupt leaves different rubbish below the interrupted stack** where the translation does not save the same registers. Code that copies a whole record from the stack carries it into data that counts. Give both sides the same bytes there after the interrupt, or look for the cause in the wrong place.
+- **Scripted input that goes by the clock breaks when the port gets slower, and a lost click looks like a hang.** With sound a fade-in took longer, the click into the mission came while the picture was still black, and the game stayed in the briefing. Wait for the rooms; do not stretch the pause before an answer that the game accepts for some seconds only.
+  With longer waits the rooms' pictures also became equal to the PC's in every pixel where they had "differed by moving".
+- **Keep a click until the program has asked.** A game that looks at the mouse's buttons once a picture misses a press that is shorter than a picture, which a PC never had. Keep it in the driver until the next question, for a second at most, or a click into a fade does something later.
+- **Ask what the old version does before blaming the change.** A check that failed after the sound went in failed in the same bytes before it. Keep the last commit unpacked beside the work, with its own build folder, and run the same check there.
+- **Read the siblings' newest notes for faults, too.** F030TREX had met a screen address that was read half written: the Videl takes its three bytes one by one. Once an interrupt for sound can hold up the vertical blank's, look at the beam before writing them.
+- **Random blocks know no calling convention.** The block test called a driver function through a pointer and met one of the program's that takes its arguments off the stack, and another run wrote into the driver's own code. Neither can happen in the game; say so in the test and throw the run away.
+
 **A second 32-bit program (PG, 2026-12-31).** 100,803 instructions of Panzer General, by the way TIE went: 34 ways through the game in lockstep (51 million events) and every block from random states
 (296 million comparisons), then the layer in Hatari. Only what TIE's list above does not say. Evidence: PG `analysis/translation.md`, `translate/`.
 
@@ -3611,8 +3634,8 @@ every item reads DONE and the reader cannot say what to do next.
    runs in DOSBox Staging, and the LucasArts logo is the first slice: a recording of
    DOS, a headless JavaScript reference and a 68030 program that agree on every
    picture and palette, in Hatari. Next, from UW2 and Wing Commander: one checker for
-   the whole opening, and a recording that carries the keys pressed. Sound is left out
-   by the owner's decision.
+   the whole opening, and a recording that carries the keys pressed. Sound was left out
+   by the owner's decision; the translated game has it since 2027-01-01.
 9. **~~A recording that carries the input~~ DONE 2026-12-30** for the main menu
    (`analysis/functions/menu.md`), and with keys, a dialog and the files left behind for the
    registration (`analysis/functions/register.md`).
@@ -3625,7 +3648,7 @@ every item reads DONE and the reader cannot say what to do next.
    256 colours (`src/target/falcon/film/flight.asm`), 1,314 of 1,315 recorded pictures as in DOS, which the game uses; and a trial in 16-bit colours
    (`src/target/falcon/flight/`), 266 of 266 recorded frames from the game's state alone, shades half a step off at most.
 11. **~~The rest of the game by translation, from UW2~~ DONE 2026-12-31** (§8, "A whole program by translation"; `analysis/translation.md`): all rooms, briefing, flight in both resolutions, debriefing. The functions that no
-   random player had run are covered by led players and block by block (`translate/states.py`, `blocks.py`). Open: a real Falcon, joystick, sound.
+   random player had run are covered by led players and block by block (`translate/states.py`, `blocks.py`). Music and effects play since 2027-01-01. Open: a real Falcon, joystick, the speed of the opening's films.
 """,
  'CMN': r"""
 ---

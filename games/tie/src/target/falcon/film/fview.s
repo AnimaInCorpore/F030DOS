@@ -45,7 +45,17 @@ FD_SPARE        equ     300
         endc
 FD_OUT_ROWS     equ     $3e00           ; Y
 FD_STARS        equ     $3f00           ; X
+        ifd     GAME                    ; in the game the synthesizer has the memory from here on between two pictures
+FD_MESHES       equ     $2a40
+        ifeq    WIDTH-640
+FD_SECOND       equ     $e00-64-485     ; so much of it is there for a picture, when its first part is full; less an
+        else                            ; edge that did not fit before
+FD_SECOND       equ     $e00-64-205
+        endc
+        else
 FD_MESHES       equ     $3e00           ; the program's end is above them
+FD_SECOND       equ     0
+        endc
 FD_WINDOW       equ     5               ; X: its size
 FD_MIDDLE       equ     $43             ; X: its middle, the pixels' aspect * -128
 FD_GAP          equ     $46             ; X: what the last picture has left
@@ -80,10 +90,20 @@ fl_room:
 fl_room_ask:
         tst.b   dsp_on
         beq.s   .none
+        ifd     GAME
+        tst.l   snd_list_at
+        beq.s   .direct
+        bsr     fl_listed
+        beq.s   .none
+.direct
+        endc
         add.w   d0,FL_SINCE(a6)
         cmp.w   #QUEUE_HALF,FL_SINCE(a6)
         bls.s   .none
-        move.w  d0,-(sp)
+        bsr.s   fl_ask
+.none   rts
+; d1.l = the word for it: how far is it?  d0.w words come next.  First it has to answer when it was asked the last time.
+fl_ask: move.w  d0,-(sp)
         tst.b   FL_STARS_DUE(a6)
         beq.s   .no_stars
         movem.l d1/a0-a1,-(sp)
@@ -93,12 +113,84 @@ fl_room_ask:
         tst.w   FL_ASKED(a6)
         beq.s   .ask
         subq.w  #1,FL_ASKED(a6)
-        bsr.s   fl_answer
+        bsr     fl_answer
 .ask    move.l  d1,d0
-        bsr.s   fl_word
+        bsr     fl_word
         addq.w  #1,FL_ASKED(a6)
         move.w  (sp)+,FL_SINCE(a6)
-.none   rts
+        rts
+
+        ifd     GAME
+; While the DSP still makes the music for this picture's time (translate/rt/falcon/sound.s), its commands go to `snd_list`.
+; A command of d0.w words comes, d1.l = the word with which `fl_ask` would ask.  Equal: it goes there, too.  Not equal: the
+; DSP is the picture's from now on, and has all that was there.  Keeps all registers.
+fl_listed:
+        movem.l d0-d2/a0-a1,-(sp)
+        moveq   #0,d2
+        move.w  d0,d2
+        move.l  snd_list_at,a0
+        lea     (a0,d2.l*4),a1
+        cmp.l   #snd_list_end,a1
+        bhi.s   .release
+        bsr     snd_enough
+        bge.s   .release
+        add.w   d2,FL_SINCE(a6)
+        cmp.w   #QUEUE_HALF,FL_SINCE(a6)
+        bls.s   .listed
+        move.w  d2,FL_SINCE(a6)         ; here it has to be asked
+        move.l  snd_cuts_at,a1
+        move.l  a0,(a1)+
+        move.l  d1,(a1)+
+        move.l  a1,snd_cuts_at
+.listed movem.l (sp)+,d0-d2/a0-a1
+        cmp.w   d0,d0
+        rts
+.release
+        bsr.s   fl_release
+        movem.l (sp)+,d0-d2/a0-a1
+        cmp.w   #0,a7
+        rts
+
+; The DSP makes no more music: it gets what is in the list, and what follows comes directly.  Keeps all registers.
+fl_release:
+        tst.l   snd_list_at
+        bne.s   .list
+        rts
+.list   movem.l d0-d3/a0-a4,-(sp)
+        bsr     snd_fold
+        lea     snd_list,a0
+        lea     snd_cuts,a3
+        move.l  snd_list_at,a4
+        clr.l   snd_list_at
+        move.b  FL_STARS_DUE(a6),d3     ; not before it has been asked for them
+        sf      FL_STARS_DUE(a6)
+.part   move.l  a4,d2
+        cmp.l   snd_cuts_at,a3
+        bhs.s   .last
+        move.l  (a3),d2
+.last   move.l  d2,d0
+        sub.l   a0,d0
+        lsr.l   #2,d0
+        bsr     fl_put
+        tst.b   d3
+        beq.s   .no_stars
+        cmp.l   snd_stars_at,d2
+        blo.s   .no_stars
+        st      FL_STARS_DUE(a6)
+        moveq   #0,d3
+.no_stars
+        cmp.l   snd_cuts_at,a3
+        bhs.s   .all
+        addq.l  #4,a3
+        move.l  (a3)+,d1
+        move.w  FL_SINCE(a6),d0
+        move.l  a0,-(sp)
+        bsr     fl_ask
+        move.l  (sp)+,a0
+        bra.s   .part
+.all    movem.l (sp)+,d0-d3/a0-a4
+        rts
+        endc
 
 ; The next word that comes from it, in d0.l.
 fl_answer:
@@ -115,6 +207,20 @@ fl_answer:
 .there  move.l  HOST_LONG.w,d0
         and.l   #$ffffff,d0
         rts
+
+        ifd     GAME
+; What it still has to answer: nobody else may find that there (translate/rt/falcon/sound.s).  Keeps all registers.
+fl_settle:
+        movem.l d0/a6,-(sp)
+        lea     flight_space,a6
+        bra.s   .next
+.one    subq.w  #1,FL_ASKED(a6)
+        bsr     fl_answer
+.next   tst.w   FL_ASKED(a6)
+        bne.s   .one
+        movem.l (sp)+,d0/a6
+        rts
+        endc
 
 ; d0.l = a word for it.
 fl_word:
@@ -138,6 +244,10 @@ fl_send:
 ; The same words when there is room for them.
 fl_put: tst.b   dsp_on
         beq.s   .none
+        ifd     GAME
+        tst.l   snd_list_at
+        bne.s   .list
+        endc
         move.l  a2,-(sp)
         lea     HOST_STATUS.w,a1
         lea     HOST_LONG.w,a2
@@ -154,6 +264,20 @@ fl_put: tst.b   dsp_on
 .next   dbra    d0,.pair
         move.l  (sp)+,a2
 .none   rts
+        ifd     GAME
+.list   move.l  snd_list_at,a1
+        lsr.w   #1,d0
+        bcc.s   .list_next
+        move.l  (a0)+,(a1)+
+        bra.s   .list_next
+.list_pair
+        move.l  (a0)+,(a1)+
+        move.l  (a0)+,(a1)+
+.list_next
+        dbra    d0,.list_pair
+        move.l  a1,snd_list_at
+        rts
+        endc
 
 ; d0.w = a command that loads, d1.w = to, d2.w = how many, a0 = longs.
 fl_load:
@@ -183,10 +307,10 @@ fl_load:
         bsr     fl_room
         lea     FL_SEND(a6),a0
         moveq   #3,d0
-        bsr.s   fl_put
+        bsr     fl_put
         move.l  (sp)+,a0
         move.w  (sp)+,d0
-        bsr.s   fl_put
+        bsr     fl_put
         bra.s   .chunk
 .none   movem.l (sp)+,d3-d5
         rts
@@ -204,16 +328,11 @@ fl_load_pairs:
         move.w  #(FL_CHUNK-4)/2,d3
 .last   sub.w   d3,d5
         bsr     fl_load_l
-        tst.b   dsp_on
-        beq.s   .none
-        lea     HOST_STATUS.w,a1
-        lea     HOST_LONG.w,a2
-        subq.w  #1,d3
-.pair   btst    #2,(a1)                 ; there is room for two
-        beq.s   .pair
-        move.l  (a3)+,(a2)
-        move.l  (a3)+,(a2)
-        dbra    d3,.pair
+        move.l  a3,a0
+        move.w  d3,d0
+        add.w   d0,d0
+        bsr     fl_put
+        move.l  a0,a3
         bra.s   .chunk
 .none   movem.l (sp)+,d3-d5/a2-a3
         rts
@@ -1148,6 +1267,12 @@ fl_load_mesh:
         beq     .none
         lea     HOST_STATUS.w,a1
         lea     HOST_LONG.w,a2
+        ifd     GAME
+        move.l  snd_list_at,d0
+        beq.s   .segment
+        move.l  d0,a2
+        sub.l   a1,a1                   ; to the list
+        endc
 .segment
         move.w  (a4),d7
         cmp.w   d3,d7
@@ -1157,7 +1282,13 @@ fl_load_mesh:
         sub.w   d7,d3
         lea     FL_SEGMENTS+2(a6),a0
         cmp.l   a0,a4
+        ifd     GAME
+        beq     .points
+        move.l  a1,d0
+        beq     .list_next
+        else
         beq.s   .points
+        endc
         bra.s   .next_pair
 .pair   move.l  (a3)+,d0
         bpl.s   .x
@@ -1177,7 +1308,34 @@ fl_load_mesh:
         tst.w   d3
         bne.s   .segment
         bra.s   .chunk
-.points moveq   #3,d0
+        ifd     GAME
+.list_pair
+        move.l  (a3)+,d0
+        bpl.s   .list_x
+        add.l   d6,d0
+.list_x move.l  d0,(a2)+
+        move.l  (a3)+,d1
+        bpl.s   .list_y
+        add.l   d6,d1
+.list_y move.l  d1,(a2)+
+.list_next
+        dbra    d7,.list_pair
+.list_sent
+        move.l  a2,snd_list_at
+        bra     .sent
+.list_point
+        move.l  (a3)+,(a2)+
+        move.l  (a3)+,(a2)+
+.list_points
+        dbra    d7,.list_point
+        bra.s   .list_sent
+        endc
+.points
+        ifd     GAME
+        move.l  a1,d0
+        beq.s   .list_points
+        endc
+        moveq   #3,d0
         and.w   d7,d0
         lsr.w   #2,d7
         bra.s   .next_one
@@ -1371,9 +1529,13 @@ flight_open:
         move.b  #DSP_FLIGHT,dsp_has
         lea     flight_program,a0
         lea     flight_program_end,a1
+        ifd     GAME
+        bsr     dsp_flight              ; translate/rt/falcon/sound.s: the synthesizer stays
+        else
         bsr     dsp_start
         moveq   #0,d0                   ; there are no more blocks
         bsr     dsp_send
+        endc
         tst.b   dsp_on
         beq     .none
         lea     fl_words,a2             ; a colour: a bit for each plane, and 2^23 / colour
@@ -1465,7 +1627,7 @@ fl_begin:
         st      FL_NEW(a6)
         clr.w   FL_WAY+WY_KNOWN(a6)
         move.l  FL_TOP(a6),d1           ; more than one part?
-        sub.l   #FD_ARENA+FD_SLOT,d1
+        sub.l   #FD_ARENA+FD_SLOT-FD_SECOND,d1
         move.l  FL_NEED(a6),d0
         add.l   #64-1,d0
         add.l   d1,d0
@@ -1483,7 +1645,7 @@ fl_begin:
 ; Those that stand below it go.
 fl_memory:
         move.l  FL_NEED(a6),d1
-        add.l   #FD_SPARE,d1
+        add.l   #FD_SPARE-FD_SECOND,d1
         cmp.l   #STARS_MOST,d1
         bge.s   .enough
         move.l  #STARS_MOST,d1
@@ -1722,7 +1884,10 @@ fl_window:
         beq.s   .paired
         clr.l   (a4)+
         addq.l  #4,d0
-.paired move.l  d3,d1
+.paired move.l  d0,d2
+        lsr.l   #3,d2
+        swap    d2                      ; how many pairs
+        move.l  d3,d1
         sub.l   d4,d1
         cmp.l   d0,d1
         bne.s   .other
@@ -1741,6 +1906,9 @@ fl_window:
 .placed move.l  d4,d0
         sub.l   #fl_words,d0
         lsr.l   #3,d0
+        ifd     GAME
+        or.l    d2,d0
+        endc
         move.l  d0,(a3)+
         lea     LINE_MASK(a2),a2
         addq.w  #1,d7
@@ -1774,6 +1942,9 @@ fl_window:
         move.l  a4,d3                   ; now to the DSP: at the end of its memory
         sub.l   #fl_words,d3
         lsr.l   #3,d3
+        ifd     GAME
+        bsr     fl_pack
+        endc
         move.l  #FD_MESHES,d4
         sub.l   d3,d4
         move.l  d4,FL_TOP(a6)
@@ -1784,7 +1955,17 @@ fl_window:
         lea     fl_rows,a0
         move.w  FL_HEIGHT(a6),d1
         subq.w  #1,d1
-.row    add.l   d4,(a0)+
+.row
+        ifd     GAME
+        cmp.w   2(a0),d7
+        bhi.s   .in_x
+        move.l  (a0),d0
+        sub.w   d7,d0                   ; its pairs are in Y
+        bset    #23,d0
+        move.l  d0,(a0)
+.in_x
+        endc
+        add.l   d4,(a0)+
         dbra    d1,.row
         lea     fl_rows,a0
         moveq   #FC_LOAD_Y,d0
@@ -1823,6 +2004,58 @@ fl_window:
 .done   movem.l (sp)+,d3-d7/a2-a4
         rts
 
+        ifd     GAME
+; The outline for the game's DSP, where there is less room: a pair is one word, covered up to << 12 | open up to.  The
+; first half of them is in X, the other one in Y, and all of a line's are in the same.  d3.w = how many at
+; fl_words, fl_rows = so many << 16 | the first one's number for each line -> d7.w = how many in X,
+; d3.w = L words.  Changes d0-d2/d5-d6/a0-a2
+fl_pack:
+        lea     fl_rows,a0
+        move.w  FL_HEIGHT(a6),d1
+        subq.w  #1,d1
+        move.w  d3,d2
+.end    move.w  (a0)+,d0                ; a line's last one: the first that leaves no more than
+        add.w   (a0)+,d0                ; half of all behind it
+        move.w  d0,d5
+        add.w   d5,d5
+        cmp.w   d3,d5
+        blo.s   .before
+        cmp.w   d2,d0
+        bhs.s   .before
+        move.w  d0,d2
+.before dbra    d1,.end
+        move.w  d3,d5                   ; in Y
+        sub.w   d2,d5
+        move.w  d2,d3                   ; the longer one
+        cmp.w   d3,d5
+        bls.s   .long
+        move.w  d5,d3
+.long   lea     fl_words,a0
+        move.l  a0,a1
+        lea     (a0,d2.w*8),a2
+        moveq   #12,d7
+        moveq   #0,d6
+.pair   moveq   #0,d0
+        cmp.w   d2,d6
+        bhs.s   .no_x
+        move.l  (a0)+,d0
+        lsl.l   d7,d0
+        or.l    (a0)+,d0
+.no_x   moveq   #0,d1
+        cmp.w   d5,d6
+        bhs.s   .no_y
+        move.l  (a2)+,d1
+        lsl.l   d7,d1
+        or.l    (a2)+,d1
+.no_y   move.l  d0,(a1)+                ; it never comes up to what is still to be read
+        move.l  d1,(a1)+
+        addq.w  #1,d6
+        cmp.w   d3,d6
+        blo.s   .pair
+        move.w  d2,d7
+        rts
+        endc
+
 ; -------------------------------------------------------------- onto the page
 
 ; DOS: 0x626C0; record: flight.md#scan
@@ -1830,6 +2063,11 @@ fl_window:
 fl_scan:
         movem.l d3-d4/a2,-(sp)
         bsr     fl_colours_last         ; the ramps are read now
+        ifd     GAME
+        bsr     snd_listed
+        bsr     fl_release
+        bsr     fl_stars_take
+        endc
         clr.l   FL_USED(a6)
         moveq   #FC_SCAN,d0
         bsr     fl_word
@@ -1859,7 +2097,7 @@ fl_scan:
         bra.s   .answer
 .more   move.l  FL_NEED(a6),d0          ; it was not enough: all of the memory for the
         move.l  FL_TOP(a6),d1           ; picture, or more parts
-        sub.l   #FD_ARENA+FD_SLOT,d1
+        sub.l   #FD_ARENA+FD_SLOT-FD_SECOND,d1
         cmp.w   #1,FL_PARTS(a6)
         bne.s   .halves
         sub.l   #64,d1
@@ -1920,13 +2158,17 @@ fl_colours_last:
 ; begin again: then all of the page is cleared before, and the flat pictures come at the end.
 fl_parted:
         cmp.w   #1,FL_PARTS(a6)
-        beq.s   .whole
+        beq.s   fl_whole
         tst.b   FL_LATER(a6)
-        bne.s   .whole
+        bne.s   fl_whole
         st      FL_LATER(a6)
+        move.l  FL_PAGE(a6),a0
+        move.l  FL_DRAWN(a6),a1
+; Target artefact: all that has been drawn on the page a0, as its lines at a1 say, to empty space.  Changes d0-d2/a0-a1.
+fl_clear_page:
         movem.l d6-d7/a2-a4,-(sp)
-        move.l  FL_PAGE(a6),a4
-        move.l  FL_DRAWN(a6),a3
+        move.l  a0,a4
+        move.l  a1,a3
         moveq   #0,d7
 .line   move.l  (a3),d0
         clr.l   (a3)+
@@ -1940,7 +2182,8 @@ fl_parted:
         cmp.w   FL_HEIGHT(a6),d7
         blo.s   .line
         movem.l (sp)+,d6-d7/a2-a4
-.whole  rts
+fl_whole:
+        rts
 
 ; d0.l = groups of the line d7.w, the first one bit 31, at a4 on the page: to empty space.
 ; In 640 x 480 a line has 40: the others are in d1.l.

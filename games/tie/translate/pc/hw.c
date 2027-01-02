@@ -33,15 +33,16 @@ static u16 new_sel(u32 base) { u16 s = next_sel; next_sel += 8; sel_base[s >> 3]
 /* ---- time and interrupts ---------------------------------------------------------- */
 u32 vector[256][2];                             /* selector, offset */
 static double t_next; static u32 divisor = 65536;
-static int pending, inservice;
+static int pending, inservice, pic_ask;
 u32 tick_count;                                 /* timer interrupts raised */
-int manual_time, irq_hold;
+int manual_time, irq_hold, irq_held;             /* all of them wait; these lines wait */
 static double seconds(void) { return R.count / ips; }
 int irq_pending(void) {
-    if (!pending || irq_hold) return -1;
+    int p = pending & ~irq_held;
+    if (!p || irq_hold) return -1;
     for (int k = 0; k < 8; k++) {
         if (inservice >> k & 1) return -1;
-        if (pending >> k & 1) { pending &= ~(1 << k); inservice |= 1 << k; return 8 + k; }
+        if (p >> k & 1) { pending &= ~(1 << k); inservice |= 1 << k; return 8 + k; }
     }
     return -1;
 }
@@ -56,6 +57,7 @@ void pc_event(u64 when, int kind, int a, int b, int c) {
     next_event = 0;
 }
 static void kbd_feed(void) { if (!kbd_full && kq_r != kq_w) { kbd_data = kbd_q[kq_r++]; kbd_full = 1; pending |= 2; } }
+static double sb_done; static void sb_due(void);
 void hw_poll(void) {
     double period = ips * divisor / 1193182.0;
     if (!manual_time) while (R.count >= t_next) { pending |= 1; tick_count++; t_next += period; if (t_next < R.count) t_next = R.count + period; }
@@ -67,12 +69,100 @@ void hw_poll(void) {
         else if (e->kind == 3) mbut = e->a;
     }
     kbd_feed();
+    if (sb_done && R.count >= sb_done) sb_due();
     u64 n = manual_time ? R.count + 100000 : (u64)t_next + 1;
+    if (sb_done && sb_done + 1 < n) n = (u64)sb_done + 1;
     if (evi < evn && evq[evi].when < n) n = evq[evi].when;
     if (kq_r != kq_w && n > R.count + 2000) n = R.count + 2000;
     next_event = n;
 }
 void pc_tick(void) { pending |= 1; tick_count++; }
+int irq_waits(void) { return pending; }
+
+/* ---- the sound card, if the harness wants one: an Ad Lib and a Sound Blaster at 220h, IRQ 7, DMA channel 1 ----
+ * sb_ver: its version, 1 or 2 (blocks that repeat by themselves), 3 a Pro (two channels). */
+typedef struct { u64 count; u32 rate, addr, len, at, tick; } Pcm;       /* rate: bytes a second; bit 31: two channels */
+Pcm sb_log[1 << 18]; u32 sb_n; u8 sb_pcm[1 << 26]; u32 sb_npcm;         /* the blocks it played, and their bytes */
+u64 opl_when[1 << 20]; u32 opl_tick[1 << 20]; u16 opl_log[1 << 20]; u32 opl_n;  /* register << 8 | value */
+int sound_on, sb_ver = 2; static u8 opl_i, opl_t; static double opl_start;
+static u8 sb_rst, sb_q[4], sb_nq, sb_cmd, sb_par[2], sb_np, sb_tc, sb_auto, sb_mix[256], sb_mi, dma_ff, dma_page, dma_mode; static u16 dma_addr, dma_cnt, sb_block;
+static u32 sb_at, sb_len; static double sb_left, sb_began;
+static u32 sb_rate(void) { return 1000000 / (256 - sb_tc); }
+static void sb_start(u32 len) {
+    u32 rate = sb_rate(), a = dma_page << 16 | dma_addr;
+    sb_began = R.count; sb_len = len; sb_done = R.count + ips * len / rate; sb_left = 0; next_event = 0;
+    if (sb_n < 1 << 18) sb_log[sb_n++] = (Pcm){R.count, rate | (sb_ver == 3 && sb_mix[0x0E] & 2 ? 0x80000000u : 0), a + sb_at, len, sb_npcm, tick_count};
+    for (u32 k = 0; k < len; k++) { if (sb_npcm < sizeof sb_pcm) sb_pcm[sb_npcm++] = mem[(a + sb_at) & 0xFFFFFF]; if (++sb_at > dma_cnt) sb_at = 0; }
+}
+static void sb_due(void) { sb_done = 0; pending |= 1 << 7; if (sb_auto) sb_start(sb_block + 1); }
+static void sb_put(u8 v) {
+    static const u8 need[16] = {[0x1] = 2, [0x4] = 1, [0x8] = 2, [0xE] = 0};
+    if (sb_np) { sb_par[--sb_np] = v; if (sb_np) return; }
+    else { sb_cmd = v; sb_np = v == 0x10 || v == 0xE0 || v == 0xE2 || v == 0xE4 ? 1 : v == 0x48 ? 2 : v == 0x1C ? 0 : need[v >> 4]; if (sb_np) return; }
+    u16 two = sb_par[1] | sb_par[0] << 8;
+    switch (sb_cmd) {
+    case 0x10: return;
+    case 0x40: sb_tc = sb_par[0]; return;
+    case 0x14: sb_auto = 0; sb_start(two + 1); return;
+    case 0x48: sb_block = two; return;
+    case 0x1C: case 0x90: sb_auto = 1; sb_start(sb_block + 1); return;
+    case 0x91: sb_auto = 0; sb_start(sb_block + 1); return;
+    case 0xD0: if (sb_done) { sb_left = sb_done - R.count; sb_done = 0; } return;
+    case 0xD4: if (sb_left) { sb_done = R.count + sb_left; sb_left = 0; next_event = 0; } return;
+    case 0xDA: sb_auto = 0; return;
+    case 0xD1: case 0xD3: return;
+    case 0xE0: sb_nq = 1; sb_q[0] = ~sb_par[0]; return;
+    case 0xE1: sb_nq = 2; sb_q[1] = sb_ver; sb_q[0] = sb_ver > 1; return;
+    case 0xF2: pending |= 1 << 7; next_event = 0; return;
+    }
+    fail("SB command %02x at %x", sb_cmd, R.at);
+}
+static u8 opl_status(void) {
+    double t = seconds() - opl_start; u8 v = 6;
+    if (opl_t & 1 && !(opl_t & 0x40) && t > 80e-6) v |= 0xC0;
+    if (opl_t & 2 && !(opl_t & 0x20) && t > 320e-6) v |= 0xA0;
+    return v;
+}
+static void opl_put(u8 v) {
+    if (opl_i == 4) { if (v & 0x80) opl_t = 0; else { opl_t = v; opl_start = seconds(); } }
+    if (opl_n < 1 << 20) { opl_when[opl_n] = R.count; opl_tick[opl_n] = tick_count; opl_log[opl_n++] = opl_i << 8 | v; }
+}
+/* 1: the port is the card's */
+static int card_in(u16 p, u8 *v) {
+    u32 gone = sb_done ? (u32)((R.count - sb_began) * sb_rate() / ips) : 0;
+    u32 now = (sb_at + dma_cnt + 1 - sb_len + gone) % (dma_cnt + 1u);
+    switch (p) {
+    case 0x388: case 0x228: case 0x220: *v = opl_status(); return 1;
+    case 0x389: case 0x229: case 0x221: *v = 0; return 1;
+    case 0x225: *v = sb_mix[sb_mi]; return 1;
+    case 0x224: *v = sb_mi; return 1;
+    case 0x226: case 0x227: *v = 0xFF; return 1;
+    case 0x22A: *v = sb_nq ? sb_q[--sb_nq] : 0xFF; return 1;
+    case 0x22C: *v = 0x7F; return 1;
+    case 0x22E: case 0x22F: *v = sb_nq ? 0xFF : 0x7F; return 1;
+    case 0x02: { u16 a = dma_addr + now; *v = dma_ff ? a >> 8 : a; dma_ff ^= 1; return 1; }
+    case 0x03: { u16 a = dma_cnt - now; *v = dma_ff ? a >> 8 : a; dma_ff ^= 1; return 1; }
+    case 0x08: *v = 0; return 1;
+    }
+    return 0;
+}
+static int card_out(u16 p, u8 v) {
+    switch (p) {
+    case 0x226: if (v) sb_rst = 1; else if (sb_rst) { sb_rst = 0; sb_nq = 1; sb_q[0] = 0xAA; sb_np = 0; sb_done = sb_left = 0; sb_auto = 0; } return 1;
+    case 0x22C: sb_put(v); return 1;
+    case 0x224: sb_mi = v; return 1;
+    case 0x225: sb_mix[sb_mi] = v; return 1;
+    case 0x0A: return 1;
+    case 0x0B: dma_mode = v; return 1;
+    case 0x0C: dma_ff = 0; return 1;
+    case 0x02: dma_addr = dma_ff ? (dma_addr & 0xFF) | v << 8 : (dma_addr & 0xFF00) | v; dma_ff ^= 1; sb_at = 0; return 1;
+    case 0x03: dma_cnt = dma_ff ? (dma_cnt & 0xFF) | v << 8 : (dma_cnt & 0xFF00) | v; dma_ff ^= 1; sb_at = 0; return 1;
+    case 0x83: dma_page = v; return 1;
+    case 0x388: case 0x228: case 0x220: opl_i = v; return 1;
+    case 0x389: case 0x229: case 0x221: opl_put(v); return 1;
+    }
+    return 0;
+}
 
 /* ---- VGA: mode 13h is plain memory at A0000 ---------------------------------------- */
 u8 dac[768]; int vmode = 3; u32 dac_writes, retraces;
@@ -97,8 +187,10 @@ static double joy_t;                            /* when the joystick's monoflops
 static int speaker;
 u8 port_in(u16 p) {
     served(0x2000000 | p);
+    if (sound_on) { u8 v; if (card_in(p, &v)) return v; }
     switch (p) {
-    case 0x20: case 0x21: case 0xA0: case 0xA1: return 0;
+    case 0x20: return pic_ask ? inservice : 0;                                 /* an IRQ 7 that is none is not in service: the sound driver looks */
+    case 0x21: case 0xA0: case 0xA1: return 0;
     case 0x40: return (u8)(R.count * 1193182 / (u64)ips);
     case 0x42: return (u8)(0 - R.count * 1193182 / (u64)ips);
     case 0x60: { u8 v = kbd_data; kbd_full = 0; if (kq_r != kq_w) next_event = 0; return v; }
@@ -118,8 +210,9 @@ u8 port_in(u16 p) {
 }
 void port_out(u16 p, u8 v) {
     static u8 pit_w; static u16 pit_v; served(0x3000000 | p);
+    if (sound_on && card_out(p, v)) return;
     switch (p) {
-    case 0x20: inservice &= inservice - 1; next_event = 0; return;
+    case 0x20: if (v & 8) pic_ask = (v & 3) == 3; else inservice &= inservice - 1; next_event = 0; return;
     case 0x21: case 0xA0: case 0xA1: return;
     case 0x43: if ((v & 0xC0) == 0) pit_w = 0; return;
     case 0x40: if (!pit_w) { pit_v = v; pit_w = 1; } else { pit_v |= v << 8; pit_w = 0; divisor = pit_v ? pit_v : 65536; t_next = R.count + ips * divisor / 1193182.0; next_event = 0; } return;
@@ -443,7 +536,8 @@ void dos_int(int n) {
 int pc_load(const char *c, const char *d, const char *args, const u8 *image, u32 entry, u32 esp) {
     cpu_init();
     memset(mem, 0, sizeof mem); memset(fh, 0, sizeof fh); memset(cwd, 0, sizeof cwd); memset(dac, 0, sizeof dac); memset(cnt, 0, sizeof cnt);
-    pending = inservice = evi = evn = kq_r = kq_w = kbd_full = half = 0; divisor = 65536; t_next = 0; next_event = 0; tick_count = 0;
+    pending = inservice = pic_ask = evi = evn = kq_r = kq_w = kbd_full = half = 0; divisor = 65536; t_next = 0; next_event = 0; tick_count = 0;
+    sb_n = sb_npcm = opl_n = 0; opl_i = opl_t = 0; sb_rst = sb_nq = sb_np = sb_tc = sb_auto = dma_ff = 0; sb_done = sb_left = 0; sb_at = sb_len = dma_cnt = 0; memset(sb_mix, 0, sizeof sb_mix);
     mx = 160; my = 100; mbut = mdx = mdy = 0; heap = HEAP0; nblocks = 0; lowmem = LOWMEM; drive = 0; vmode = 3; vesa = bank = 0; pitch = 640; next_sel = 0x400;
     snprintf(root[0], 260, "%s", c); snprintf(root[1], 260, "%s", d); strcpy(cwd[0], "TIECD");
     memset(sel_base, 0, sizeof sel_base); sel_base[SEL_PSP >> 3] = PSP; sel_base[SEL_ENV >> 3] = ENV;

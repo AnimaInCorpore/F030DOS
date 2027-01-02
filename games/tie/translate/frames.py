@@ -10,7 +10,9 @@ memory is taken where the drawing of a picture begins (0x56574) and where that o
 goes on from the first on the reference PC, with the time that the Falcon took, and all its memory has to be the
 second.  Left out are the display, what lies below the stack pointer, what an interrupt counts, and what the
 original's view (0x6258C, 0x626C0) writes: flight.s draws without that.  Of those places the ones that something
-outside of the view reads would show in the rest.  With BIG=1 in the environment the flight is in 640 x 480.
+outside of the view reads would show in the rest.  It flies without a sound card: the sound engine's interrupt calls
+the program when a piece of music comes to a mark, and ends a voice that the program waits for, and the reference has
+no interrupts here; the lockstep has both.  SILENT= in the environment: with sound, one step in fourteen then differs there.  With BIG=1 in the environment the flight is in 640 x 480.
 Target artefact: no DOS counterpart.
 """
 import concurrent.futures
@@ -23,13 +25,17 @@ import subprocess
 import sys
 from pathlib import Path
 
+os.environ.setdefault("SILENT", "1")            # before hatari.py looks at it
+
+import drivers
 import picture
 from picture import BIG, MISSIONS, QUIT, TOP_AT, calls
 from pcrun import EAX, EBP, EBX, ECX, EDI, EDX, ESI, ESP, SHIFT
 
 NAME = "bframes" if BIG else "frames"
 BEGIN, LOOP, TICK, VIEW, CLOCK, GUN = 0x56574, 0x55DC8, 0x56281, 0x6258C, 0xEB71C, 0x37B25
-DWORDS = {0xFB650, 0xFB64C, 0xFB65A, 0xEB138, 0xD2B15, 0xD2B19}         # host.s, timer: the interrupt counts there
+DWORDS = {0xFB650, 0xFB64C, 0xFB65A, 0xEB138, 0xD2B15, 0xD2B19,         # host.s, timer: the interrupt counts there
+          0xD2B09, 0xFB840}                     # and the sound engine's, which the reference leaves out
 
 
 def fly(pairs, seed):
@@ -48,7 +54,7 @@ def fly(pairs, seed):
                 s.key(r.choice([x for x in range(2, 0x54) if x not in QUIT]), after=.02)
             s.wait(.2 if not BIG else .4)
         s.move(0, 0)
-        s.pictures(2)
+        s.pictures(4)                           # the mouse's last way comes in packets: none may be left
         s.step(5, k + 1)                        # test.s logs it; the breakpoint below waits for that
         s.step(7, k + 1)
         s.pictures(4)
@@ -160,6 +166,8 @@ def compare(mission, seed=1):
         lost[o.quiet:o.quiet + 16] = True
         for w in DWORDS:
             lost[w + SHIFT:w + SHIFT + 4] = True
+        for at, size, *_ in drivers.load().values():                # the engine and its driver go on in that interrupt
+            lost[at + SHIFT:at + size + SHIFT] = True
         esp = r["A6"]
         lost[esp - 0x8000:esp + 4] = lost[esp + 16:esp + 20] = True     # and a return address
         for t in (0xDC7E4, 0xDD3E4):                                # where the last picture's stars are: view.s fills the one of

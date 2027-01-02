@@ -22,7 +22,9 @@ SLICE   equ     4                       ; so many lines are compared in each pic
 ; DOS: 0x55A60: a flight, from its begin to its end
 F_55a60:
         sf      view_open
+        bsr     snd_flight
         bsr     T_55a60
+        bsr     snd_rooms
         bra     view_leave
 ; DOS: 0x8BDC4 and 0x8C044: memory for a resource, and back: where a mesh was there may be another one now
 F_8bdc4:
@@ -166,6 +168,8 @@ view_can:
         st      view_open
         sf      view_moved
         bsr     flight_open
+        bsr     fl_settle
+        bsr     snd_unfold
 .opened tst.b   dsp_on
         rts
 .no     moveq   #0,d0
@@ -189,10 +193,18 @@ view_draw:
         beq     .there
         bsr     view_leave
         move.l  d0,view_at
-.there  bsr     flight_look_at          ; it calls `view_leave` if the cockpit is another one
+.there  bsr     snd_list_start          ; the DSP goes on with the music for a while
+        bsr     flight_look_at          ; it calls `view_leave` if the cockpit is another one
         tst.b   view_on
         bne     .is_on
-        bsr     view_enter
+        tst.l   snd_list_at
+        bne     .enter
+        bsr     fl_settle               ; music again meanwhile: this takes up to a second
+        bsr     snd_unfold
+.enter  bsr     view_enter
+        tst.l   snd_list_at
+        bne     .is_on
+        bsr     snd_list_start
 .is_on  bsr     view_back
         lea     page_drawn,a1
         move.w  d0,d1
@@ -200,7 +212,18 @@ view_draw:
         add.l   d1,a1
         move.l  (a0),a0
         add.l   view_at,a0
+        lea     page_new,a2             ; a page for the first time: all of it is empty before the DSP is needed
+        tst.b   (a2,d0.w)
+        beq     .used
+        sf      (a2,d0.w)
+        movem.l a0-a1,-(a7)
+        lea     flight_space,a6
+        bsr     fl_clear_page
+        movem.l (a7)+,a0-a1
+.used   move.l  snd_played,snd_began    ; that, and `view_enter`, is not what every picture takes
         bsr     flight_scene
+        bsr     fl_settle
+        bsr     snd_unfold
         tst.l   view_at
         beq     .first
         clr.w   flight_space+FL_STUCK   ; that is the display's first pixel only
@@ -279,6 +302,10 @@ view_enter:
         OPEN_IN 20
         endc
         dbra    d3,.line
+        lea     page_new,a0
+        st      (a0)+
+        st      (a0)+
+        st      (a0)
         bsr     view_map
         moveq   #0,d0                   ; is the first pixel a star's?
         tst.w   page_open
@@ -683,6 +710,8 @@ view_moved: ds.b 1
         bss                             ; with the view's memory, below the PC's
         cnop    0,4
 page_drawn: ds.b 3*HEIGHT*LINE_SIZE     ; flight.s: which groups of a line are not empty
+page_new: ds.b  3                       ; the page has not been drawn on since `view_enter`
+        even
 page_open: ds.w TILES                   ; the view's pixels, a bit for each
         ds.b    $60                     ; in 320 x 200 the painters reach from here
 marks:  ds.b    TILES                   ; from the end of the page to its begin, as it lies in memory

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import build
 import lock
-from pcrun import GAME, OUT, SHIFT
+from pcrun import CODED, GAME, OUT, SHIFT
 from play import ENTER, LETTERS, SPACE
 from storm import Storm
 
@@ -40,7 +40,7 @@ ROOMS = (8, 80, 90, 91, 100, 101, 110, 121, 122, 123, 131, 133, 134, 140, 150, 1
 
 class Tour(Storm):
     def calls(self, f):
-        return (C.c_uint64 * 0x1BB000).in_dll(self.lib, "calls_of")[f + SHIFT]
+        return (C.c_uint64 * CODED).in_dll(self.lib, "calls_of")[f + SHIFT]
 
     def answer(self, *keys):
         """For a DOS call that waits for a key: down and up again, as soon as one does."""
@@ -293,11 +293,11 @@ def left(count="20"):
         run |= set(pickle.load(open(f, "rb")))
     size, callers, at = defaultdict(int), defaultdict(set), None
     for x in d["text"]:
-        if m := re.match(r"F_([0-9a-f]{5}):", x):
+        if m := re.match(r"F_([0-9a-f]{5,6}):", x):
             at = int(m[1], 16)
-        elif m := re.match(r"\t;[0-9a-f]{5} (.*)", x):
+        elif m := re.match(r"\t;[0-9a-f]{5,6} (.*)", x):
             size[at] += 1
-            for y in re.findall(r"0x([0-9a-f]{5})\b", m[1]):
+            for y in re.findall(r"0x([0-9a-f]{5,6})\b", m[1]):
                 callers[int(y, 16)].add(at)
     todo = sorted((a for a in d["funcs"] if a not in run), key=lambda a: -size[a])
     n = len(d["funcs"])
@@ -320,7 +320,7 @@ def mission(name, seconds, ticks):
     except SystemExit as e:
         code = 1
         print("stopped:", e)
-    n = (C.c_uint64 * 0x1BB000).in_dll(G.lib, "calls_of")
+    n = (C.c_uint64 * CODED).in_dll(G.lib, "calls_of")
     pickle.dump({a: n[a + SHIFT] for a in G.label if n[a + SHIFT]}, open(OUT / f"mission_{name}.calls", "wb"))
     print(f"{name}: {G.events.value} events, {G.ticks} ticks")
     return code
@@ -342,7 +342,7 @@ def one(name, big="0", *todo):
     except SystemExit as e:
         code = 1
         print("stopped:", e, "; called from", *(f"{v - SHIFT:x}" for v in (int.from_bytes(bytes(G.mem[G.R.r[4] + 4 * k:G.R.r[4] + 4 * k + 4]), "little") for k in range(24)) if 0x10000 < v - SHIFT < 0xBB000))
-    n = (C.c_uint64 * 0x1BB000).in_dll(G.lib, "calls_of")
+    n = (C.c_uint64 * CODED).in_dll(G.lib, "calls_of")
     f = OUT / f"states_{name}{big}.calls"
     calls = pickle.load(open(f, "rb")) if f.exists() else {}
     pickle.dump({a: n[a + SHIFT] + calls.get(a, 0) for a in G.label if n[a + SHIFT] or a in calls}, open(f, "wb"))

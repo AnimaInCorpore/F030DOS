@@ -3,19 +3,20 @@
 Reverse-engineering workspace for the DOS *TIE Fighter CD* build. The hashed
 selected executable and original execution decide behaviour.
 
-## Current status — 2026-12-31
+## Current status — 2027-01-01
 
 **The whole game runs on the Falcon**, in Hatari: `TIEF030.PRG`. From the logos to the way back to the desktop: registration, menu, all rooms, training, combat chamber and
 battles with briefing, flight and debriefing, the pilot's panel, saving. The flight is in **640×480 or 320×200**, as the player's option says; the CD's game comes with 640×480, and so does the port.
 It is the original's code, translated from the player's `Z_TIE__.EXE` to the 68030, with a layer for the Falcon below it and the flight's view drawn by the 68030 and the DSP together
-([translation.md](analysis/translation.md)).
+([translation.md](analysis/translation.md)). **Music and sound effects** come from the game's own two drivers, translated the same way; the DSP plays the music between two pictures
+([Sound](analysis/translation.md#sound)).
 
 - **Faithful:** the translation runs beside the original: over 124 million function entries every register and every byte written agree, and so do all 16,658 blocks of its code, begun one by one from random states (99 % of the instructions). In random flights of 12 missions the finished
   program's pictures are DOS's pixel for pixel in both sizes, and its whole memory one picture later is the original's. A pilot's file after a mission has the same bytes.
-- **Speed**, patched Hatari `c01bdebf…`, 16 MHz, RGB: in a mission with eight ships in sight 159 ms a picture in 320×200 and 226 ms in 640×480, about 6 and 4 a second; the game's clock compensates, as it did on slow PCs.
-  The game's logic takes about 100 ms of either. With 320×200 set in the options (Escape in the menu, Flight Res) it runs faster.
+- **Speed**, patched Hatari `c01bdebf…`, 16 MHz, RGB: in a mission with eight ships in sight about 240 ms a picture in 320×200 and 340 ms in 640×480, 4 and 3 a second; without sound, as `IMUSE.INI` can say, 168 and 241 ms, 6 and 4 a second. In the heaviest mission measured 300 to 600 and 500 to 700 ms, for a while up to 2 s in 640×480. The game's clock compensates, as it did on slow PCs.
+  The game's logic takes 100 to 160 ms of it. With 320×200 set in the options (Escape in the menu, Flight Res) it runs faster.
 - **Needs** a Falcon with 14 MB, 12 of them free, an RGB or VGA monitor, and the player's own files.
-- **Missing:** sound (left out of the first version by decision), joysticks (mouse and keys work), a test on a real Falcon. 239 of the program's 2,190 functions no player has run; those are compared block by block only.
+- **Missing:** joysticks (mouse and keys work), a test on a real Falcon, somebody who compares the sound by ear. The opening's films run slower than on a PC of its time, with sound and without. 239 of the program's 2,190 functions no player has run; those are compared block by block only.
 
 ```text
 python translate/falcon.py play          build it from your own files and start it in Hatari
@@ -23,6 +24,7 @@ python translate/falcon.py play          build it from your own files and start 
 
 `build/falcon/game/hd/C` then has `TIEF030.PRG` and `TIEF030.DAT` beside `TIECD`, as they go onto a Falcon's disk; the CD's `ASTREAM` folder is looked for in the program's folder, in `CD` beside it and on all drives.
 `TIEF030.DAT` is made from your copy of the game: keep it to yourself. The program writes pilots' files, as the original does.
+To build it, the checkout of [F030OPL2](https://github.com/AnimaInCorpore/F030OPL2) must lie beside this repository: the synthesizer comes from there. It is under GPL-3.0, and so is a program built with it.
 
 ## The slices written by hand
 
@@ -102,7 +104,7 @@ operations and runtime-built PANL tables remain open. The flight's renderer is r
 ([renderer.md](analysis/renderer.md)), and its reference in JavaScript takes the same steps and leaves the same pixels as DOS in 1,315 recorded frames
 ([flight.md](analysis/functions/flight.md)). The Falcon draws it with the DSP
 ([dsp-3d.md](analysis/dsp-3d.md)). The game's CD check passes in DOSBox Staging, which has its own MSCDEX; in QEMU it
-still stops the game. Next are a real Falcon, the speed of the game's logic, joysticks, and sound.
+still stops the game. Next are a real Falcon, the speed of the game's logic, and joysticks.
 Reassembly and naming counts are not gameplay completion.
 
 [analysis/todo.md](analysis/todo.md) owns the work queue;

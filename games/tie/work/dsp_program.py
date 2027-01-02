@@ -95,7 +95,7 @@ class Program:
                     assert at[1] not in memory[space], f"{space}:{at[1]:04x} is there twice"
                     memory[space][at[1]] = int(w, 16)
                     at[1] += n % 2 if pair else 1
-        assert max(a for a in memory["P"] if a < 0x4000) < self.end, f"the program reaches beyond P:{self.end:04x}"
+        assert max((a for a in memory["P"] if a < 0x4000), default=0) < self.end, f"the program reaches beyond P:{self.end:04x}"
         return memory
 
     @staticmethod

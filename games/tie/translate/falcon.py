@@ -5,7 +5,8 @@
     python translate/falcon.py play        the same, and start it
     python translate/falcon.py run ...     without sound and as fast as it goes; more Hatari options
 
-The .DAT is derived from the player's Z_TIE__.EXE: it is made here and never published.
+The .DAT is derived from the player's Z_TIE__.EXE and IMUSE.EXE: it is made here and never published.  With
+F030OPL2's synthesizer in it (opl.py) it is under the GPL-3.0.
 Needs the patched, cycle-exact Hatari of F030Arcade, its TOS, vasm and vlink; the CD's files in
 build/pc/cd (work/README.md).  Target artefact: no DOS counterpart.
 """
@@ -22,8 +23,10 @@ import time
 from pathlib import Path
 
 import build
+import drivers
 import lock
 import natives
+import opl
 from build import HEAD, HERE, OUT, ROOT
 from pcrun import EAX, EBP, EBX, ECX, EDI, EDX, ESI, ESP, SHIFT
 
@@ -43,11 +46,12 @@ HOLE = 0xD5000                  # and has so much room, down to the end of a pic
 LOW = 0x11000                   # the rest is below that, down to what DOS and the BIOS keep, as main() finds it,
 REST = 0x12000                  # and 256 bytes that the program gets from DOS
 UNDER = 0x110000                # memory of the flight's view, below the PC's
-FILES = ("host", "dos", "vga", "load")
+FILES = ("host", "dos", "vga", "load", "sound")
 TWICE = ("page", "view", "check")                       # what is there twice, for 320 x 200 and for 640 x 480
 FILM = ROOT / "src/target/falcon/film"
 VIEW = ("flight", "sprites", "space", "fview", "fvars")                         # what the game and the film player share, with planar.s and dspio.s
 ARGS = "/trebla /320"
+SYNTH = OUT / "synth.blocks"            # the synthesizer as the DSP loads it
 
 
 def view(width, height):
@@ -59,7 +63,7 @@ def view(width, height):
             if (l.split(";")[0].split() or [""])[0] in ("text", "data", "bss"):
                 to = space if l.split()[0] == "bss" else code
             else:
-                to.append(re.sub(r'(?<=incbin  )"(flight6?\.bin)"', lambda m: f'"{(ship_dsp.OUT / m[1]).as_posix()}"', l))
+                to.append(re.sub(r'(?<=incbin  )"(flight6?)\.bin"', lambda m: f'"{(ship_dsp.OUT / m[1]).as_posix()}s.bin"', l))
         code.append("        even")
     return code, space
 
@@ -76,7 +80,7 @@ def marked_twice(text):
     inside = [l for b, e in blocks for l in lines[b:e]]
     kept = {k for b, e in blocks for k in range(b, e)}
     for k, l in enumerate(lines):                       # nobody comes in but at the entries
-        assert k in kept or not {w for w in re.findall(r"\b[LF]_[0-9a-f]{5}\b", l) if w in own} - mine, l
+        assert k in kept or not {w for w in re.findall(r"\b[LF]_[0-9a-f]{5,6}\b", l) if w in own} - mine, l
     word, out, k = re.compile(r"(?<![\w.$])[A-Za-z_]\w*"), [], 0
     for b, e in blocks:
         assert re.match(r"^\s*(rts|bra|jmp)\b", [l for l in lines[b:e] if not l.strip().startswith(";")][-1]), lines[b]
@@ -110,7 +114,7 @@ def mended(text):
 
 
 LABEL = re.compile(r"^(\w+)(?=:|\s+(?:equ|macro)\b|\s*$)|^(\w+)(?=\s+(?:rs|ds|dc|dcb|incbin)\b)|^\s+macro\s+(\w+)")
-ENTRY = re.compile(r"^(F_[0-9a-f]{5}|page_mode|vga_idle|vga_all|vga_rect|view_leave|view_flush):", re.M)
+ENTRY = re.compile(r"^(F_[0-9a-f]{5,6}|page_mode|vga_idle|vga_all|vga_rect|view_leave|view_flush):", re.M)
 
 
 def twins():
@@ -135,13 +139,17 @@ def assembled(name, base, defines, film):
     d = build.translated(True)
     top = base + MEMTOP
     sources = [(HERE / f"rt/falcon/{x}.s").read_text() for x in FILES + (("test",) if "TEST" in defines else ())]
+    sources[0] += (HERE / "rt/engine.s").read_text()
     pair, spaces = film
+    synth, synth_space = opl.decoder()
+    tables = {"engine_pointers": drivers.ENG, "fm_pointers": drivers.FM}        # where a driver has the addresses of its functions
+    of = lambda s: max(a for a in tables.values() if a <= s) if s >= min(tables.values()) else None
     sources += pair[2:]
-    there = set(re.findall(r"^(F_[0-9a-f]{5}):", "\n".join(sources), re.M))
+    there = set(re.findall(r"^(F_[0-9a-f]{5,6}):", "\n".join(sources), re.M))
     missing = [a for a in d["native"] if f"F_{a:05x}" not in there]
     if missing:
         raise SystemExit("not written: " + " ".join(f"{a:x}" for a in missing))
-    odd = {s: a for s, a in d["pointers"].items() if s & 1 and s >= 0xC0000}
+    odd = {s: a for s, a in d["pointers"].items() if s & 1 and s >= 0xC0000 and not of(s)}
     lines = ["        mc68030", f"TOP equ ${top:x}", f"MEMTOP equ ${MEMTOP:x}", f"ANCHOR equ ${d['anchor']:x}", *(f"{x} equ 1" for x in defines),
              f"        org ${top - PROGRAM - HEAD:x}", f" dc.l evtab,ptrtab,last,TOP-${d['anchor']:x}",
              "        jmp host_start",
@@ -151,11 +159,12 @@ def assembled(name, base, defines, film):
              *marked_twice(mended(d["text"])), (HERE / "rt/strings.s").read_text(), "        cnop 0,4",
              "text_end:", f"        ds.b ${top - PROGRAM + HOLE:x}-*", "PICTURE: ds.b TOP-$a0000-PICTURE",
              "GAME equ 1", *(FILM / "planar.s").read_text().splitlines(), "        macro FL_TIME", "        endm",
-             *sources[:len(FILES)], *(FILM / "dspio.s").read_text().splitlines(), "        even", *pair[:2], *sources[len(FILES):], "        cnop 0,16",
+             *sources[:len(FILES)], *(l for n, at in tables.items() for l in (f"{n}:", *(f" dc.l TOP-4-${s + SHIFT:x},F_{a:05x}" for s, a in d["pointers"].items() if of(s) == at and not drivers.code(s)), " dc.l 0")),
+             *synth, *synth_space, f'synth_program: incbin "{SYNTH.as_posix()}"', "synth_program_end:", "        even", *(FILM / "dspio.s").read_text().splitlines(), "        even", *pair[:2], *sources[len(FILES):], "        cnop 0,16",
              "last:", "shown equ last", f"        ifgt last+640*480-(TOP-${REST:x})", "        fail the rest of the program is too large", "        endc", "evtab:", *(f" dc.l F_{a:05x},${1 << 24 | a:x}" for a in d["funcs"]), *(f" dc.l F_{a:05x},${2 << 24 | a:x}" for a in d["native"]), " dc.l 0,0",
              "ptrtab:", *(f" dc.l ${s:x},F_{a:05x}" for s, a in d["pointers"].items()), " dc.l 0,0",
              *(l for s in spaces for l in (f"        offset ${base - UNDER:x}", s, f"        ifgt *-${base:x}", "        fail the view needs more memory", "        endc"))]
-    key = hashlib.sha1("\n".join(lines).encode() + b"".join((ship_dsp.OUT / f"{x}.bin").read_bytes() for x in ("flight", "flight6"))).hexdigest()
+    key = hashlib.sha1("\n".join(lines).encode() + b"".join(x.read_bytes() for x in (ship_dsp.OUT / "flights.bin", ship_dsp.OUT / "flight6s.bin", SYNTH))).hexdigest()
     done = OUT / f"{name}.key"
     if done.exists() and done.read_text() == key:           # another mission or another folder: the same program
         b = (OUT / f"{name}.bin").read_bytes()
@@ -204,8 +213,9 @@ def moves(a, b):
 def make(place=PLACE, defines=(), args=ARGS):
     t = time.time()
     parts, both = [], (("falcon", BASE), ("falcon1", BASE + 0x10000))
-    flight_dsp.build(0)
-    flight_dsp.build(1)
+    flight_dsp.build(0, 1)
+    flight_dsp.build(1, 1)
+    SYNTH.write_bytes(opl.blocks())
     film, _ = twins(), build.translated(True)
     with concurrent.futures.ThreadPoolExecutor() as pool:
         made = list(pool.map(lambda x: assembled(*x, defines, film), both))

@@ -30,7 +30,7 @@ import natives
 import pcrun
 from emit import FLAGS, Emit
 from flow import Flow, program
-from pcrun import HERE, OUT, SHIFT
+from pcrun import CODED, HERE, OUT, SHIFT
 from storm import Storm
 
 NONE = -0x7FFFFFFF
@@ -47,9 +47,9 @@ def table():
     if f.exists() and f.stat().st_mtime > max((build.HERE / f"{x}.py").stat().st_mtime for x in build.SOURCES):
         return pickle.load(open(f, "rb"))
     fl = Flow(program()[0])
-    e = Emit(fl, set(natives.find(fl, fl.funcs)) | set(natives.MORE), natives.SKIP, build.anchor(fl))
+    e = Emit(fl, build.native(fl), natives.SKIP, build.anchor(fl))
     text = e.program()
-    at = {int(m[1], 16) for l in text if (m := re.match(r"L_([0-9a-f]{5}):", l))}
+    at = {int(m[1], 16) for l in text if (m := re.match(r"L_([0-9a-f]{5,6}):", l))}
     pairs = [(a, t) for a in e.code if fl.insns[a].mnemonic.endswith("jmp") and fl.insns[a].operands[0].type != 2 for t in e.succ(a)]
     order = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
     dead = {a: sum(1 << k for k, x in enumerate(order) if not e.still_read(x, a)) for a in at}
@@ -65,20 +65,20 @@ def begin(name, mission="b1m3bm"):
     """The lockstep in a flight, and what blocks.h needs."""
     lib = library()
     lock.library = lambda: lib
-    G = Storm(name, ticks=400, big=False, args=rf"/trebla /320 mission\{mission}")
+    G = Storm(name, ticks=400, big=False, sound=1, args=rf"/trebla /320 mission\{mission}")
     G.quiet = True
     G.fly()
     G.flight(random.Random(1))
     d, L = table(), lib
-    arr = lambda t, n: (t * 0x1BB000).in_dll(L, n)
+    arr = lambda t, n: (t * CODED).in_dll(L, n)
     host, depth, frame, needs, after, insn, pops = arr(C.c_uint32, "host_of"), arr(C.c_int32, "depth_of"), arr(C.c_int32, "frame_of"), arr(C.c_uint8, "needs"), arr(C.c_uint8, "after_call"), arr(C.c_uint8, "insn"), arr(C.c_uint32, "pops_of")
     kind, addr = (C.c_uint8 * 0xA00000).in_dll(L, "tkind"), (C.c_uint32 * 0xA00000).in_dll(L, "taddr")
-    for k in range(0x1BB000):
+    for k in range(CODED):
         depth[k] = NONE
     for a in G.label:
         host[a + SHIFT] = G.label[a]
     mine = set(d["labels"]) - set(d["entries"])
-    for m in re.finditer(r"^([0-9A-F]{8}) L_([0-9a-f]{5})\s*$", (build.OUT / "tie.lst").read_text(encoding="latin-1"), re.M):
+    for m in re.finditer(r"^([0-9A-F]{8}) L_([0-9a-f]{5,6})\s*$", (build.OUT / "tie.lst").read_text(encoding="latin-1"), re.M):
         h, a = int(m[1], 16), int(m[2], 16)
         if a in mine:
             host[a + SHIFT] = h
@@ -125,7 +125,7 @@ def part(k, of, most, enough, seed):
     G, d, L = begin(f"blocks{k}")
     at = sorted({*d["labels"], *d["entries"]} - set(d["heads"]))[k::of]
     n, lines = run(G, d, L, at, most, enough, seed)
-    proved, good, tried = ((ty * 0x1BB000).in_dll(L, x) for ty, x in ((C.c_uint8, "proved"), (C.c_uint32, "good"), (C.c_uint32, "tried")))
+    proved, good, tried = ((ty * CODED).in_dll(L, x) for ty, x in ((C.c_uint8, "proved"), (C.c_uint32, "good"), (C.c_uint32, "tried")))
     pickle.dump({"proved": [a for a in d["insns"] if proved[a + SHIFT]], "never": [a for a in at if not good[a + SHIFT]], "differ": n, "lines": lines, "segments": C.c_uint64.in_dll(L, "segments").value,
                  "runs": sum(tried[a + SHIFT] for a in at), "walks": [tuple((C.c_uint32 * 3).from_buffer((C.c_uint32 * 3072).in_dll(L, "walks"), 12 * j)) for j in range(C.c_uint32.in_dll(L, "nwalks").value)]}, open(OUT / f"blocks{k}.part", "wb"))
     print(f"part {k}: {len(at)} blocks, {n} differ, {time.time() - t:.0f} s")
@@ -153,12 +153,12 @@ def errors(first, count, seed):
     for l in (build.OUT / "tie.lst").read_text(encoding="latin-1").split("\n"):
         if m := re.match(r"\s*(?:\d\d:([0-9A-F]{8}) ([0-9A-F]+))?\s+\d+: (.*)$", l):
             t = m[3].strip()
-            if c := re.match(r";([0-9a-f]{5}) ", t):
+            if c := re.match(r";([0-9a-f]{5,6}) ", t):
                 cur = int(c[1], 16)
             elif m[1] and cur and cur < max(d["entries"]) and not t.startswith("dc."):     # after the last function comes the runtime
                 rows.append((int(m[1], 16), bytes.fromhex(m[2]), cur, t))
     starts = sorted({*d["labels"], *d["entries"]} - set(d["heads"]))
-    proved, good, ph = (C.c_uint8 * 0x1BB000).in_dll(L, "proved"), (C.c_uint32 * 0x1BB000).in_dll(L, "good"), (C.c_uint8 * 0x1400000).in_dll(L, "ph")
+    proved, good, ph = (C.c_uint8 * CODED).in_dll(L, "proved"), (C.c_uint32 * CODED).in_dll(L, "good"), (C.c_uint8 * 0x1400000).in_dll(L, "ph")
     differ = C.c_uint32.in_dll(L, "nbdiff")
 
     def seen(near, most, enough):
@@ -199,7 +199,7 @@ if __name__ == "__main__":
         end = min([x for x in d["entries"] if x > f] + [0xBB000])
         n, lines = run(G, d, L, sorted({x for x in (*d["labels"], *d["entries"]) if f <= x < end}), int((a + ["200"])[2]) if len(a) > 2 else 200, 20, int(a[3]) if len(a) > 3 else 1)
         print(*lines, sep="\n")
-        good, tried = ((C.c_uint32 * 0x1BB000).in_dll(L, x) for x in ("good", "tried"))
+        good, tried = ((C.c_uint32 * CODED).in_dll(L, x) for x in ("good", "tried"))
         print(n, "differ;", {hex(x): (good[x + SHIFT], tried[x + SHIFT]) for x in sorted({*d["labels"], *d["entries"]}) if f <= x < end})
     elif a and a[0] == "left":
         left, never = summary(JOBS)
@@ -227,6 +227,12 @@ if __name__ == "__main__":
     else:
         most, enough, seed = (a + ["200", "12", "1"][len(a):])[:3]
         library(), table(), lock.built()
-        for p in [child("part", k, JOBS, most, enough, seed) for k in range(JOBS)]:
+        for k in range(JOBS):
+            (OUT / f"blocks{k}.part").unlink(missing_ok=True)       # not the last run's, if a part ends early
+        ps = [child("part", k, JOBS, most, enough, seed) for k in range(JOBS)]
+        for p in ps:
             print(p.communicate()[0][-600:], end="")
+        if any(p.returncode for p in ps):
+            sys.exit("a part has ended early")
         summary(JOBS)
+        sys.exit(any(pickle.load(open(OUT / f"blocks{k}.part", "rb"))["differ"] for k in range(JOBS)))

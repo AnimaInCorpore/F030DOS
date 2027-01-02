@@ -33,6 +33,7 @@ enum { STOP_LIMIT = 0, STOP_BREAK = 1, STOP_EXIT = 2, STOP_ERROR = 3 };
 #define DATA0   0x1C0000
 #define DATA1   0x207000
 #define HEAP0   0x220000                        /* what DPMI gives out */
+#define CODED   0x240000                        /* the lists by address reach over the sound drivers, too, which lie at the heap's beginning */
 #define PSP     0x10000
 #define ENV     0x10800
 #define DTA     (PSP + 0x80)
@@ -40,11 +41,12 @@ enum { STOP_LIMIT = 0, STOP_BREAK = 1, STOP_EXIT = 2, STOP_ERROR = 3 };
 
 extern Regs R;
 extern u8 mem[MEMSIZE + 16];
-extern u8 brk[CODE1];                           /* bits: stop at this address */
-extern u32 cnt[CODE1];                          /* how often each instruction ran */
+extern u8 brk[CODED];                           /* bits: stop at this address */
+extern u32 cnt[CODED];                          /* how often each instruction ran */
 extern char err[1024];
 
-static inline int is_code(u32 a) { return a >= CODE0 && a < CODE1; }
+extern u32 drv[2][2];                           /* the code of the sound drivers that are translated: from, to (drivers.py) */
+static inline int is_code(u32 a) { return a >= CODE0 && a < CODE1 || a - drv[0][0] < drv[0][1] - drv[0][0] || a - drv[1][0] < drv[1][1] - drv[1][0]; }
 void fail(const char *f, ...);
 void dos_int(int n);
 u8 port_in(u16 p); void port_out(u16 p, u8 v);

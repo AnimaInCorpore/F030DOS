@@ -18,7 +18,7 @@ import sys
 import numpy as np
 
 import pcrun
-from pcrun import OUT, SHIFT
+from pcrun import CODED, OUT, SHIFT
 from seam import MISSIONS, QUIT
 
 FROM, TO, FRAME = 0x56B3D, 0x57114, 0x56574
@@ -37,7 +37,7 @@ def undoing(lib, how=1):
     C.memset(C.addressof(keep) + 0xA0000, 1, 0x10000)
     for a, n in KEEP:
         C.memset(C.addressof(keep) + a + SHIFT, 1, n)
-    keeps = (C.c_uint8 * 0x1BB000).in_dll(lib, "seam_keeps")
+    keeps = (C.c_uint8 * CODED).in_dll(lib, "seam_keeps")
     for a, b in KEEPS:
         C.memset(C.addressof(keeps) + a + SHIFT, 1, b - a)
 

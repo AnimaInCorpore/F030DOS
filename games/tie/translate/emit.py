@@ -19,6 +19,7 @@ import re
 
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM, X86_OP_REG
 
+import drivers
 import flow
 import times
 from pcrun import SHIFT
@@ -95,7 +96,7 @@ class Val:
 
 
 class Emit:
-    def __init__(self, fl, native, skip, anchor=ANCHOR, roots=(0x10010,), drop=(), wrap=(), mark=()):
+    def __init__(self, fl, native, skip, anchor=ANCHOR, roots=(0x10010, drivers.ENG, drivers.FM), drop=(), wrap=(), mark=()):
         self.f, self.native, self.skip, self.anchor, self.drop, self.wrap = fl, native, skip, anchor, set(drop), set(wrap)
         order = sorted(fl.funcs)
         self.marked = [(m, order[order.index(m) + 1]) for m in mark]
@@ -136,7 +137,7 @@ class Emit:
         for a in roots:
             func(a)
         for s, t in f.pointers.items():
-            if s >= flow.DATA:
+            if s >= flow.DATA and not flow.code(s):
                 func(t)
         self.wanted_by = {}
         while work:
@@ -1365,7 +1366,10 @@ class Emit:
         elif s.type == X86_OP_REG and i.reg_name(s.reg) in SEGS:
             line = f"move.l #{SEGV[i.reg_name(s.reg)]},"
         elif s.size != 4:
-            raise Refused("push of 16 bits")
+            if s.type != X86_OP_REG:
+                raise Refused("push of 16 bits from memory")
+            self.o(f"move.w {self.source(i, a, s, 2)},{self.pend}(a6)")
+            return self.move_esp(-2)
         else:
             line = f"move.l {self.source(i, a, s, 4)},"
         if self.pend:

@@ -23,6 +23,7 @@ OUT = ROOT / "build/pc"
 GAME = ROOT / "game/SWTieCD"
 EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI = range(8)
 SHIFT = 0x100000
+CODED = 0x240000                                # pc.h: what has a number by address
 
 
 class Regs(C.Structure):
@@ -47,8 +48,22 @@ def library():
     return compiled(OUT / "pc.dll", [HERE / "pc/cpu.c", HERE / "pc/hw.c"])
 
 
-def folder(name, fresh=True):
-    """The player's game, copied so that saving cannot touch the original; without a sound card."""
+CARDS = "SBCLONE.WDR", "SB2CLONE.WDR", "SBPRO.WDR"     # the drivers for a Sound Blaster 1, 2 and Pro
+
+
+def card(ini, music="FM2.MDR", wave="SBCLONE.WDR"):
+    """IMUSE.INI for an Ad Lib and a Sound Blaster at 220h, IRQ 7, DMA channel 1, as SETMUSE would write it: the two
+    drivers' names, 14 bytes each, four bytes, and a record of 46 for each driver: its name, port, IRQ, channel and five more."""
+    b = bytearray(ini.read_bytes())
+    b[0:28] = music.encode().ljust(14, b"\0") + wave.encode().ljust(14, b"\0")
+    for o in range(32, len(b) - 45, 46):
+        if b[o:o + 14].rstrip(b"\0") == wave.encode():
+            struct.pack_into("<3I", b, o + 14, 0x220, 7, 1)
+    ini.write_bytes(b)
+
+
+def folder(name, fresh=True, sound=0):
+    """The player's game, copied so that saving cannot touch the original; without a sound card, or with one of CARDS."""
     import dos_oracle
     c = OUT / name / "C"
     if fresh or not c.exists():
@@ -56,7 +71,10 @@ def folder(name, fresh=True):
         c.mkdir(parents=True)
         shutil.copytree(GAME / "TIECD", c / "TIECD")
         shutil.copyfile(GAME / "TIE.CD", c / "TIE.CD")
-        dos_oracle.silence(c / "TIECD/IMUSE.INI")
+        if sound:
+            card(c / "TIECD/IMUSE.INI", wave=CARDS[sound - 1])
+        else:
+            dos_oracle.silence(c / "TIECD/IMUSE.INI")
     return c
 
 
@@ -77,9 +95,9 @@ def image(patch=None, banked=False):
 
 
 class PC:
-    def __init__(self, name="run", args="", fresh=True, ips=None, lib=None, patch=None, vesa=0, big=None):
+    def __init__(self, name="run", args="", fresh=True, ips=None, lib=None, patch=None, vesa=0, big=None, sound=0):
         """vesa: 0 a card without it, the game stays in 320 x 200; 1 with it; 2 with it, and the picture in plain memory;
-        big: whether the player has 640 x 480 on, else as the card can"""
+        big: whether the player has 640 x 480 on, else as the card can; sound: 1 to 3: an Ad Lib and a Sound Blaster 1, 2 or Pro"""
         self.lib = L = lib or library()
         L.pc_event.argtypes = [C.c_uint64, C.c_int, C.c_int, C.c_int, C.c_int]
         L.pc_run.argtypes = [C.c_uint64]
@@ -87,15 +105,17 @@ class PC:
         L.heap_top.restype = C.c_uint32
         self.R = Regs.in_dll(L, "R")
         self.mem = (C.c_uint8 * 0x1000000).in_dll(L, "mem")
-        self.brk = (C.c_uint8 * 0x1BB000).in_dll(L, "brk")
-        self.cnt = (C.c_uint32 * 0x1BB000).in_dll(L, "cnt")
+        self.brk = (C.c_uint8 * CODED).in_dll(L, "brk")
+        self.cnt = (C.c_uint32 * CODED).in_dll(L, "cnt")
         self.dac = (C.c_uint8 * 768).in_dll(L, "dac")
         self.logging = C.c_int.in_dll(L, "logging")
         self.ips = C.c_double.in_dll(L, "ips")
         if ips:
             self.ips.value = ips
         C.memset(self.brk, 0, len(self.brk))
-        self.dir = folder(name, fresh)
+        self.dir = folder(name, fresh, sound)
+        C.c_int.in_dll(L, "sound_on").value = sound > 0
+        C.c_int.in_dll(L, "sb_ver").value = sound
         if fresh:                               # the player's option for the flight, as 0x82E50 writes it
             f = self.dir / "TIECD/FOPTION.CFG"
             b = bytearray(f.read_bytes())

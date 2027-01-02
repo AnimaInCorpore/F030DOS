@@ -347,9 +347,19 @@ def files(name, pc):
     return bad
 
 
-def one(name, seconds=420):
+class Patient(Session):
+    """Films and fades take longer here than on a PC, with sound more so: a click that comes before a room is there is lost."""
+    def wait(self, s):
+        super().wait(s * 2.5 if s > 1 else s)
+
+    def key(self, scan, hold=.06, after=.25):           # the flight's questions ("q") take an answer for some seconds only
+        super().key(scan, hold, 0)
+        super().wait(after)
+
+
+def one(name, seconds=1000):
     OUT.mkdir(parents=True, exist_ok=True)
-    s = Session(name + "6" * BIG)
+    s = Patient(name + "6" * BIG)
     TOURS[name](s)
     d = s.run(50 * seconds)
     pc = Reference(f"tour{'6' if BIG else ''}_{name}", falcon.ARGS, vesa=2, big=BIG)
@@ -359,9 +369,12 @@ def one(name, seconds=420):
 if __name__ == "__main__":
     names = sys.argv[1:] or list(TOURS)
     if len(names) == 1:
-        raise SystemExit(one(names[0]) > 0)
+        raise SystemExit(bool(one(names[0])))
     hatari.build()
     pcrun.library()
     ps = [(n, subprocess.Popen([sys.executable, __file__, n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for n in names]
     for n, p in ps:
         print(n, "\n" + p.communicate()[0], flush=True)
+    bad = [n for n, p in ps if p.returncode]
+    print("differ or ended early:", *(bad or ["none"]))
+    raise SystemExit(bool(bad))

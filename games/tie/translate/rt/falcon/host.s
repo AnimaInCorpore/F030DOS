@@ -29,6 +29,9 @@ L_CALL  equ     PC-3-$fb65a             ; the function that the program wants ca
 W_SEL   equ     PC-1-$fb65e
 L_SOUND equ     PC-3-$fb648
 L_STEP  equ     PC-3-$d2f7c
+L_ENGINE equ    PC-3-$fb838             ; the sound engine's interrupt
+L_ENGINE_EVERY equ PC-3-$fb83c          ; it is called when this is full,
+L_ENGINE_PART equ PC-3-$d2b09           ; and so full it is
 W_CLOCK equ     PC-1-$d2b8c             ; the timer is set up
 L_FRAMES equ    PC-3-$eb138
 L_BLINK equ     PC-3-$d2b15
@@ -48,14 +51,16 @@ host_start:
         lea     host_stack,a7
         move.l  (a0)+,old_ssp
         move.l  (a0)+,pages
-        move.w  (a0),d0
+        move.w  (a0)+,d0
         sne     big_pages
+        move.l  (a0),snd_ring
         ifd     TEST
         bsr     test_open
         endc
         bsr     odd_pointers
         bsr     files_open
         bsr     vga_open
+        bsr     snd_open
         bsr     hw_open
         move.l  #TOP,a5
         move.l  #TOP-ANCHOR,a4
@@ -128,6 +133,7 @@ hw_open:
         rts
 
 hw_close:
+        bsr     snd_close
         move.w  sr,d3
         or.w    #$700,sr
         clr.b   $fffffa19.w
@@ -147,7 +153,8 @@ hw_close:
 ; ---- the clock -------------------------------------------------------------------------
 ; DOS: INT 8, 0x8D520, and what it calls, 0x88A61.  The PC's timer gives 1193182 / 4773 =
 ; 249.986 a second; Timer A runs at 2457600 / 64 / 153 = 250.980, and TICK / 65536 of its
-; interrupts count.
+; interrupts count.  0x88A61 also calls the sound engine's interrupt, every second time: here that and the music for
+; the DSP come behind the rest, in sound.s.
 TIMER_COUNT equ 153
 TICK    equ     65276
 timer:  move.b  #$df,$fffffa0f.w
@@ -170,9 +177,22 @@ timer:  move.b  #$df,$fffffa0f.w
 .bios   tst.l   L_CALL
         beq     .out
         addq.l  #1,L_FRAMES
-        subq.l  #1,L_BLINK
+        tst.l   L_ENGINE
+        beq     .silent
+        move.l  d0,-(a7)
+        move.l  L_ENGINE_PART,d0
+        add.l   #$fbe,d0
+        cmp.l   L_ENGINE_EVERY,d0
+        blt     .early
+        sub.l   L_ENGINE_EVERY,d0
+        addq.b  #1,snd_due
+.early  move.l  d0,L_ENGINE_PART
+        move.l  (a7)+,d0
+.silent subq.l  #1,L_BLINK
         bcs     .blink
-.out    rte
+.out    tst.b   snd_there
+        bne     snd_clock
+        rte
 ; 0x88AF0: three colours of the cockpit's warning lights go round while there is an alarm
 .blink  movem.l d0-d2/a0-a1,-(a7)
         moveq   #$12,d0
@@ -207,7 +227,7 @@ timer:  move.b  #$df,$fffffa0f.w
         dbra    d2,.colour
         st      colours_new
 .none   movem.l (a7)+,d0-d2/a0-a1
-        rte
+        bra     .out
 
 ; DOS: 0x8D220(function, selector): the timer at 250 a second
 F_8d220:
@@ -233,6 +253,13 @@ F_b09c4: moveq  #0,d0
         rts
 
 ; ---- keyboard and mouse ------------------------------------------------------------------
+; d1 = the PC's buttons.  The game asks once a picture (dos.s), which can take longer here than a click
+mouse_now:
+        move.w  d1,mouse_keys
+        beq     .rts
+        or.w    d1,mouse_seen
+        move.w  ticks+2,mouse_when
+.rts    rts
 ; Target artefact: the keyboard processor's bytes, straight from the ACIA.
 acia:   movem.l d0-d2/a0-a1,-(a7)
 .again  moveq   #$21,d1                 ; a byte, or one was lost
@@ -268,8 +295,7 @@ acia:   movem.l d0-d2/a0-a1,-(a7)
 .right  btst    #0,d0
         beq     .keys
         addq.w  #2,d1
-.keys   move.w  d1,mouse_keys
-        or.w    d1,mouse_seen
+.keys   bsr     mouse_now
         bra     .again
 .packet subq.w  #1,packet
         tst.b   packet_mouse
@@ -457,13 +483,11 @@ F_8ed68:
 ; DOS: 0xA4280, how fast is the processor: the sound driver's business
 F_a4280: rts
 
-; ---- the sound driver ----------------------------------------------------------------------
-; DOS: 0xB2284 loads IMUSE.EXE and gives back its entry; 0x8CCE4 keeps it at 0xFB638.  There is no
-; sound yet (AGENTS.md): this one answers as the driver does when IMUSE.INI names no card.  Music then
+; ---- without a sound card ----------------------------------------------------------------
+; What 0xB2284 (sound.s) gives to the game in place of IMUSE.ENG, the engine, if there is no DSP or somebody else has the
+; sound hardware; 0x8CCE4 keeps it at 0xFB638.  This one answers as the engine does when IMUSE.INI names no card.  Music then
 ; "plays" from its start until it is stopped or the piece that was to follow it begins; effects and
 ; speech never do.  The program looks at this to load and forget pieces of music.
-F_b2284: move.l #imuse,d0
-        rts
 ; The arguments are at -4(a6), the function's number, -8(a6) and so on.  All registers but d0 are kept.
 MOSTMUSIC equ   16
 ARG1    equ     -8
@@ -729,7 +753,8 @@ packet: ds.w    1
 mouse_x: ds.w   1                       ; steps since the program asked
 mouse_y: ds.w   1
 mouse_keys: ds.w 1
-mouse_seen: ds.w 1                      ; also those that are up again
+mouse_seen: ds.w 1                      ; also those that are up again since the program asked,
+mouse_when: ds.w 1                      ; and when one was last down
 acia_when: ds.w 1
 message_n: ds.w 1
 acia_lost: ds.b 1

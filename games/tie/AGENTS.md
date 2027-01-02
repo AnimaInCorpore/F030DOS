@@ -183,7 +183,7 @@ live in the status board — keep this list in sync with it):
 |---|---|---|
 | Rizin (`rz-*`) | **macOS: 0.9.1** (Homebrew, installed 2026-08-22) · Windows: 0.8.2. **Three 0.8.2 gotchas do NOT apply to 0.9.1** (re-tested): `-c` *does* parse `;`-chained commands, `aa` does *not* hang on a raw binary (`rizin -q -b 32 -c 'aa; afl~?'` returns in seconds), and `iz`'s vaddr column is no longer garbage (paddr == vaddr on a raw file). New 0.9.1 gotcha: `iz`/`rz-bin -z` on a headerless file fail with `failed to init section header` / `No binary object currently selected` — use **`rz-bin -zz`** (9,202 strings on `work/z_tie_32.raw`) or `rz-bin -F any -z`. | disassembly; LE/DOS4G loader; script via `rizin -c` |
 | Python 3 + capstone 5.0.7 | installed | scripting, format decoders, quick disasm |
-| 86Box 6.0 (`C:\Users\sasch\Tools\86Box\`) | installed, **BIOS ROMs in place** (§86Box test machine; still missing: `mt32-rom.sfs`, DOS image) | dynamic testing: 486DX2-66 + S3 Trio64 (SB16/MT-32 deferred — **no sound in first implementation**) |
+| 86Box 6.0 (`C:\Users\sasch\Tools\86Box\`) | installed, **BIOS ROMs in place** (§86Box test machine; still missing: `mt32-rom.sfs`, DOS image) | dynamic testing: 486DX2-66 + S3 Trio64 (no sound card set up; the sound is compared on the reference PC of `translate/pc`) |
 | DOSBox Staging 0.83.1 (`AppData\Local\Programs\DOSBox Staging\dosbox.exe`; 0.82.2 has no HTTP interface) | installed | **the dynamic oracle: the game runs in it, CD check included** (`work/dos_oracle.py`, `work/dos_capture.py`; `analysis/qemu-boot.md` §DOSBox Staging) |
 | ffmpeg | installed | FLI/FLC decode experiments |
 | 7-Zip (`C:\Program Files\7-Zip\7z.exe`, not on PATH) | installed | archives (used for `work/cd_probe`) |
@@ -208,8 +208,9 @@ Naming-method precedent (verified anchors only): `../uw/analysis/functions.md`.
 
 See `C:\Users\sasch\Tools\86Box\roms\README.md` + `86box.starter.ini`:
 486DX2-66, 8 MB, S3 Trio64 (VESA), DOS with `himem.sys`, `C:\TIECD` = `game\SWTieCD\TIECD`.
-**No sound card in the first implementation** (user decision) — SB16/MT-32 deferred until
-the silent boot path works; add SB16 then (86Box supports it; this QEMU build doesn't).
+~~No sound card in the first implementation (user decision).~~ The owner asked for sound on
+2026-12-31 and the Falcon has it (`analysis/translation.md` §Sound); this machine has no card yet:
+add SB16 when it is needed (86Box supports it; this QEMU build doesn't).
 **ROMs in place** (VOGONS Vintage Driver Library, vogonsdrivers.com): 4× 486 BIOS images
 (Phoenix WinPro 486e, Award SIS 486G, FIC 486 VIP ×2). Missing: `mt32-rom.sfs` (mt32.com), DOS image.
 First-boot checklist: VESA detected → main menu (320×200) → cutscene (`A.WRK`) →
@@ -217,8 +218,8 @@ mission `B1M1FM.TIE`. (Audio checks deferred with the sound card.)
 
 ## QEMU headless boot & diagnostics (verified lessons)
 
-**Decision (user): no sound in the first implementation.** Run without any sound card —
-QEMU: pass no sound device (the build doesn't support `-soundhw` anyway); 86Box: start
+**These runs are without a sound card** (the first implementation had none, by the owner's decision;
+superseded 2026-12-31) — QEMU: pass no sound device (the build doesn't support `-soundhw` anyway); 86Box: start
 the machine without SB16/MT-32. Note: `run.bat` has **no "no-sound" option** (only
 SB16 / MT-32 / SC-55 via `CONFIG -set` + IMUSE.INI copy) — for a silent first run, exec
 `TIE.EXE` directly, or pick option 1 (SB16, `mididevice=default`) with no card present
@@ -305,11 +306,11 @@ pixel of the view explained (`work/dos_flight.py`, `analysis/renderer.md` §In f
 JavaScript**, the same steps and pixels as DOS in 1,315 frames (P5.5, `analysis/functions/flight.md`); **the flight's view on the Falcon** with the
 DSP, 1,314 of these pixel for pixel, from the memory of the recordings (`work/falcon_flight.py`, `analysis/dsp-3d.md` §Scene); **a second version of it in 16-bit colours**, a trial: 266 recorded frames right
 from the game's state alone (`work/falcon_flight16.py`, `analysis/dsp-3d.md` §The trial in 16-bit colours); **the whole game** by translation, all rooms and
-the flight in 320×200 and 640×480 with its briefing and debriefing, checked beside the original (P5.4, P5.5 but for speed, `analysis/translation.md`); Ghidra
+the flight in 320×200 and 640×480 with its briefing and debriefing, checked beside the original (P5.4, P5.5 but for speed, `analysis/translation.md`), **with its music and sound effects** from the game's own drivers; Ghidra
 per-object import pipeline + naming: **804 of 3,528 functions (22.8 %)** — 786 from the
 source-module map, 18 hand-verified (P1.3 partial, `analysis/functions.md` §4b).
 
-**Next (suggested order):** a real Falcon ∥ speed of the game's logic ∥ joystick → sound, when the owner wants it ∥ **P1.3 continuation** (semantic naming from string-xref
+**Next (suggested order):** a real Falcon ∥ speed of the game's logic and of the opening's films ∥ joystick ∥ **P1.3 continuation** (semantic naming from string-xref
 anchors + FILM-opcode module reads + obj2 typing, `analysis/functions.md` §6) ∥ **P2.1d** LFD record
 types still open — `MASK` → `XACT`/`BMAP`/`MTRX`
 (`analysis/LFD.md` §9; P2.1 and P2.1b are done). The ATAPI-driver route is not needed

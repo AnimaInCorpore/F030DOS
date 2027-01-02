@@ -141,6 +141,12 @@ picture would be sixteen words. Palette effects stay as they are.
 | 11 `flat` | object, place, key, lines, stretches | where a flat picture has pixels. `$800000` before a line is answered like `ping` |
 | 12 `posts` | | the frame round the target |
 | 13 `stars` | 9 of the axes, 4 more | answered with how many and a word for each; comes before `picture` |
+| 14 `tell` | | answered with three words of the picture that the game keeps |
+| 15 `sound` | n, 2 each | a period of music with n events; answered with 384 samples. Only while the synthesizer is unfolded |
+| 16 | n, the program | the flight's program for the other resolution; the synthesizer stays |
+| 17 `unfold`, 18 `fold` | | the memory is the synthesizer's, or the picture's |
+
+15 to 18 are there with SOUND = 1 only ([below](#sound-beside-the-flight)).
 
 A word with bit 23 among the lines is a question: two meshes whose boxes meet, with the face of each that is open there. Which one is in front depends on the side of
 the first one's face on which the eye and the other object are (`0x1BBF4`); the 68030 answers with one word.
@@ -152,6 +158,23 @@ If a picture does not fit, it is made in two or three parts from the same list; 
 **What made it faster**, in the mean a picture: meshes stay compiled in main memory and in the DSP in a ring of blocks, and those whose box is out of the view are
 not sent (−21 ms; 42 % of what was sent was never seen); the stars on the DSP (−11); the turned pictures expand a line once, then walk it (−7); flat pictures and
 empty space line by line while the DSP makes the next (−1).
+
+### Sound beside the flight
+
+`translate/rt/falcon/synth.asm`, 2027-01-01. The flight uses all of the DSP's 32K words, and the game's music needs F030OPL2's synthesizer at the same time. Both are in the DSP
+from the game's start to its end, `flight.asm` assembled with SOUND = 1 and behind it the synthesizer, at `P:$7840` to `$7DFF`. What they work with lies in the same place, and they take turns:
+
+| | while a picture is made | between two pictures |
+|---|---|---|
+| `L:$3840-$3DFF` | the synthesizer's code, 128 words of a sine, its state; the rest of the flight's program | the same |
+| `L:$2A40-$383F` | `SECOND`: a picture that has filled `ARENA` goes on here (`hop`) | four waves, 18 operators, tables, a period's samples |
+| internal memory | the flight's loops, `LINE`, `SPANS` | the synthesizer's inner loops |
+
+- To unfold the synthesizer takes 1.4 ms, to fold it 0.35 (in Hatari's DSP core). The meshes that the flight keeps in the DSP stay there, so sound costs no mesh that has to be sent again.
+- The cockpit's outline takes half the memory with SOUND: a pair is one word instead of two.
+- `work/flight_dsp.py` with `SOUND=1` (`translate/synth.py flight`) plays music between the recorded pictures and compares both: the same pixels, and every sample is the one of F030OPL2's reference.
+- **Time.** A period is 15.6 ms of music and takes the DSP 5.6 to 8.9 ms in the mean with the game's own, 11.5 at most. So about half of the DSP is the flight's. That was enough in every flight measured, once the DSP no longer
+  waited for the 68030 inside a picture: with the commands kept in main memory first, it is away 45 ms instead of 90 in b1m3bm.
 
 ### The trial in 16-bit colours
 
@@ -267,6 +290,41 @@ Where the time goes, mean of 213 frames of all eight recordings, Hatari's profil
   the emulator of that time said 461.7.
 - F29's conclusion is the one to remember: "Fill cost dominates, not object count."
 - The chase is the nearest relative: ships in front of stars, seen from a cockpit. Its textures are what costs most; TIE has none.
+
+## What F030TREX's newer work offers
+
+**Looked into 2027-01-01, nothing built but the page's address.** F030TREX (`C:\Arbeit\F030TREX`, `3d4285c`, its `OPTIMIZATION.md`) has gone on since the table above: 68030 code written by the DSP, spans as pairs of
+colours over SSI and DMA, and an X-wing among asteroids at 256 and 640 columns. TIE's figures here are **measured** in the translated game (patched Hatari `c01bdebf…`, RGB, 640×480, nobody at the controls), F030TREX's are from its document and another build of Hatari.
+
+**Where a picture's time goes decides what can help:**
+
+| ms a picture, 640×480 | all | `flight.s`, the view | the game | |
+|---|---:|---:|---:|---|
+| b5m4aw, pictures 20 to 39, without sound | 178 | 57 | 87 | |
+| b1m3bm, the same | 246 | 65 | 136 | |
+| b12m4mm, the same | 297 | 80 | 180 | |
+| b12m4mm, 59 to 64, with sound: many explosions | 1,350 | **654** | 341 | sound 255 |
+
+So the view is a quarter to a third of an ordinary picture, and no renderer brings more than that. **In the slowest pictures it is half**, and there it is not the polygons: 264 ms go to `fl_copy_turned`, 50 to `fl_merge_line`, 49 to `fl_outline`, and 129 meshes go to
+the DSP again because they do not fit.
+
+What carries over, in the order of what it should bring (*the gains are estimates*):
+
+| F030TREX | TIE today | What it should bring |
+|---|---|---|
+| **Textures lie unpacked, and a pixel is a step and a fetch**, 16 to 22 clocks (its 1.7) | `fl_copy_turned` unpacks a picture's runs each time that it is drawn: 24,300 codes and 30,600 points for 18,800 pixels, 14 µs a pixel. (~~Again for each line~~, corrected 2027-01-01: each row of the picture once, which then serves all lines that it covers. But most pictures are drawn smaller than they are, so most of what is unpacked is never seen.) A run ends at the sum of the lengths before it times the size, so the way from a point to its source is the same in every line of a picture: one table for each picture drawn, and the pixels stay DOS's | some 200 of the 264 ms in the worst pictures; 3 to 5 ms in ordinary ones. Costs memory for unpacked pictures, to be counted |
+| **One colour needs no pixels from the DSP** (single-colour spans) | the DSP sends nine words for each group of 16 pixels. 37 % of the groups have one colour in the recordings of 640×480, 22 % in 320×200; 86 % near the large ship of b12m4mm, where 75 % are like their left neighbour. One word for a stretch and four `move.l` a group would do | about 8 µs for each such group: 27 ms near that ship, 3 ms in the mean at 640×480, 0.4 at 320×200 |
+| **A loop that runs for each row has to fit in the 68030's cache of 256 bytes**: its largest gain, 38 % (its 3.9) | `fl_lines` spreads what every line needs over 392 bytes, so each line fetches it again: about 10 ms a picture for 456 lines with hardly anything in them. A short way for an empty line, and a count of empty lines from the DSP | 6 to 8 of these 10 ms at 640×480, about half at 320×200 |
+| Meshes packed tighter: two heights or three parts of a normal in a word (its 3.23f) | a face's corner is a long word for two numbers of 7 bits; meshes that do not fit are sent again in each picture | up to 60 ms in the worst pictures, nothing where all fit |
+| **The screen's address in three bytes can be read half written** (its 3.23h) | written in the vertical blank, which was safe. Since there is sound an interrupt of IPL 5 can hold that up | **built** (`vbl` in `vga.s`): not while the Videl takes it. In some 60 pictures of b12m4mm none came late, so it is a precaution |
+
+What does not:
+
+- **SSI and DMA instead of the host port.** A word takes 2 µs there, a group's nine 18 µs; through the host port the 68030 needs about 10 µs for a group and has it on the page then. From a buffer it would have to be copied as well. The DSP is waited for 8 to 16 ms a picture
+  only, and with sound it has no time to work ahead: it makes music while the 68030 does the game's logic.
+- **68030 code made by the DSP, and pairs of colours:** both are for 16 bits a pixel. Here a word is a plane of 16 pixels. 256 colours are decided, and the Videl has no 640 true-colour columns on VGA.
+- **`movem` for long stretches** brought 4 % of the drawing there. Here it only makes sense together with stretches of one colour.
+- **Levels of detail that grow into each other, rocks mixed from forms, a budget of time for the scene, the order by tangents:** they change what is shown, or solve what DOS's own scan already does to the pixel.
 
 ## Proposed split
 

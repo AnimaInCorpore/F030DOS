@@ -12,7 +12,10 @@
  * the registers whenever it is reached, and FLIGHT56_SHOW, x:20,y:77: these words too;
  * FLIGHT56_STOP: at which time to stop there; FLIGHT56_GUARD: stop when this word of the
  * program changes; FLIGHT56_DUMP=pc,from,to,file: L memory whenever it comes there;
- * FLIGHT56_PINGS.  Target artefact: no DOS counterpart. */
+ * FLIGHT56_PINGS; FLIGHT56_SOUND: the synthesizer's periods, as translate/synth.py makes
+ * them: as many as 15.6 ms have gone by go between two pictures, those that are left at the end; FLIGHT56_NEXT: a
+ * program without it that takes PROGRAM's place as in the game when the resolution changes, after twenty of them.
+ * Target artefact: no DOS counterpart. */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -85,7 +88,26 @@ static uint32_t word(void) { until(1); uint32_t v = dsp_core_read_host(5) << 16;
 static uint32_t take(void) { pass(reads); return word(); }
 
 /* what is on its way to the DSP: as many words as have been sent since the last question that it has answered */
-static void heard(void) { if (getenv("FLIGHT56_PINGS")) printf("heard %u at sent %llu, r6 %04x r7 %04x\n", first, (unsigned long long)sent, dsp_core.registers[DSP_REG_R6], dsp_core.registers[DSP_REG_R7]); if (word()) die("not the answer to a ping"); answered = asked[first++ & 63]; }
+static uint32_t *sound; static long sounds, sound_at; static int due_from[64];     /* 0: the answer to a ping, or the samples from there on */
+static uint64_t sound_time; static long periods, periods_bad, slowest;
+static void heard(void);
+static void send(uint32_t v);
+static void played(int from)
+{
+    int k = 0, wrong = 0;
+    for (; k < 384; k++) { uint32_t v = take(); if (v != sound[from + k] && wrong++ < (getenv("FLIGHT56_DIFF") ? atoi(getenv("FLIGHT56_DIFF")) : 1) && periods_bad < 6) printf("period %ld, sample %d: %06x for %06x\n", periods, k, v, sound[from + k]); }
+    periods++; periods_bad += wrong != 0;
+}
+static void play(void)
+{
+    if (sound_at >= sounds) return;
+    long k = sound[sound_at++];
+    send(15); send(k);
+    for (k *= 2; k--;) send(sound[sound_at++]);
+    due_from[last & 63] = sound_at; asked[last++ & 63] = sent;
+    sound_at += 384;
+}
+static void heard(void) { int from = due_from[first & 63]; due_from[first & 63] = 0; if (from) { answered = asked[first & 63]; played(from); first++; return; } if (getenv("FLIGHT56_PINGS")) printf("heard %u at sent %llu, r6 %04x r7 %04x\n", first, (unsigned long long)sent, dsp_core.registers[DSP_REG_R6], dsp_core.registers[DSP_REG_R7]); if (word()) die("not the answer to a ping"); answered = asked[first++ & 63]; }
 static void send(uint32_t v)
 {
     pass(writes);
@@ -129,6 +151,20 @@ int main(int argc, char **argv)
     }
     if (getenv("FLIGHT56_GUARD")) guard = strtol(getenv("FLIGHT56_GUARD"), 0, 16);
     sent = 0;
+    if (getenv("FLIGHT56_SOUND")) { sound = load(getenv("FLIGHT56_SOUND"), &sounds, 4); pass(20000); }
+    if (getenv("FLIGHT56_NEXT")) {
+        long nn; uint32_t *next = load(getenv("FLIGHT56_NEXT"), &nn, 3);
+        send(17); for (int k = 0; k < 20; k++) play();
+        send(18); while (first != last) heard();
+        send(16); if (word() != 0x4F4B21) die("it does not want another program");
+        send(512); send(2); send(0);
+        for (long k = 0; k < 512; k++) send(next[k]);
+        send(0); if (word() != 0x544945) die("the other program does not say what it is");
+        for (long k = 512; k < nn; k++) send(next[k]);
+        send(0);
+        pass(20000);
+        for (long k = 0; k < nn - 512;) { uint32_t *b = next + 512 + k; if (b[1] == 2) for (uint32_t j = 0; j < b[0]; j++) own[b[2] + j] = b[3 + j]; k += 3 + b[0]; }
+    }
     memset(at, 0, sizeof at); memset(times, 0, sizeof times);
     static int seen[MOST_H][MOST_W]; static uint32_t none[1];
     uint32_t *q = none; long nq = 0;
@@ -204,7 +240,22 @@ int main(int argc, char **argv)
         if (wrong && ++bad <= 6) printf("frame %lld: %d pixels of %d from %d,%d: %d for %d\n", (long long)frame, wrong, shown, wx, wy, was, were);
         if (getenv("FLIGHT56_ALL")) printf("time %lld %.2f %.2f to %04x %d\n", (long long)frame, (double)took / MS, (double)line_time / MS, used & 0xFFFF, shown);
         line_time = wrong = 0;
+        if (sound) {                      /* between two pictures: what has been due since, and one in any case */
+            static uint64_t last_time;
+            uint64_t due = (clocks - last_time) * 49170 / (768 * 32084988LL);
+            last_time = clocks;
+            send(17);
+            do play(); while (due-- > 1);
+            send(18);
+        }
     }
+    while (first != last) heard();
+    long before = periods;
+    if (sound) send(17);
+    for (long k; sound_at < sounds; slowest = k > slowest ? k : slowest, sound_time += k) { uint64_t t = clocks + 768 * 32084988LL / 49170; pass(t - clocks); play(); k = clocks; until(1); k = clocks - k; heard(); }
+    if (sound) printf("%ld periods of sound, %ld wrong, at the end %.2f ms each, at most %.2f\n", periods, periods_bad, (double)sound_time / MS / (periods > before ? periods - before : 1), (double)slowest / MS);
+    bad += periods_bad;
+    if (!n) n = 1;
     if (dsp_core.running == 0 || said[0]) printf("the DSP says: %s\n", said);
     printf("%ld of %ld pictures differ, %ld without room; mean %.2f ms, from `scan` on %.2f, longest %.2f; %ld words back, %ld questions; stack %d\n",
            bad, n, over, (double)all / MS / n, (double)waited / MS / n, (double)most / MS, words / n, asks, deepest);

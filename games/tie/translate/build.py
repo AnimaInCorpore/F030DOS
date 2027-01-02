@@ -24,7 +24,7 @@ VASM = ROOT.parents[2] / "F030Arcade/third_party/vasm/vasmm68k_mot.exe"
 TOP = 0x1000000                                 # host address TOP - 1 - L is the PC's byte L
 ORG = 0x1100000
 HEAD = 16                                       # bytes of addresses for lock.py before it
-SOURCES = "emit", "times", "flow", "natives", "build"
+SOURCES = "emit", "times", "flow", "drivers", "natives", "build"
 
 
 def anchor(f):
@@ -39,9 +39,14 @@ def anchor(f):
     return (best << 10) + 0x8000 + SHIFT
 
 
+def native(f, falcon=False):
+    """The functions that are not translated."""
+    return natives.OWN | (set(natives.HAND) if falcon else set(natives.find(f, f.funcs)) | set(natives.MORE))
+
+
 def translate(falcon=False):
     f = flow.Flow(flow.program()[0])
-    nat = set(natives.HAND) if falcon else set(natives.find(f, f.funcs)) | set(natives.MORE)
+    nat = native(f, falcon)
     e = Emit(f, nat, natives.SKIP, anchor(f), wrap=natives.WRAP if falcon else (), mark=natives.MARK if falcon else ())
     text = e.program()
     if e.refused:
@@ -50,8 +55,8 @@ def translate(falcon=False):
         raise SystemExit(f"{len(e.refused)} instructions without a translation")
     for n in e.notes:
         print("  note:", n)
-    funcs = sorted(e.entries & e.code)
-    missing = sorted((e.entries | {t for t in e.traps if t}) - e.code - natives.SKIP)
+    funcs = sorted(e.entries & e.code | natives.OWN)
+    missing = sorted((e.entries | {t for t in e.traps if t}) - e.code - natives.SKIP - natives.OWN)
     pointers = {s: t for s, t in f.pointers.items() if t in e.entries}
     return {"text": text, "funcs": funcs, "native": missing, "pointers": pointers, "anchor": e.anchor, "code": len(e.code), "wrap": sorted(natives.WRAP) if falcon else [], "pops": {a: e.pops.get(a, 0) for a in missing}}
 
@@ -84,7 +89,7 @@ def build(name="tie"):
     d = translated()
     t = time.time()
     # events: 1 a function, 2 a native; then where the program keeps pointers to its functions
-    lines = [f"TOP equ ${TOP:x}", f"        org ${ORG - HEAD:x}", f" dc.l evtab,ptrtab,last,TOP-${d['anchor']:x}", *d["text"], (HERE / "rt/strings.s").read_text(),
+    lines = [f"TOP equ ${TOP:x}", f"        org ${ORG - HEAD:x}", f" dc.l evtab,ptrtab,last,TOP-${d['anchor']:x}", *d["text"], *((HERE / f"rt/{x}.s").read_text() for x in ("strings", "engine")),
              *(f"F_{a:05x}: illegal" for a in d["native"]), " cnop 0,4",
              "evtab:", *(f" dc.l F_{a:05x},${1 << 24 | a:x}" for a in d["funcs"]), *(f" dc.l F_{a:05x},${2 << 24 | a:x}" for a in d["native"]), " dc.l 0,0",
              "ptrtab:", *(f" dc.l ${s:x},F_{a:05x}" for s, a in d["pointers"].items()), " dc.l 0,0", "last:"]

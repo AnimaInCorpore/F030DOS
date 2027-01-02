@@ -10,7 +10,7 @@ import sys
 import time
 
 from lock import Lock
-from pcrun import OUT, SHIFT
+from pcrun import CODED, OUT, SHIFT
 
 ESC, ENTER, SPACE = 1, 0x1C, 0x39
 LETTERS = {c: s for row, s0 in (("qwertyuiop", 0x10), ("asdfghjkl", 0x1E), ("zxcvbnm", 0x2C)) for s, c in enumerate(row, s0)}
@@ -104,7 +104,7 @@ class Game(Lock):
 
     def fly(self):
         """With a mission in the arguments: 0x1020D switches the direct start off, this puts it back until 0x673EA has seen it."""
-        calls = (C.c_uint64 * 0x1BB000).in_dll(self.lib, "calls_of")
+        calls = (C.c_uint64 * CODED).in_dll(self.lib, "calls_of")
         before = calls[0x56574 + SHIFT]
         for k in range(10000):
             self.both(0xD3548, k < 2000)

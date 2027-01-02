@@ -9,9 +9,11 @@ Target artefact: no DOS counterpart.
 import ctypes as C
 import random
 import re
+import struct
 import sys
 
 import build
+import drivers
 import falcon
 import lock
 import pcrun
@@ -130,13 +132,100 @@ def mirrors(b, r, n):
                 raise SystemExit(f"mirror_in: {size} bytes to {to}")
 
 
+def effects(b, r, n):
+    """0x130D1B, 0x130D61, 0x12B1E3 and 0x130DB1: the mixing of the sound effects
+
+    What is to be mixed is only noted, and goes straight into the ring at the end: that is compared."""
+    low, high = 512, 576                    # a block: samples for each ear, of the card's and of the ring's
+    ring, size = 0x1000000, 32256
+    at, _, code, places = drivers.load()["IMUSE.ENG"]
+    code = bytearray(code)
+    for a, v in places.items():
+        struct.pack_into("<I", code, a - at, v + SHIFT)
+    b.put(bytes(code), at + SHIFT)
+    b.l.R.sb[0], b.l.R.s[0] = b.l.R.sb[3], b.l.R.s[3]           # es, as the program has it
+    long = lambda name: int.from_bytes(C.string_at(C.addressof(b.host) + b.at[name], 4), "big")
+    word = lambda a: int.from_bytes(C.string_at(C.addressof(b.host) + a, 2), "big", signed=True)
+
+    def poke(name, v, n=4):
+        C.memmove(C.addressof(b.host) + b.at[name], (v & (1 << 8 * n) - 1).to_bytes(n, "big"), n)
+    poke("snd_ring", ring)
+    b.there("fx_make", [0] * 7)
+    curve = long("fx_curve")
+    # 0x1306AC makes the card's table, eight bits wide and rounded; below 0 it is one step lower
+    b.put(bytes(0x40), AT)
+    b.put(struct.pack("<I", 4), AT + 0x34)
+    b.put(struct.pack("<I", AT + 0x1000), 0x132AB9 + SHIFT)
+    b.put(struct.pack("<II", 0, AT), 0x2F0000 - 4)
+    b.dos(0x1306AC, [0] * 7)
+    for k in range(-512, 512):
+        was, have = b.l.mem[AT + 0x1000 + k] - 128, word(curve + 2 * (k + 512)) - 0x4000
+        if abs(have / 128 - was) > 1.5:
+            raise SystemExit(f"the curve at {k}: {have / 128}, not {was}")
+    fine = coarse = many = 0
+    for _ in range(n):
+        end, out = b.at["fx_mix_end"], AT + 0x2000
+        b.put(bytes(4 * low), out)
+        C.memset(C.addressof(b.host) + end - 4 * low, 0x55, 4 * low)
+        b.put(struct.pack("<3I", TOP - end & 0xFFFFFFFF, 0, 4 * low), 0x2F0000)
+        b.there("F_12b1e3", [0] * 7)        # the engine clears it: that may be put off, too
+        C.memset(C.addressof(b.host) + b.at["fx_keys"], 0, 16 * 8)      # in the engine the volumes' tables stay as they are
+        quick = r.random() < .5             # all of 11 kHz
+        whole = r.random() < .5             # most are longer than a block
+        voices = r.randrange(0, 5)
+        small = r.random() < .1 and r.randrange(15, 40)     # a very short one that is played again and again: more pieces than can be noted
+        for i in range(small or voices):
+            at = AT + 0x4000 + 0x400 * i    # a voice's samples, and both ears' tables
+            twice = quick or r.random() < .5
+            n1 = low >> twice if whole else r.choice((low, r.randrange(1, low + 1), r.randrange(1, 9))) >> twice or 1
+            first = r.choice((0, low - (n1 << twice), r.randrange(low - (n1 << twice) + 1)))
+            if small:
+                n1, first = 4, 12 * i
+            first &= ~twice
+            b.put(r.randbytes(n1 + 512), at)
+            args = [at + 512, at, at + 256, n1]
+            f = 0x130D61 if twice else 0x130D1B
+            b.put(struct.pack("<5I", out + 4 * first, *args), 0x2F0000)
+            b.dos(f, [0] * 7)
+            b.put(struct.pack("<5I", TOP - end + 4 * first & 0xFFFFFFFF, *args), 0x2F0000)
+            regs = [r.getrandbits(32) for _ in range(7)]
+            if b.there(f"F_{f:x}", regs)[1:7] != regs[1:]:
+                raise SystemExit(f"{f:x} changes a register")
+        slow = b.host[b.at["fx_fine"]]
+        was = struct.unpack(f"<{2 * low}h", C.string_at(C.addressof(b.l.mem) + out, 4 * low))
+        # to the ring: there is music, or nothing yet
+        begin = 9 * r.randrange(64, 5 * size // 9)
+        made = begin + r.choice((-1000, 0, r.randrange(high), high, 3000))
+        was_there = [r.randrange(-16384, 16384) for _ in range(2 * high)]
+        for k, v in enumerate(was_there):
+            C.memmove(C.addressof(b.host) + ring + (2 * begin + k) % (2 * size) * 2, v.to_bytes(2, "big", signed=True), 2)
+        for name, v in (("fx_end", begin), ("snd_made", made), ("snd_played", begin - 500)):
+            poke(name, v)
+        b.there("F_130db1", [0] * 7)
+        for ear in (0, 1):
+            x, want = [word(curve + 2 * (v + 512)) - 0x4000 for v in was[ear::2]], []
+            for k in range(0, low, 8):      # what the card holds, on the average while one of ours lasts
+                s = x[k:k + 8]
+                want += [s[0], *((e * s[e - 1] + (8 - e) * s[e]) / 8 for e in range(1, 8)), s[7]]
+            for k, v in enumerate(want):
+                v += was_there[2 * k + ear] if begin + k < made else 0
+                have = word(ring + (2 * (begin + k) + ear) % (2 * size) * 2)
+                if abs(have - v) > 3 - ear:             # both ears' are added as one number
+                    raise SystemExit(f"sample {k}, ear {ear}, {'22' if slow else '11'} kHz: {have}, not {v}")
+        if long("fx_end") != begin + high or b.host[b.at["fx_fine"]] or b.host[b.at["fx_begun"]] or word(b.at["fx_pieces"]):
+            raise SystemExit("the block's end")
+        fine, coarse, many = fine + bool(slow), coarse + (not slow), many + (small > 16)
+    if n > 50 and not (fine and coarse and many):
+        raise SystemExit("not every way was tried")
+
+
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
     b = Both()
-    for f in (colours, moves, mirrors):
-        f(b, random.Random(seed), n if f != moves else n // 4)
-        print(f"{f.__doc__.split(chr(10))[0]}: {n if f != moves else n // 4} at random, no difference", flush=True)
+    for f, k in ((colours, n), (moves, n // 4), (mirrors, n), (effects, n // 10)):
+        f(b, random.Random(seed), k)
+        print(f"{f.__doc__.split(chr(10))[0]}: {k} at random, no difference", flush=True)
 
 
 if __name__ == "__main__":

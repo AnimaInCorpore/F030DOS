@@ -17,7 +17,7 @@ Debug: **MSYS2 gdb 17.2** via `-s` (GDB stub on `:1234`).
 | Static xrefs into the 32-bit image | **RESOLVED 2026-08-21** — the fixup table itself is the xref index (`work/audit_fixups.py --target=OBJ:OFF`); the CD-check string has one source site, file 0x3DAC3 / linear 0x102C3 |
 | Floppy `A:` boot (genuine DOS 6.22) | WORKS — SeaBIOS + 2 genuine 486 BIOSes |
 | AUTOEXEC.BAT batches writing files | WORKS — reliable headless observation |
-| QEMU `-soundhw sb16` | NOT SUPPORTED ("invalid option"). **Decision: no sound in the first implementation** |
+| QEMU `-soundhw sb16` | NOT SUPPORTED ("invalid option"). ~~Decision: no sound in the first implementation~~ The Falcon has sound since 2027-01-01 ([translation.md](translation.md#sound)) |
 | QEMU serial sink (`-serial file:` / `-chardev file`) | **NO-OP** — file stays 0 bytes (hence the 22 empty `img/serial*.log`) |
 | mformat boot sector | **HANGS** in QEMU — use the genuine DOS sector |
 | mtools `mtype`/`mcat` on missing file | **DUMPS RAW IMAGE** (misleading) — check the exit status |

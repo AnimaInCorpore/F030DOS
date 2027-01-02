@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import time
+import wave
 
 import falcon
 from falcon import HERE, MEMTOP, OUT, ROOT
@@ -27,7 +28,7 @@ DEFINES = os.environ.get("DEFINES", "").split()
 FLIGHT = os.environ.get("FLIGHT", "")                            # a mission: the program starts its flight at once
 BIG = int(os.environ.get("BIG", "0"))
 PLACE = ROOT / ("build/falcon/" + (FLIGHT or "test"))
-NOT = {"hatari.py", "tour.py", "cost.py", "play.py", "storm.py", "lock.py", "falcon.py", "picture.py", "seam.py", "handover.py", "leaf.py", "frames.py", "states.py", "blocks.py"}             # changes here need no new build
+NOT = {"hatari.py", "tour.py", "cost.py", "play.py", "storm.py", "lock.py", "falcon.py", "picture.py", "seam.py", "handover.py", "leaf.py", "frames.py", "states.py", "blocks.py", "compare.py", "synth.py"}             # changes here need no new build
 
 
 @contextlib.contextmanager
@@ -55,10 +56,31 @@ def build():
 
 
 def made():
-    f = PLACE / "hd/C/TIEF030.DAT"
-    if not f.exists() or not (PLACE / "falcon.bin").exists() or any(x.stat().st_mtime > f.stat().st_mtime for x in [*HERE.glob("*.py"), *HERE.glob("rt/**/*.s"), falcon.FILM / "flight.asm", *(falcon.FILM / f"{v}.s" for v in ("planar", "dspio", *falcon.VIEW))] if x.name not in NOT):
+    f, with_ = PLACE / "hd/C/TIEF030.DAT", PLACE / "defines.txt"
+    if not f.exists() or not (PLACE / "falcon.bin").exists() or not with_.exists() or with_.read_text() != " ".join(DEFINES) or any(x.stat().st_mtime > f.stat().st_mtime for x in [*HERE.glob("*.py"), *HERE.glob("rt/**/*.s"), falcon.FILM / "flight.asm", *(falcon.FILM / f"{v}.s" for v in ("planar", "dspio", *falcon.VIEW))] if x.name not in NOT):
         falcon.make(PLACE, defines=("TEST", *DEFINES), args=f"{falcon.ARGS} mission\\{FLIGHT}" if FLIGHT else falcon.ARGS)
+        with_.write_text(" ".join(DEFINES))
     return PLACE
+
+
+def soundtrack(avi, wav):
+    """The sound of a recording as a file of its own.  Hatari does not finish the recording when it stops after
+    --run-vbls: the lengths of the lists are 0, so they are not looked at."""
+    kind = None
+    with open(avi, "rb") as f, wave.open(str(wav), "wb") as w:
+        while len(h := f.read(8)) == 8:
+            k, n = struct.unpack("<4sL", h)
+            at = f.tell()
+            if k in (b"RIFF", b"LIST"):
+                n = 4
+            elif k == b"strh":
+                kind = f.read(4)
+            elif k == b"strf" and kind == b"auds":
+                _, c, rate, _, _, bits = struct.unpack("<HHLLHH", f.read(16))
+                w.setparams((c, bits // 8, rate, 0, "NONE", ""))
+            elif k == b"01wb":
+                w.writeframesraw(f.read(n))
+            f.seek(at + n)
 
 
 class Session:
@@ -168,6 +190,12 @@ class Session:
         falcon.game(place)
         fresh(c / "TIECD")
         option(c / "TIECD", BIG)
+        if os.environ.get("SILENT"):            # as for a PC without a sound card
+            f = c / "TIECD/IMUSE.INI"
+            f.write_bytes(bytes(28) + f.read_bytes()[28:])
+        if os.environ.get("MUSIC"):             # no sound effects
+            f = c / "TIECD/IMUSE.INI"
+            f.write_bytes(f.read_bytes()[:14] + bytes(14) + f.read_bytes()[28:])
         for f in ("TIEF030.DAT", "TIEF030.PRG"):
             shutil.copyfile(PLACE / "hd/C" / f, c / f)
         (c / "TIE.KEY").write_bytes(b"".join(struct.pack(">4H", *x) for x in self.steps) + bytes(8))
@@ -181,18 +209,24 @@ class Session:
                          + (f"savebin {(d / f'{k:03d}.prof').as_posix()} '($3f4).l' $8004\n" if k in self.prof else "")
                          + (f"b ($3fc).w = {k + 1} :once :trace :quiet :file {(d / f'{k + 1:03d}.ini').as_posix()}\n" if k < self.n else "")
                          + ("" if k not in self.cyc else "profile on\n" if self.cyc[k] else f"profile save {(d / f'{k:03d}.cyc').as_posix()}\nprofile off\n")
+                         + (f"savebin {(d / 'writes.bin').as_posix()} '($3ec).l' {12 * 32768}\nsavebin {(d / 'sound.bin').as_posix()} '($3e8).l' 4800\n" if k == self.n and k else "")
                          + ("quit 0\n" if k == self.n and k and not keep else ""))      # behind "profile on" nothing is read
         if debug:                               # more commands for the debugger, at the start
             with open(d / "000.ini", "a", newline="\n") as f:
                 f.write(debug)
         (d / "last.ini").write_text(f"screenshot {(d / 'last.png').as_posix()}\n")
         t = time.time()
+        if sound:
+            more = ("--sound", "44100", "--avirecord", "true", "--avi-vcodec", "png", "--png-level", "1", "--avi-file", str(d / "run.avi"), *more)
         r = subprocess.run(falcon.hatari(place, "--fast-forward", "true", "--run-vbls", str(vbls), "--parse", str(d / "000.ini"), "--log-file", str(d / "log.txt"),
-                                         "--conout", "2", "--natfeats", "true", "--sound", "off", *more, **options), env=falcon.ENV, capture_output=True, text=True, errors="replace")
+                                         "--conout", "2", "--natfeats", "true", *(() if sound else ("--sound", "off")), *more, **options), env=falcon.ENV, capture_output=True, text=True, errors="replace")
         o = r.stdout + r.stderr
         (d / "out.txt").write_text(o, encoding="utf-8")
         for f in d.glob("*.ini"):
             f.unlink()
+        if (d / "run.avi").exists():
+            soundtrack(d / "run.avi", d / "sound.wav")
+            (d / "run.avi").unlink()
         for f in d.glob("*.mem"):
             f.write_bytes(f.read_bytes()[::-1])
         if self.prof and "($3f4).l = " in o:
@@ -200,6 +234,10 @@ class Session:
         self.logs = [tuple(int(x, 16) for x in m) for m in re.findall(r"^([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8}) $", o, re.M)]
         for n, ticks, views, state in self.logs:
             print(f"{n:6d} {ticks / 250:8.2f} s {views:5d} pictures, state {state - (state >> 31 << 32)}")
+        for m in re.finditer(r"^sound ((?:[0-9a-f]{8} )+)", o, re.M):
+            gaps, least, dark, waited, periods, late, pages = (int(x, 16) for x in m[1].split())
+            least -= least >> 31 << 32
+            print(f"       sound: {periods} periods, {gaps} gaps, at least {least / 24.585 if least < 1 << 30 else 0:.0f} ms ahead, {dark / 24.585:.0f} ms for a picture, which waited {waited * 4} ms for it; {late} registers written too late; {pages} pages after the picture's begin")
         for m in re.finditer(r"stopped ((?:[0-9a-f]{8} )+)", o):
             self.crash([int(x, 16) for x in m[1].split()])
         print(f"{len(list(d.glob('*.png')))} pictures, {time.time() - t:.0f} s" + ("" if (d / "last.png").exists() or (d / f"{self.n:03d}.png").exists() else ", ended early"))

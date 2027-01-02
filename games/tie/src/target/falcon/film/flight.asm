@@ -35,6 +35,8 @@ M_BCR           equ     $fffe
 M_IPR           equ     $ffff
 
 BIG             equ     0               ; 1: the view in 640 x 480; work/flight_dsp.py makes both programs
+SOUND           equ     0               ; 1: with the game's synthesizer beside it, translate/rt/falcon/synth.asm, which
+                                        ; has L:$3840-$3dff, and L:SECOND to there but while a picture is made
 SHIFT           equ     8+BIG           ; [EB771]
 LINES           equ     200+256*BIG     ; there are at most, and
 COLUMNS         equ     320*(1+BIG)
@@ -43,6 +45,15 @@ COLUMNS         equ     320*(1+BIG)
 ; X:$0000-$3fff is P:$4000-$7fff, Y:$0000-$3fff is P:$0000-$3fff.  flight.s and
 ; work/flight_dsp.mjs know the ones that are loaded.
 
+        IF      SOUND
+SYNTH           equ     $7840           ; P: jumps: a period of sound, there is a new program, another program, room for
+                                        ; the sound, room for a picture
+PACKED          equ     $7d80           ; P: behind it: a part of this program, to $7dfe
+ROOMY           equ     $7cc0           ; P: and another one between the two, to $7cff
+hopped          equ     $3dff           ; X: what `hop` has left out
+SECOND          equ     $2a40           ; L: when ARENA is full, or its end as the 68030 gives it: up to
+SECOND_END      equ     $3840-64        ; here
+        ENDIF
 RAW             equ     $0100           ; X: the ramps' bytes, from 128 before them on
 RAW0            equ     RAW+128
 RAMPS           equ     $0600           ; X: 64 ramps, 18 words each: as places in CODES; the last is where it is in RAW
@@ -79,7 +90,10 @@ ARENA           equ     $17c0
 ; ARENA                                 ; L: what a picture needs; behind it the meshes that stay, and at the
                                         ; end the cockpit's outline: for each line pairs: X: up to where it is
                                         ; covered, Y: and then open; the last one is as wide as the window
-OUT_ROWS        equ     $3e00           ; Y: where each line is in the outline
+                                        ; with SOUND a pair is one word, 2^12 * the first + the second, and a
+                                        ; line's are all in X or all in Y
+OUT_ROWS        equ     $3e00           ; Y: where each line is in the outline; with SOUND + 2^16 * how many
+                                        ; pairs, bit 23: they are in Y
 ; X:$3e00-$3eff and $1040-$1107: the rest of the program
 STARS           equ     $3f00           ; X: 256
 
@@ -945,7 +959,11 @@ sc_even move    a1,y:<dither
 ; Where the line's first edge is in the outline.
 sl_go   move    x:<rows_at,r0
         move    x:<active,r6
+        IF      SOUND
+        move    y:(r0)+,y0
+        ELSE
         move    y:(r0)+,r2
+        ENDIF
         move    r0,x:<rows_at
         move    x:<c_15,y1
         clr     b       (r6)+
@@ -954,6 +972,9 @@ sl_go   move    x:<rows_at,r0
         tmi     b,a
         cmp     x1,a    a1,x:<from
         jge     <sl_none
+        IF      SOUND
+        jmp     >so_packed
+        ENDIF
 so_find move    l:(r2)+,x               ; the stretch of the outline where the first edge is
         cmp     x1,a
         jlt     <so_covered
@@ -1672,6 +1693,9 @@ begin   move    #QUEUE,r7
         movep   #$0c00,x:<<M_IPR
         bset    #0,x:<<M_HCR
         andi    #$fc,mr
+        IF      SOUND
+        jsr     >SYNTH+2
+        ENDIF
 
 main    move    x:q_out,r6
         move    #1023,m6
@@ -1708,12 +1732,22 @@ commands
         dc      posts
         dc      stars
         dc      tell
+        IF      SOUND
+        dc      sound
+        dc      SYNTH+4
+        dc      unfold
+        dc      fold
+        ENDIF
 
 ; How much memory it took, bit 23: there was not enough and nothing follows.  Then the
 ; lines; nothing comes from the host while it takes them, except answers.
 scan_all
         ARGS_END
         move    x:<arena,a
+        IF      SOUND
+        move    x:>hopped,x0
+        sub     x0,a
+        ENDIF
         move    x:overflow,x0
         or      x0,a
         jclr    #1,x:<<M_HSR,*
@@ -1767,11 +1801,14 @@ ld_where
         rts
 
 ; the 68030 gets a word when all before it is done
+        IF      SOUND
+        ELSE                            ; with SOUND it is behind PACKED
 ping    ARGS_END
         clr     a
         jclr    #1,x:<<M_HSR,*
         movep   a1,x:<<M_HTX
         jmp     <main
+        ENDIF
 
 ; ================================================================= a picture
 
@@ -1797,6 +1834,9 @@ pi_rows
         move    a1,x:marks_first
         move    a1,x:lamps_n
         move    a1,x:overflow
+        IF      SOUND
+        move    a1,x:>hopped
+        ENDIF
         move    a1,x:<tr_step
         move    x:<c_1,x0
         move    x0,x:single_n
@@ -2147,9 +2187,13 @@ bt_done move    x:<surface_now,r1
         move    x:<slot_now,x0
         move    x0,y:(r1+n1)
         jmp     <me_out
+        IF      SOUND
+me_full jmp     >me_hop
+        ELSE
 me_full bset    #23,x:overflow
         move    x:<surface_now,x0
         move    x0,x:<arena
+        ENDIF
 me_out  move    #-1,m5
         jmp     <main
 
@@ -2494,8 +2538,13 @@ quotient
 ; DOS: 0x5B090; record: flight.md#near-clip
 ; Where the edge from vertex r0, behind the eye, to r1 meets the eye's plane: r0 = a
 ; vertex with a place and a light of its own.  Keeps r1, r2, r4, r6.
-clip    move    x:<arena,r3
+clip
+        IF      SOUND
+        jsr     cl_room
+        ELSE
+        move    x:<arena,r3
         jsr     clip_place
+        ENDIF
         clr     a
         jclr    #B_SMOOTH,x:<flags_now,cl_lit
         jsr     <cl_light
@@ -3744,9 +3793,15 @@ record  move    x:<arena,r3
         move    #>1,a
         tst     a
         rts
-rc_full bset    #23,x:overflow
+        IF      SOUND
+rc_full jmp     >rc_hop
+mg_full jmp     >mg_hop
+        ELSE
+rc_full
+mg_full bset    #23,x:overflow
         clr     a
         rts
+        ENDIF
 
 ; DOS: 0x5818C; record: flight.md#edge-records
 ; tr_n lines from tr_top on, tr_x, with the light tr_l.
@@ -4231,7 +4286,11 @@ sk_whole
         jmp     <sk_done
 sk_unseen
         move    x:tr_surface,x0
+        IF      SOUND
+        jsr     back
+        ELSE
         move    x0,x:<arena
+        ENDIF
 sk_done move    y:st_at,r6
         move    y:st_n,a
         move    (r6)+
@@ -4247,6 +4306,9 @@ sk_done move    y:st_at,r6
 ; A surface that is no mesh: x1 = whose, r0 = where in the world, b = its place in
 ; the order or 0, si_colour.  Keeps r6.
 new_single
+        IF      SOUND
+        jsr     roomy
+        ENDIF
         move    x:<arena,r1
         bset    #B_SINGLE,x1
         clr     a       r1,x:tr_surface
@@ -4411,7 +4473,7 @@ markings
         add     x0,a    x:arena_end,x0
         add     x1,a
         cmp     x0,a    a1,y:cl_x
-        jgt     <rc_full
+        jgt     <mg_full
         move    x1,y:<mk_left
         move    x:<surface_now,x0
         move    x:<slot_now,r0
@@ -5204,6 +5266,106 @@ tell    ARGS_END
         movep   x:(r0)+,x:<<M_HTX
         nop
 te_told jmp     main
+        IF      SOUND
+; Target artefact: a line's pairs of the outline, y0 = its entry in OUT_ROWS, as `so_find` and what follows it
+; read them: to VERTICES, which nobody needs now.  Keeps y1, a is `from` again.
+        org     p:PACKED
+so_packed
+        move    y0,r2
+        move    #>$000080,x0
+        mpy     x0,y0,b #>$00007f,x1
+        and     x1,b    #>VERTICES,r3
+        move    #>$000fff,x1
+        jset    #23,y0,so_in_y
+        move    #>$000800,y0
+        do      b1,so_even
+        move    x:(r2)+,x0
+        mpy     x0,y0,a x0,b
+        and     x1,b    a1,x:(r3)
+        move    b1,y:(r3)+
+so_even jmp     so_open
+so_in_y move    #>$000800,y0
+        do      b1,so_open
+        move    y:(r2)+,x0
+        mpy     x0,y0,a x0,b
+        and     x1,b    a1,x:(r3)
+        move    b1,y:(r3)+
+so_open move    #>VERTICES,r2
+        move    x:<from,a
+        move    x:<c_w,x1
+        jmp     so_find
+
+; Target artefact: no room is left where pictures have theirs: then there is that of the sound.  For a surface, an
+; edge, what is painted on a face; each of them asks again.
+me_hop  move    x:<surface_now,x0
+        move    x0,x:<arena
+        jsr     hop
+        jne     ms_faces
+        bset    #23,x:overflow
+        jmp     me_out
+rc_hop  jsr     hop
+        jne     record
+hp_over bset    #23,x:overflow
+        clr     a
+        rts
+mg_hop  jsr     hop
+        move    (r6)-
+        jne     markings
+        jmp     hp_over
+; Z: it is there already.  Changes a, x0
+hop     move    x:arena_end,a
+        move    #>SECOND_END,x0
+        cmp     x0,a    x0,x:arena_end
+        jeq     hp_last
+        move    #>SECOND,a
+        move    x:<arena,x0
+        move    a1,x:<arena
+        sub     x0,a                    ; what `scan_all` must not count, never 0
+        move    a1,x:>hopped
+hp_last rts
+sound   jsr     SYNTH                   ; how many events, then for each: when and where, its value
+        jmp     so_done
+unfold  jsr     SYNTH+6
+        jmp     so_done
+fold    jsr     SYNTH+8
+so_done ARGS_END
+        jmp     main
+ping    ARGS_END
+        clr     a
+        jclr    #1,x:<<M_HSR,*
+        movep   a1,x:<<M_HTX
+        jmp     main
+
+        org     p:ROOMY
+; A corner that is cut, and a surface that is no mesh, take their memory without a question: they may not reach into
+; the mesh that is behind it, nor into the synthesizer.  Changes a, x0
+cl_room jsr     roomy
+        move    x:<arena,r3
+        jmp     clip_place
+roomy   move    x:<arena,a
+        move    #>16,x0
+        add     x0,a    x:arena_end,x0
+        cmp     x0,a
+        jle     ro_done
+        jsr     hop
+        jne     ro_done
+        bset    #23,x:overflow
+        move    #>SECOND_END,x0
+        move    x0,x:<arena
+ro_done rts
+; What began at x0 is not needed: from there on the memory is free again, or the whole second region if `hop` has
+; been here since.  Changes a, x0, x1
+back    move    x:arena_end,a
+        move    #>SECOND_END,x1
+        cmp     x1,a    #>SECOND,x1
+        jne     bk_same
+        tfr     x0,a
+        cmp     x1,a
+        jge     bk_same
+        move    x1,x0
+bk_same move    x0,x:<arena
+        rts
+        ENDIF
 
 ; X:$1040-$1107: what has no room elsewhere and is not asked for often
         org     p:$5040

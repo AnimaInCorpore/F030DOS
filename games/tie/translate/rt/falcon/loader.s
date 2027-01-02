@@ -11,6 +11,7 @@ GEMDOS  macro                           ; number, bytes on the stack with it
 
 SCREENS equ     3*64000+16              ; pages in the Falcon's planes
 LARGE   equ     3*640*480+16            ; and those of 640 x 480, if there is memory for them
+SOUND   equ     32256*4+2048+16384+4          ; sound.s, SND_MEMORY
 LIST    equ     65536                   ; at most so many bytes of places to be moved at a time
 
         text
@@ -60,6 +61,15 @@ _main:  move.l  4(a7),a5                ; the base page
         add.l   #15,d0
         and.w   #$fff0,d0
         move.l  d0,pr_pages
+        clr.w   -(a7)                   ; the sound's ring, which the DMA reads, if there is room
+        move.l  #SOUND,-(a7)
+        GEMDOS  $44,8
+        tst.l   d0
+        bgt.s   .ring
+        moveq   #0,d0
+.ring   addq.l  #2,d0
+        and.w   #$fffc,d0
+        move.l  d0,pr_ring
 
         pea     reading
         GEMDOS  9,6
@@ -177,6 +187,7 @@ params:                                 ; host.s, host_start
 pr_ssp: ds.l    1
 pr_pages: ds.l  1
 pr_large: ds.w  1
+pr_ring: ds.l   1
 list:   ds.b    LIST
         ds.l    512
 stack:  ds.l    1

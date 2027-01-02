@@ -18511,6 +18511,15 @@
    "sha256": "d5ce7e6d92bb76daedc7d9f0ee5e8ee025db04c394914e317806836e23641875"
   },
   {
+   "path": "games/tie/translate/compare.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "5cf04e5888643d14a9a7fab57819ccaeff08c54b",
+   "bytes": 13679,
+   "sha256": "5ea780d9bd079294fa9f2eca94787edab20da83cffa8d084360ac3fb7d5d1631"
+  },
+  {
    "path": "games/tie/translate/cost.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -18518,6 +18527,15 @@
    "git_object": "b6eedeaff0ea92d340cd0ae54a5124ed7ec036f0",
    "bytes": 3356,
    "sha256": "d4877c32dd4a52f10fafcc55db57a72d4fdad6102e903e08aee9495735e19ec0"
+  },
+  {
+   "path": "games/tie/translate/drivers.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1ae1a0544e1cefee1fe770c3a1af8df29ba5a938",
+   "bytes": 4179,
+   "sha256": "4c413653241da2863fa6b3bb0f3340a41c27a72d4442f586abe8c0bd01827624"
   },
   {
    "path": "games/tie/translate/emit.py",
@@ -18601,6 +18619,15 @@
    "sha256": "7e603b5ba3b208c0755b935816f8d6dd217208a4dd51c6c8f6f9b7ee517a60b9"
   },
   {
+   "path": "games/tie/translate/opl.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "8602709516632400fe44e2e0c6527b5ec59fc6b5",
+   "bytes": 13846,
+   "sha256": "0886996c4e4deb3641ca40a9804398f9bf6308ec1f8f450c1e8bc5336f7c9e43"
+  },
+  {
    "path": "games/tie/translate/pc/blocks.h",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -18619,6 +18646,15 @@
    "sha256": "27170913b4c1af595e526f7df1da2e015465cd0e355800326b6b0fc62f19718e"
   },
   {
+   "path": "games/tie/translate/pc/dec.c",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "403011cd7d696f19cd0be6a535a123a231576124",
+   "bytes": 4813,
+   "sha256": "0153d0c2ca954b22a1037d4391c79f6b9632711eaa40ce14fb9f39837215444d"
+  },
+  {
    "path": "games/tie/translate/pc/hw.c",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -18635,6 +18671,15 @@
    "git_object": "6e23ac0e583932592d9de69fef096beebfee860f",
    "bytes": 12386,
    "sha256": "a9d68f33e376304cb293e2ac9cdb0b7fbef2d623622cdee38b3398b893c17309"
+  },
+  {
+   "path": "games/tie/translate/pc/opl.cpp",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "8cd3ce92120f3be26daac34dc2994f3bbecc4de3",
+   "bytes": 4836,
+   "sha256": "ddcaf337556979c714f15a6ac337f5e2e60a85a91608d0fff147af8945e5c636"
   },
   {
    "path": "games/tie/translate/pc/pc.h",
@@ -18680,6 +18725,15 @@
    "git_object": "425ed6fa26ce97b1bb4e1a05db05a1e2f1683fc1",
    "bytes": 6327,
    "sha256": "9110d7b3454e471272d67db46281ea7853acca220074622ee1fc2c85f990f69e"
+  },
+  {
+   "path": "games/tie/translate/rt/engine.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "c382845016273bfa88b44f997a55ab99101123ce",
+   "bytes": 679,
+   "sha256": "aad7e1d86a2163d5c6c0ea68a8171e59d190a5e2d130b9e2abc4b2ad8f20accf"
   },
   {
    "path": "games/tie/translate/rt/falcon/check.s",
@@ -18734,6 +18788,24 @@
    "git_object": "469e0739c2287bc38a186009775da6d8dc0e1c22",
    "bytes": 6362,
    "sha256": "966dfcd1440f287927d792e29226377936815b03b46c865a4b817a019a9fb991"
+  },
+  {
+   "path": "games/tie/translate/rt/falcon/sound.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "53ab0cbfe8e97ba7df2bdd36938e70f80fba01eb",
+   "bytes": 45754,
+   "sha256": "413c8b301cedc492a40f25eae959b7dadd363e9fdfed788a0267bc557ccbbd4f"
+  },
+  {
+   "path": "games/tie/translate/rt/falcon/synth.asm",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "517d6c31b82118ee9d853fde48130595cf7183b6",
+   "bytes": 19617,
+   "sha256": "44a83c06b6e3c8ec9660c4ab27656a194ad14cca4d7129c86b24408100999b8e"
   },
   {
    "path": "games/tie/translate/rt/falcon/test.s",
@@ -18797,6 +18869,15 @@
    "git_object": "6c08afb10b65c59df8e7ab999f364dadd3d34d9a",
    "bytes": 4859,
    "sha256": "03d5495655597e8424f2cd0dfdd9cafa959632bd29a0a4d4981b01fdd1dde02a"
+  },
+  {
+   "path": "games/tie/translate/synth.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "2e8bda94ce9efd4983d1e4c095f5da16e5f2ec97",
+   "bytes": 6475,
+   "sha256": "1a9c3e6c13a054d114b27a2628c1eb007226c22930f127b234f2fadf85f30e89"
   },
   {
    "path": "games/tie/translate/times.py",

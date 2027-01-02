@@ -81,7 +81,8 @@ if __name__ == "__main__":
         ps = [subprocess.Popen([sys.executable, __file__, sys.argv[1], m, str(seconds), str(k)], stdout=subprocess.DEVNULL) for k, m in enumerate(MISSIONS)]
         calls, rows = 0, {}
         for k, (m, p) in enumerate(zip(MISSIONS, ps)):
-            print(m, p.wait())
+            if p.wait():
+                sys.exit(f"{m} has ended early")
             c, l = pickle.load(open(OUT / f"seam_{m}_{k}.pkl", "rb"))
             calls += c
             for a, who, kind, n, addr in l:

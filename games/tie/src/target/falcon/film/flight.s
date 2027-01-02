@@ -2270,7 +2270,8 @@ flight_scene:
         tst.b   FL_INWORLD(a6)
         beq.s   .not_in
         move.b  #1,RG-1-$eb74a(a5)
-.not_in moveq   #FC_TELL,d0
+.not_in bsr     fl_release              ; if there was nothing to scan
+        moveq   #FC_TELL,d0
         bsr     fl_word
         bsr     fl_answer
         tst.w   d0

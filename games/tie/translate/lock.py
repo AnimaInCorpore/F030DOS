@@ -13,9 +13,10 @@ import sys
 import time
 
 import build
+import drivers
 import pcrun
 from build import HEAD, ORG, TOP
-from pcrun import HERE, OUT, PC, ROOT, SHIFT
+from pcrun import CODED, HERE, OUT, PC, ROOT, SHIFT
 
 MUS = ROOT.parent / "uw2/build/pc/musashi"      # Karl Stenerud's 68000 core, see work/README.md
 MAIN = 0x10010
@@ -73,7 +74,8 @@ class Lock(PC):
 
         def patch(mem):                         # pointers to functions are the 68030's on both sides
             for s, h in ptrs:
-                struct.pack_into("<I", mem, s, h)
+                if s < drivers.FM:
+                    struct.pack_into("<I", mem, s, h)
         super().__init__(name, args, lib=library(), patch=patch, **k)
         L = self.lib
         L.lock_run.argtypes = [C.c_uint64]
@@ -83,7 +85,7 @@ class Lock(PC):
         C.memmove(C.addressof(self.host) + base, b, len(b))
         for n, v in (("plo", base + HEAD), ("phi", last), ("out_calls", 1)):
             C.c_uint32.in_dll(L, n).value = v
-        xk = (C.c_uint8 * 0x1BB000).in_dll(L, "xkind")
+        xk = (C.c_uint8 * CODED).in_dll(L, "xkind")
         tk = (C.c_uint8 * 0xA00000).in_dll(L, "tkind")
         ta = (C.c_uint32 * 0xA00000).in_dll(L, "taddr")
         for q in (xk, tk, ta):
@@ -95,6 +97,18 @@ class Lock(PC):
             self.brk[a] = 1
             self.label[a - SHIFT] = h
         L.lock_pointers()
+        # the sound drivers' pointers can be patched once the game has loaded them: lock.c, loaded()
+        D = (C.c_uint32 * 2 * 1024).in_dll(L, "drvptr")
+        late = [(s, h) for s, h in ptrs if s >= drivers.FM]
+        for k, (s, h) in enumerate(late):
+            D[k][0], D[k][1] = s + SHIFT, h
+        C.c_uint32.in_dll(L, "ndrvptr").value = len(late)
+        ranges = (C.c_uint32 * 2 * 2).in_dll(L, "drv")
+        M = (C.c_uint32 * 3 * 2).in_dll(L, "module")
+        for k, (at, size, _b, _f) in enumerate(drivers.load().values()):
+            ranges[k][0], ranges[k][1] = (x + SHIFT for x in drivers.CODE[k])
+            M[k][0], M[k][1], M[k][2] = at + SHIFT, at + SHIFT + size, self.label.get(at, 0)
+        C.c_uint32.in_dll(L, "etick").value = self.label.get(drivers.TICK, 0)
         self.events = C.c_uint64.in_dll(L, "events")
         self.brkmask = C.c_int.in_dll(L, "brkmask")
         self.trail_ = (C.c_uint32 * 256).in_dll(L, "trail")

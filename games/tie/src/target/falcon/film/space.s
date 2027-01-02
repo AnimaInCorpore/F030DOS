@@ -35,7 +35,12 @@ fl_sky:
         dbra    d6,.step
         addq.l  #2,a2
         dbra    d7,.axis
+        ifd     GAME
+        tst.l   snd_list_at             ; the DSP does not know yet that it is to find them
+        bne.s   .later
+        endc
         bsr     fl_stars_take
+.later
         tst.b   RG-1-$eb775(a5)
         beq.s   .none
         moveq   #0,d7                   ; the planet's number
@@ -225,6 +230,9 @@ fl_stars_ask:
         moveq   #14,d0
         bsr     fl_send
         st      FL_STARS_DUE(a6)        ; not before: `fl_room` would wait for them
+        ifd     GAME
+        move.l  snd_list_at,snd_stars_at
+        endc
         rts
 
 ; What it has found, to fl_stars: 2^16 y + 2^12 * colour from $fc on + x.  It waits until

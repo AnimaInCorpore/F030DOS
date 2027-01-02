@@ -7,8 +7,8 @@
 
 Regs R;
 u8 mem[MEMSIZE + 16];
-u8 brk[CODE1];
-u32 cnt[CODE1];
+u8 brk[CODED]; u32 drv[2][2];
+u32 cnt[CODED];
 u32 way[65536]; u16 nway;                       /* where jumps, calls and returns went */
 char err[1024];
 u32 (*pointer)(u32);
@@ -35,7 +35,7 @@ static u32 dirty_seen[MEMSIZE], dirty_gen = 1;
 void dirty_clear(void) { ndirty = 0; dirty_gen++; }
 /* Locals that a function reads before it wrote them hold what earlier calls left on the
  * stack, which the translation need not have.  unread counts them by instruction. */
-static u8 unset[MEMSIZE + 16]; u32 unread[CODE1]; u32 stack_top = 0;
+static u8 unset[MEMSIZE + 16]; u32 unread[CODED]; u32 stack_top = 0;
 static inline void dirt(u32 a, int n) {
     if (!dirty_on) return;
     while (n--) {
@@ -53,7 +53,7 @@ static void fresh(u32 lo, u32 n) { if (dirty_on && lo < MEMSIZE && n < 0x100000)
  * the new one will not write, and see whether the program goes on as before. */
 #define SEAMS 16384
 u32 seam_at, seam_end, seam_sp, seam_back, seam_who[MEMSIZE + 16], seam_log[SEAMS][5]; int in_seam; u64 seam_calls;
-u8 seam_keep[MEMSIZE + 16], seam_keeps[CODE1], seam_undone[MEMSIZE + 16]; int seam_undo; static u32 seam_list[1 << 20], seam_n, seam_irq, seam_irqip;
+u8 seam_keep[MEMSIZE + 16], seam_keeps[CODED], seam_undone[MEMSIZE + 16]; int seam_undo; static u32 seam_list[1 << 20], seam_n, seam_irq, seam_irqip;
 static u8 seam_by[MEMSIZE + 16], seam_old[MEMSIZE + 16], seam_dead[MEMSIZE + 16];
 static void seam_note(u32 kind, u32 a) {
     u32 who = seam_who[a], h = (R.at * 2654435761u ^ who * 40503u ^ kind) & (SEAMS - 1);
@@ -449,7 +449,7 @@ again:
         case 0xBA: { modrm(); u32 a = gz(); int b = f8() & (n - 1); R.cf = a >> b & 1; if (reg == 5) pz(a | 1u << b); else if (reg == 6) pz(a & ~(1u << b)); else if (reg == 7) pz(a ^ 1u << b); break; }
         case 0xBC: { modrm(); u32 a = gz(); R.zf = !a; if (a) wz(reg, __builtin_ctz(a)); break; }
         case 0xBD: { modrm(); u32 a = gz(); R.zf = !a; if (a) wz(reg, 31 - __builtin_clz(a)); break; }
-        case 0xB2: modrm(); { u32 o = rd(ea); u16 s = rw(ea + 4); R.r[reg] = o; setseg(SS, s); } break;
+        case 0xB2: case 0xB4: case 0xB5: modrm(); { u32 o = rd(ea); u16 s = rw(ea + 4); R.r[reg] = o; setseg(o2 == 0xB2 ? SS : o2 == 0xB4 ? FS : GS, s); } break;
         default: bad2: fail("opcode 0f %02x at %x", o2, at); return;
         }
         break; }

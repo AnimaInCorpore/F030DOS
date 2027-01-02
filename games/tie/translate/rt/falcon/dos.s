@@ -892,7 +892,17 @@ F_b6d94:
         clr.w   mouse_x
         clr.w   mouse_y
         bra     .done
-.where  move.w  mouse_keys,-6(a1)
+.where  move.w  sr,d1
+        or.w    #$700,sr
+        move.w  mouse_keys,d2
+        move.w  ticks+2,d4
+        sub.w   mouse_when,d4
+        cmp.w   #250,d4                 ; a click of the last second counts, one into a fade does not
+        bhi     .old
+        or.w    mouse_seen,d2
+.old    clr.w   mouse_seen
+        move.w  d1,sr
+        move.w  d2,-6(a1)
         move.w  #320,-10(a1)            ; the middle: the driver counts to 639 in 320 x 200 also
         move.w  #100,-14(a1)
         bra     .done

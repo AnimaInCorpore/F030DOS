@@ -28,14 +28,16 @@ import vm from "node:vm";
 
 const file = fileURLToPath(import.meta.url), root = join(dirname(file), "..");
 const BIG = +process.env.BIG ? 1 : 0;      // the flights in 640 x 480, with the other one of the two programs
+const SOUND = +process.env.SOUND ? 1 : 0;  // the program that leaves room for the synthesizer
 const recordings = join(root, BIG ? "build/dos/flight640" : "build/dos/flight");
 
 const RAW = 0x100, RAMPS = 0x600, MORE = 0xB88, CHOSEN = 0x1000, OUT_ROWS = 0x3E00, CODES = 0x1200, NO_EDGE = 0x1404, NO_POINT = 0x1408;
-const VERTICES = 0x1410, EDGES = 0x15F0, ARENA = BIG ? 0x17C0 + 672 : 0x17C0, TOP = 0x3E00, FLAT = 0x800000, C_W = 5, V_CX = 0x43, GAP = 0x46;
+const VERTICES = 0x1410, EDGES = 0x15F0, ARENA = BIG ? 0x17C0 + 672 : 0x17C0, TOP = SOUND ? 0x2A40 : 0x3E00, FLAT = 0x800000, C_W = 5, V_CX = 0x43, GAP = 0x46;
 const COMMAND = { scan: 0, x: 1, y: 2, p: 3, l: 4, ping: 5, picture: 6, object: 7, lamps: 8, mesh: 9, strokes: 10, flat: 11, posts: 12 };
 const PING = 2 ** 40;                   // among the words: none of them
 const PING_LINE = 2 ** 41;              // the same between two lines of a flat picture
 const SLOT = 900;                       // memory for a mesh that does not stay
+const SECOND = SOUND ? 0xE00 - 64 - (BIG ? 485 : 205) : 0;    // behind the first region: what the sound has between pictures, less an edge that did not fit before
 const SPARE = BIG ? 600 : 300;                      // what an edge takes that turns out not to be seen, twice
 const PARTS = +(process.env.PARTS ?? 1); // at least so many parts for a picture: what a full memory does, for a test
 const s16 = v => v << 16 >> 16;
@@ -201,9 +203,20 @@ export class Scene {
         if (l.join() !== was) { was = l.join(); from = pairs.length / 2; pairs.push(...l); }
         at.push(from);
       }
-      this.top = TOP - pairs.length / 2;
-      this.load(COMMAND.l, this.top, pairs);
-      this.load(COMMAND.y, OUT_ROWS, at.map(a => a + this.top));
+      if (SOUND) {                                            // a pair is a word; a line's are all in X or all in Y
+        const words = pairs.length / 2, ends = [...new Set(at), words], half = ends.find(a => 2 * a >= words);
+        const long = new Map(ends.slice(1).map((a, i) => [ends[i], a - ends[i]])), size = Math.max(half, words - half), packed = [];
+        const word = i => pairs[2 * i] << 12 | pairs[2 * i + 1];
+        if (Math.max(...long.values()) > 84) { throw Error("a line has too many stretches"); }
+        for (let i = 0; i < size; i += 1) { packed.push(i < half ? word(i) : 0, half + i < words ? word(half + i) : 0); }
+        this.top = TOP - size;
+        this.load(COMMAND.l, this.top, packed);
+        this.load(COMMAND.y, OUT_ROWS, at.map(a => long.get(a) << 16 | (a < half ? a : 0x800000 | a - half) + this.top));
+      } else {
+        this.top = TOP - pairs.length / 2;
+        this.load(COMMAND.l, this.top, pairs);
+        this.load(COMMAND.y, OUT_ROWS, at.map(a => a + this.top));
+      }
       this.load(COMMAND.x, C_W, [W, H]);
       this.load(COMMAND.x, V_CX, [W >> 1, cy, aspect ? -aspect * 128 : -0x800000]);
       this.outline = key; this.kept.clear(); this.stay = 0;
@@ -215,7 +228,7 @@ export class Scene {
   /* all of it; edges: the first line and how many, of each; rest: the surfaces' memory: flight.s knows from the picture
    * before how much that is.  If there is not enough for all lines they are made in parts. */
   scan(edges, rest) {
-    const room = this.top - ARENA - SLOT, now = this.colours(0);   // the ramps are read while the picture is made: as they are then
+    const room = this.top - ARENA - SLOT + SECOND, now = this.colours(0);   // the ramps are read while the picture is made: as they are then
     const most = parts => Math.max(...Array.from({ length: parts }, (_, k) => {
       const a = Math.floor(this.H * k / parts), b = Math.floor(this.H * (k + 1) / parts);
       return edges.reduce((n, [top, lines]) => n + Math.max(0, Math.min(top + lines, b) - Math.max(top, a) + 5), rest);
@@ -223,7 +236,7 @@ export class Scene {
     let parts = PARTS;
     while (most(parts) + 64 > room && parts < 40) { parts += 1; }
     const need = most(parts);
-    this.most = Math.max(0, room - need - SPARE);
+    this.most = Math.min(Math.max(0, room - need - SPARE), this.top - ARENA - SLOT - 500);   // at least the stars' place
     if (this.stay > this.most) { this.kept.clear(); this.stay = 0; }
     this.slot = this.top - this.most - SLOT;
     for (let k = 0; k < parts; k += 1) {

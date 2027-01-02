@@ -94,12 +94,35 @@ vga_close:
         dbra    d0,.pal
         rts
 
+VFC     equ     $ffff82a0               ; the half line that the Videl is at,
+VDB     equ     $ffff82a8               ; and where the picture begins
 vbl:    addq.l  #1,vbls
         tst.b   base_new
         beq     .colours
+; The address goes in three bytes, and the Videl takes them when it fetches the picture's first line, some 2 ms from
+; here.  An interrupt of the sound (IPL 5) can hold this one up for so long: not then, or for a frame the address is made of both.
+        move.w  d0,-(a7)
+        move.w  sr,-(a7)
+        ifd     TEST
+        move.w  VFC.w,d0
+        cmp.w   VDB.w,d0
+        blo     .near
+        cmp.w   VDB+2.w,d0
+        bhs     .near                   ; still behind the last picture
+        addq.l  #1,base_late
+        endc
+.near   move.w  (a7),sr                 ; others may come in here
+        or.w    #$700,sr
+        move.w  VFC.w,d0
+        sub.w   VDB.w,d0
+        addq.w  #4,d0
+        cmp.w   #8,d0
+        blo     .near
         move.b  base+1,$ffff8201.w
         move.b  base+2,$ffff8203.w
         move.b  base+3,$ffff820d.w
+        move.w  (a7)+,sr
+        move.w  (a7)+,d0
         sf      base_new
 .colours
         tst.b   colours_new
@@ -323,14 +346,16 @@ vga_set:
         bsr     vga_mode
         moveq   #0,d0
         rts
-; DOS: 0x8E34F reads IMUSE.INI.  Whatever sound card it names, there is none here
+; DOS: 0x8E34F reads IMUSE.INI, with 0x8E185 (sound.s).  If there is nothing that plays it names no card
 F_8e34f:
         bsr     T_8e34f
+        tst.b   snd_there
+        bne     .rts
         clr.l   PC-3-$fb848
         clr.l   PC-3-$fb84c
         clr.l   PC-3-$fb850
         clr.l   PC-3-$fb854
-        rts
+.rts    rts
 
         cnop    0,4
 vbls:   ds.l    1

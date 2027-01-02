@@ -3,7 +3,8 @@
     python translate/storm.py SEED [SECONDS]        ends with what differs, or with what it has seen
     python translate/storm.py all [N] [SECONDS]     N players at once; and which functions nobody has run
 
-Every second player flies in 640 x 480; two in four begin in the cockpit of a mission instead of the opening.
+Every second player flies in 640 x 480; two in four begin in the cockpit of a mission instead of the opening; four in
+five have an Ad Lib and one of three Sound Blasters.
 
 Target artefact: no DOS counterpart.
 """
@@ -16,7 +17,7 @@ import time
 
 import build
 import lock
-from pcrun import OUT, SHIFT
+from pcrun import CODED, OUT, SHIFT
 from play import ENTER, ESC, Game
 
 MISSIONS = ("b1m3bm", "b1m1fm", "b3m2bm", "b5m4aw", "b7m4dw", "b9m1dw", "b11m1mw", "b12m4mm", "b13m5aw", "b8m6dm", "hd3m", "b4m5gm")
@@ -60,7 +61,7 @@ class Storm(Game):
 def one(seed, seconds):
     R = random.Random(seed)
     mission = MISSIONS[seed // 4 % len(MISSIONS)] if seed % 4 > 1 else None
-    G = Storm(f"storm{seed}", ticks=R.choice((400, 400, 200, 800, 1500)), big=seed % 2 == 0, args="/trebla /320" + (rf" mission\{mission}" if mission else ""))
+    G = Storm(f"storm{seed}", ticks=R.choice((400, 400, 200, 800, 1500)), big=seed % 2 == 0, sound=(0, 1, 3, 1, 2)[seed % 5], args="/trebla /320" + (rf" mission\{mission}" if mission else ""))
     G.quiet = True
     t = time.time()
     code = 0
@@ -82,7 +83,7 @@ def one(seed, seconds):
     except SystemExit as e:
         code = 1
         print("stopped:", e)
-    n = (C.c_uint64 * 0x1BB000).in_dll(G.lib, "calls_of")
+    n = (C.c_uint64 * CODED).in_dll(G.lib, "calls_of")
     pickle.dump({a: n[a + SHIFT] for a in G.label if n[a + SHIFT]}, open(OUT / f"storm{seed}.calls", "wb"))
     k = sorted({x for x in G.seen})
     print(f"seed {seed}{', ' + mission if mission else ''}{', 640 x 480' if G.wide else ''}: {G.events.value} events in {time.time() - t:.0f} s, states {k}")
@@ -93,6 +94,8 @@ def one(seed, seconds):
 
 def every(n, seconds):
     lock.built()                                # before the players, who would all start to make it
+    for s in range(1, n + 1):
+        (OUT / f"storm{s}.calls").unlink(missing_ok=True)       # not the last run's, if a player ends early
     ps = [subprocess.Popen([sys.executable, __file__, str(s), str(seconds)], stdout=open(OUT / f"storm{s}.txt", "w"), stderr=subprocess.STDOUT) for s in range(1, n + 1)]
     bad = [s for s, p in enumerate(ps, 1) if p.wait()]
     calls = {}
@@ -106,10 +109,11 @@ def every(n, seconds):
     left = [a for a in d["funcs"] if a not in calls]
     print(len(d["funcs"]) - len(left), "of", len(d["funcs"]), "functions run,", sum(calls.values()), "events; differing players:", bad)
     pickle.dump(left, open(OUT / "storm.left", "wb"))
+    return bool(bad)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "all":
-        every(int(sys.argv[2]) if len(sys.argv) > 2 else 8, int(sys.argv[3]) if len(sys.argv) > 3 else 60)
+        raise SystemExit(every(int(sys.argv[2]) if len(sys.argv) > 2 else 8, int(sys.argv[3]) if len(sys.argv) > 3 else 60))
     else:
         raise SystemExit(one(int(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 60))

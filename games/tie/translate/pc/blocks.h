@@ -3,14 +3,14 @@
  * The translator leaves nothing pending between blocks: at each label all registers, the stack pointer and
  * the flags that are still read are the PC's (emit.py, enter and leave).  So a run may begin at any of them,
  * with any registers and any memory, and the two have to agree again at the next one.  A run that the PC
- * cannot make (it reads outside of the memory, divides by 0) says nothing and is thrown away.
+ * cannot make (it reads outside of the memory, divides by 0, writes into the code) says nothing and is thrown away.
  * Part of lock.c with -DBLOCKS; translate/blocks.py.  Target artefact: no DOS counterpart. */
 u8 pm[MEMSIZE + 16], ph[HOST];                  /* the memory that every run begins with, and the 68030's */
-u32 host_of[CODE1]; s32 depth_of[CODE1], frame_of[CODE1]; u8 needs[CODE1];
-u8 after_call[CODE1], insn[CODE1], proved[CODE1];
-u8 dead_of[CODE1];                             /* registers that nobody reads any more from there on */
+u32 host_of[CODED]; s32 depth_of[CODED], frame_of[CODED]; u8 needs[CODED];
+u8 after_call[CODED], insn[CODED], proved[CODED];
+u8 dead_of[CODED];                             /* registers that nobody reads any more from there on */
 static Regs r0;
-u32 pops_of[CODE1], tried[CODE1], good[CODE1], sp0;
+u32 pops_of[CODED], tried[CODED], good[CODED], sp0;
 #define PAIRS (1 << 17)
 u64 pair[PAIRS];                                /* where an indirect jump may lead */
 u32 rlog[512][2], nrlog; int rlog_on;           /* what the reference has read or written: address, size */
@@ -84,6 +84,7 @@ static int segs;                                /* pieces of this run */
 static u32 seg[1 << 16], nseg;                  /* the instructions since the two last agreed */
 static u32 left_by;                             /* the last of them */
 static int ref_step(void) {                     /* the reference to its next stop; 0: it cannot */
+    u32 wrote = ndirty;
     do {
         u32 l = R.ip; u8 *p = mem + l;
         if (!is_code(l) || !insn[l] || nseg >= 20000) return 0;
@@ -92,6 +93,7 @@ static int ref_step(void) {                     /* the reference to its next sto
         seg[nseg++] = left_by = l;
         u32 ecx = R.r[ECX]; pc_run(1);
         if (*p == 0xF2 && ecx - R.r[ECX] > 50000) return 0;
+        for (; wrote < ndirty; wrote++) if (is_code(dirty[wrote])) return 0;    /* the drivers' code: cpu.c guards the program's only */
         if (R.ip == CHK) { R.ip = *(u32 *)(mem + R.r[ESP]); R.r[ESP] += 8; }
         memcpy(R.s, r0.s, sizeof R.s); memcpy(R.sb, r0.sb, sizeof R.sb);        /* flat: a selector from the random memory is none */
         if (R.stop == STOP_ERROR || R.stop == STOP_EXIT) { R.stop = 0; return 0; }
@@ -135,7 +137,7 @@ static int trial(u32 at) {                      /* 1 one block or more agreed, 0
     if (d != NONE && frame_of[at] != NONE) R.r[EBP] = esp + d - frame_of[at];
     else if (rnd() & 3) R.r[EBP] = esp + (rnd() & 3 ? 0x100 : 0) + 4 * (rnd() % 40);     /* most often high enough for its variables */
     if (nmut && rnd() % 3) for (u32 k = 0; k < nmut; k++) if (!(rnd() & 3)) {
-        u32 a = mut[k][0]; if (a + 4 > MEMSIZE - 8 || a >= CODE0 && a < CODE1 || d != NONE && a >= esp + d - 3 && a < esp + d + 4) continue;
+        u32 a = mut[k][0]; if (a + 4 > MEMSIZE - 8 || is_code(a) || d != NONE && a >= esp + d - 3 && a < esp + d + 4) continue;
         give(a, mut[k][1], pick());
     }
     u32 f = rnd(); R.cf = f & 1; R.of = f >> 1 & 1; R.zf = f >> 2 & 1; R.sf = f >> 3 & 1; R.pf = f >> 4 & 1; R.af = 0; R.df = 0; R.intf = 0;
@@ -182,6 +184,7 @@ static int trial(u32 at) {                      /* 1 one block or more agreed, 0
         if (e) {                                /* a function: it comes back at once, with anything in the registers */
             u32 ra = *(u32 *)(mem + R.r[ESP]);
             if (!is_code(ra) || !after_call[ra] || ra <= left_by || ra > left_by + 8) return 1;        /* jumped to, not called */
+            if (is_code(to) && pops_of[to] && (left_by - drv[0][0] < drv[0][1] - drv[0][0] || left_by - drv[1][0] < drv[1][1] - drv[1][0])) return 1;       /* the drivers call none that takes its arguments away */
             u32 h = r32(T(A7)); if (h < plo || h >= phi) { if (nbdiff < 64) { bdiff_at[nbdiff] = at; snprintf(bdiff[nbdiff++], 512, "%x: called from %x, and the 68030 jumps", at - SHIFT, left_by - SHIFT); } return -1; }
             TS(A7, T(A7) + 4);
             R.r[ESP] += 4 + (is_code(to) ? pops_of[to] : 0); R.ip = ra;

@@ -1,7 +1,7 @@
 """Every instruction of Z_TIE__.EXE that can be reached, found by following the code.
 
 Starts at the program's entry and at every address of the code object that the load
-module's fixups give away outside of jump tables.  Switch tables are read as far as
+module's fixups give away outside of jump tables; the same for the two sound drivers (drivers.py).  Switch tables are read as far as
 their fixups go.  Bytes nobody reaches are reported, not guessed at.  Addresses are the
 link addresses of work/lin.py.  Target artefact: no DOS counterpart.
 
@@ -15,6 +15,7 @@ from capstone import CS_ARCH_X86, CS_MODE_32, Cs
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "work"))
+import drivers                                                                      # noqa: E402
 import lin                                                                          # noqa: E402
 
 JCC = {"ja", "jae", "jb", "jbe", "je", "jne", "jg", "jge", "jl", "jle", "jo", "jno", "js", "jns", "jp", "jnp",
@@ -36,7 +37,7 @@ def linear(mem, back=False):
 
 linear(lin.MEM)
 CODE, CODE_END, DATA, DATA_END, MEM, FIX = lin.CODE, lin.CODE_END, lin.DATA, lin.DATA_END, bytes(lin.MEM), lin.FIX
-TABLES = {0x23EF0: 8, 0x8B558: 4, 0xB17A6: 0x30}    # tables among the code whose address is taken: bytes
+TABLES = {0x23EF0: 8, 0x8B558: 4, 0xB17A6: 0x30, drivers.ENG + 0x2E17: 0x30}     # tables among the code whose address is taken: bytes
 # Data among the code, and where it goes: behind the program's stack, so that the PC's memory need not
 # hold the code.  Both sides of the lockstep see it there.
 MOVED = {0x23EF0: (0x106480, 8), 0xB17A6: (0x106488, 0x30), 0xB75EF: (0x1064B8, 37), 0xB768B: (0x1064E0, 37)}
@@ -48,11 +49,18 @@ for _at, (_to, _n) in MOVED.items():
             FIX[_s] = _t - _at + _to
         if _at <= _s < _at + _n:
             FIX[_s - _at + _to] = _t
+# and the sound drivers, which the game loads behind itself
+MEM, FIX = bytearray(MEM), dict(FIX)
+for _at, _n, _b, _f in drivers.load().values():
+    MEM.extend(bytes(max(0, _at + _n - len(MEM))))
+    MEM[_at:_at + _n] = _b
+    FIX.update(_f)
+MEM = bytes(MEM)
 ENTRY = lin.af.objs[lin.af.eip_obj - 1]["base"] + lin.af.eip if hasattr(lin.af, "eip_obj") else None
 
 
 def code(a):
-    return CODE <= a < CODE_END
+    return CODE <= a < CODE_END or drivers.code(a)
 
 
 class Flow:
@@ -62,10 +70,11 @@ class Flow:
         self.insns, self.funcs, self.tables, self.tablebytes = {}, {}, {}, set()
         self.labels, self.bad, self.icalls, self.pointers, self.codedata = set(), {}, set(), {}, {}
         self.work = []
-        self.add(entry, "entry", True)
+        for a in (entry, drivers.ENG, drivers.FM):
+            self.add(a, "entry", True)
         self.run()
         for s, t in sorted(FIX.items()):            # pointers in the data object
-            if s >= DATA and code(t):
+            if s >= DATA and not code(s) and code(t):
                 self.pointers[s] = t
                 self.add(t, f"data {s:05x}", True)
         self.run()

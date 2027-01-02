@@ -4,9 +4,9 @@ Written 2026-12-31. DOS image `game/SWTieCD/TIECD/Z_TIE__.EXE` (1,031,495 bytes,
 are link addresses as `work/lin.py` shows them; in memory the program lies 0x100000 higher.
 
 **What it is.** The program's 32-bit code is translated to MC68030 code by `translate/`, function by function and
-instruction by instruction. DOS, its extender, BIOS, VGA, timer, keyboard, mouse and the sound driver are replaced by a
-layer written for the Falcon. The flight's view is drawn by the 68030 and the DSP together
-(`src/target/falcon/film/flight.s`, `flight.asm`). It is the original's logic, not a rewrite of it.
+instruction by instruction, and with it the game's own two sound drivers out of `IMUSE.EXE`. DOS, its extender, BIOS, VGA,
+timer, keyboard, mouse and the sound card are replaced by a layer written for the Falcon. The flight's view is drawn by the 68030 and the DSP together
+(`src/target/falcon/film/flight.s`, `flight.asm`); the DSP also plays the music ([Sound](#sound)). It is the original's logic, not a rewrite of it.
 
 **It departs from METHOD.md §4.3a:** there is no semantic JavaScript reference and no function record for the
 translated code. In their place the original program itself runs beside the translation and every write of the two is
@@ -16,7 +16,7 @@ each function. What is written by hand has its records: `functions/flight.md` an
 
 **Status: PARTIALLY RESOLVED. The game runs from the logos to the end in Hatari**: registration, all rooms, training,
 combat chamber and battles with briefing, flight and debriefing, the pilot's panel, saving, leaving to the desktop.
-The flight is in 640×480 or 320×200, as the player's option says; the game comes with 640×480. It is silent. It has not run on a real Falcon. It needs a Falcon with 14 MB: the program asks its extender for two
+The flight is in 640×480 or 320×200, as the player's option says; the game comes with 640×480. ~~It is silent.~~ It has music and sound effects since 2027-01-01. It has not run on a real Falcon. It needs a Falcon with 14 MB: the program asks its extender for two
 blocks of 4 MB, as on a PC with 8 MB.
 
 ```text
@@ -36,22 +36,29 @@ python translate/tour.py                    the same keys on the Falcon and on t
 python translate/tour.py mission leave      a whole mission, saving, the way out; the pilots' files
 python translate/tour.py resolution         the option for the flight's picture, switched there and back with a flight after each
 python translate/cost.py b1m3bm 19 6        where a picture's time goes
+python translate/compare.py room            what is heard, beside the PC; also opening, talk (a speech), and flight with FLIGHT=b1m3bm
+python translate/synth.py                   the synthesizer in the DSP beside F030OPL2's reference, every sample; synth.py flight: while pictures are drawn
+python translate/opl.py check               its register decoder on the 68030, every event
 ```
 
 With `BIG=1` in the environment the checks fly in 640×480, with `MONITOR=vga` on a VGA monitor instead of an RGB one. `WHAT=desk` has `picture.py` look at the
-flight recorder's desk, `WHAT=pages` at the map, the views and pages behind the flight's keys.
+flight recorder's desk, `WHAT=pages` at the map, the views and pages behind the flight's keys. With `SILENT=1` `IMUSE.INI` names no card,
+with `MUSIC=1` none for effects.
 
 Nothing that `translate/` makes may be committed or published: `tie.s`, `falcon.s` and `TIEF030.DAT` are derived from
-the player's `Z_TIE__.EXE`.
+the player's `Z_TIE__.EXE` and `IMUSE.EXE`. The program also holds a part of [F030OPL2](https://github.com/AnimaInCorpore/F030OPL2), which is read from the
+checkout beside this repository: it is under GPL-3.0, and so is a program built with it.
 
-[Translation](#translation) · [By hand](#by-hand) · [Falcon](#falcon) · [View](#view) · [640×480](#resolution) · [Proof](#proof) ·
+[Translation](#translation) · [By hand](#by-hand) · [Falcon](#falcon) · [Sound](#sound) · [View](#view) · [640×480](#resolution) · [Proof](#proof) ·
 [Differences](#differences) · [Speed](#speed) · [Unproven](#unproven)
 
 ## Translation
 
 | File | |
 |---|---|
-| `flow.py` | follows the code from the entry, the load module's fixups and the switch tables: 2,190 functions, 182,561 instructions; changes seven numbers in them ([640×480](#resolution)) |
+| `flow.py` | follows the code from the entry, the load module's fixups and the switch tables: 2,190 functions, 182,561 instructions; changes seven numbers in them ([640×480](#resolution)). With the sound drivers 2,492 functions, 194,924 instructions |
+| `drivers.py` | finds the two [drivers](#sound) in `IMUSE.EXE`, checks their SHA-256 and lays them where the game loads them |
+| `opl.py` | takes the synthesizer's tables and code from F030OPL2's checkout |
 | `emit.py` | the 68030 source; a register's known value, the addresses in a0–a3 and the flags that are still read are followed through each block |
 | `times.py` | multiplications by a constant as shifts and additions; it tries its own sequences against random numbers |
 | `natives.py` | which functions are written by hand, wrapped, or watched for what they paint; one [error of the original](functions/recorder.md#goals-without-goals) that is mended |
@@ -101,14 +108,16 @@ Loading a mission takes about 10 s less with the first two.
 | File | Replaces |
 |---|---|
 | `rt/falcon/loader.s` | the program that is started: memory, the translated program and the PC's memory as it is at `main()`, from `TIEF030.DAT` |
-| `rt/falcon/host.s` | interrupts, timer (`0x8D220`, `0x8D2BC`, `0x8D520`), keyboard, mouse INT 33h, the sound driver |
+| `rt/falcon/host.s` | interrupts, timer (`0x8D220`, `0x8D2BC`, `0x8D520`), keyboard, mouse INT 33h, the answers of a PC without a sound card |
+| `rt/falcon/sound.s` | the Ad Lib and the Sound Blaster Pro: [Sound](#sound) |
+| `rt/falcon/synth.asm` | the synthesizer in the DSP beside the flight's program |
 | `rt/falcon/dos.s` | INT 21h by way of GEMDOS, the extender's INT 31h, INT 2Fh and the CD drive's answers |
 | `rt/falcon/vga.s`, `page.s` | the VGA and its VESA mode 101h: 320×200 and 640×480 with 256 colours; `page.s` is there once for each size |
 | `rt/falcon/load.s` | two slow functions of the loading, [by hand](#by-hand) |
 | `rt/falcon/view.s` | the flight's view `0x56B3D` to `0x57114`, in Falcon planes |
 | `rt/falcon/test.s`, `check.s` | only with TEST and CHECK: keys and mouse from a file, pictures and a log for Hatari; whether the notes about each page are right |
 
-**Memory:** 10.3 MB for the PC, 1.1 MB in front of it for the view, 0.9 MB for three pages of 640×480. Without room for those the
+**Memory:** 10.3 MB for the PC, 1.1 MB in front of it for the view, 0.9 MB for three pages of 640×480, and 0.15 MB for the sound. Without room for those the
 flight is in 320×200, whatever the option says; with less than 12 MB free the program says so and ends.
 
 **Picture.** The program draws into its own page, a byte a pixel. Outside of the flight each vertical blank compares it
@@ -121,10 +130,48 @@ check runs and is satisfied by the files.
 **Time.** The program's own timer runs at 250 a second from Timer A; the VGA's 70.09 retraces a second are counted out of
 it, because the game waits for them.
 
-**The sound driver** (`IMUSE.EXE`) is a program of its own that DOS loads. In its place a model answers as the driver does when
-`IMUSE.INI` names no card: music plays, without a sound, until it is stopped or followed by another piece; effects and speech never do.
-The original's answers were logged, and the model gives the same ones. Corrected 2026-12-31: asked whether number 0 plays, it
-said yes (0 is an empty place in its list), and the cockpit's effects then waited in the queue at `0xDED5C` (`frames.py`).
+## Sound
+
+**RESOLVED in Hatari** for music and effects; nobody has compared them by ear, and no real Falcon has played them.
+
+**The drivers are the player's own.** `IMUSE.EXE` holds the sound system as LX files of one object each. `IMUSE.INI` names two drivers, one for music and
+one for effects. The game loads the engine, `IMUSE.ENG`, and the two with `0xB2284`, always to the same places. Translated like the program are
+
+| | at | |
+|---|---|---|
+| `IMUSE.ENG` | `0x129038` | songs, their changes, the mixing of up to four effects; the game's timer calls it 125 times a second (`0x129C25`) |
+| `FM2.MDR` | `0x124044` | the Ad Lib: a song's notes become writes to the chip's registers, nine voices, no drums |
+
+What they do to the hardware ends in `sound.s`. Whatever cards the PC had, here they are an Ad Lib and a Sound Blaster Pro; a name that is missing in
+`IMUSE.INI` stays so: no music, no effects, or neither. Without the DSP the game gets what a PC without a card has: music
+"plays" until it is stopped or followed by another piece, effects and speech never do. (The original's answers were logged for that. Corrected 2026-12-31: asked whether
+number 0 plays, it said yes, and the cockpit's effects then waited in the queue at `0xDED5C`.)
+
+**Music.** Each register write goes to F030OPL2's decoder on the 68030 and as an event to its synthesizer on the DSP, which makes nine voices at 49,170 Hz and gives
+back 24,585 samples a second. The Falcon's DMA plays them from a ring of 1.3 s in main memory.
+
+**Effects.** The engine mixes blocks of 512 samples at 21,853 Hz, as on the PC; `sound.s` turns eight of them into nine for the ring and bends the loud ones as the engine's table does
+(`0x1306AC`), with 16 bits instead of 8. Each of the nine is what the card would give on the average while one of ours lasts: the same one, or a part of two. The engine clears a buffer and adds one effect after the other, one of 11 kHz with each of its samples twice.
+Here it is only noted which pieces there are, and at the block's end they go straight into the ring in one pass. A table for each pair of volumes gives both ears' values at once, and each of the loops (one effect, two of 11 kHz, more by way of a buffer) fits in the 68030's cache.
+Music and effects have half of the DAC's range each, so no sum needs to be looked at. ~~The game's own effects are all of 11 kHz~~ (corrected 2027-01-01): those in flight are, but the briefing's room plays one of 22 kHz all the time. Mixed the PC's way it took 7 ms of every 23,
+30 % of the 68030; now 2 ms.
+
+**One DSP for two programs.** The flight's view uses all of its memory, and so does the synthesizer. So they take turns (`synth.asm`, [dsp-3d.md](dsp-3d.md#sound-beside-the-flight)):
+
+- Between two pictures the DSP makes music ahead. `snd_dark` is how long it was away for the last pictures, and so much music must be there before it goes, with an eighth of a second to spare.
+- A picture begins with work of the 68030. Its commands for the DSP are kept in main memory (`snd_list`) while the DSP still makes music, and go over when there is enough of it or when they are complete.
+  In this scene the DSP is then away for 45 ms of a picture, not 90.
+- If there is not enough, a picture waits for more, but at most 0.1 s: a longer picture needs more music, so waiting does not catch up. Then the music has a gap; the effects go on.
+- A note is written for a later moment, `snd_delay` from now, which follows the music that is ahead. So a picture of any length does not move the notes against each other. Music reacts to what happens 0.1 to 0.4 s later than on the PC; effects are mixed
+  into what is already there and come after 16 to 45 ms.
+
+**What it found**
+
+- An answer of the DSP that nobody has taken is the first sample of the next period. Before the DSP changes hands everything that was asked has to be read (`fl_settle`).
+- With sound an interrupt can hold up the vertical blank's, which tells the Videl where the page is, in three bytes. `vbl` looks where the picture is before it writes them, or a frame could begin with an address made of two
+  (F030TREX met that, its `OPTIMIZATION.md` 3.23h). It has not been seen here.
+- The two drivers keep no more than the PC's time: a song that a film waits for goes on at the same speed, but the films of the opening do not. The logo takes 35 s here and 7 on the reference PC, with sound and without:
+  [Speed](#speed).
 
 ## View
 
@@ -184,16 +231,18 @@ mirrored as 64 KB; the painter `0x4C994` left no notes.
 
 | | |
 |---|---|
-| **Lockstep** (`lock.py`, `play.py`, `storm.py`) | The unchanged program runs on a small PC (`pc/cpu.c`, `hw.c`), the translation on a 68030 core (Musashi), both from one function entry to the next. There the order must be the same, all registers, the stack pointer and every byte that either side wrote. Random players: rooms, flights in both sizes, every key. Longest run: 14 players, 124,743,559 entries, no difference. Last run: 8 players, 53,644,748 entries, no difference |
-| **Led players** (`states.py`) | The same lockstep with players who know the way: every room, all states with films and talks, a tour of duty, the pilots' register, the flight recorder's desk and camera, and 105 missions flown at random. No difference; one of the 105, the training, ends at the [original's own crash](functions/recorder.md#goals-without-goals). With the random players 1,951 of the 2,190 functions have been run |
+| **Lockstep** (`lock.py`, `play.py`, `storm.py`) | The unchanged program runs on a small PC (`pc/cpu.c`, `hw.c`), the translation on a 68030 core (Musashi), both from one function entry to the next. There the order must be the same, all registers, the stack pointer and every byte that either side wrote. Random players: rooms, flights in both sizes, every key. Longest run: 14 players, 124,743,559 entries, no difference. With the sound's drivers in it, as the program is now: 3 players of 60 s, 17,772,600 entries, no difference |
+| **Led players** (`states.py`) | The same lockstep with players who know the way: every room, all states with films and talks, a tour of duty, the pilots' register, the flight recorder's desk and camera, and 105 missions flown at random. No difference, with the sound's drivers too; one of the 105, the training, ends at the [original's own crash](functions/recorder.md#goals-without-goals). With the random players 1,951 of the 2,190 functions have been run |
 | **Block by block** (`blocks.py`, `pc/blocks.h`) | What no player meets. Between two blocks the translation owes the PC every register, the stack pointer and the flags that are still read, so a run may begin at any label, with any registers, flags and stack, in the memory of a flight, in which bytes that the block reads or writes are others each time. Both sides go from label to label; a call comes back at once, with anything in the registers. 73 million runs, 813 million comparisons, no difference in any of the 16,658 blocks; 181,068 of the 182,561 instructions (99.2 %) are in it. The rest is behind comparisons with a number that chance does not meet. *Does it see an error?* Of 2,002 single bits turned in the translated code it noticed 1,928; nearly all of the other 74 change nothing (a bit that the 68030 does not look at, a byte that is loaded next, `asr` for `lsr` before a byte is taken), some need one certain number |
-| **Pictures in flight** (`picture.py`) | The Falcon build flies in Hatari with random keys and mouse. For some pictures its memory is taken before the drawing; the original then draws the same picture from that memory on the reference PC, and all pixels are compared. The finished program, 12 missions in both sizes: the view 129 pictures, the recorder's desk 168, map, views and pages behind the keys 206; no difference. Before that some 1,300 more |
-| **The logic in flight** (`frames.py`) | The same flights; all 10,813,440 bytes of the PC's memory are taken where one picture begins and where the next one does. The original goes on from the first on the reference PC, with the time that the Falcon took, and has to arrive at the second. This has everything in it that is written by hand. The finished program, 12 missions in both sizes: 180 steps from one picture to the next, no difference; before that 262 more. It finds what no picture shows: last a byte that `flight.s` set to 1 where DOS has 0x40 (`0xD4055`, only ever compared with 0) |
-| **By hand** (`leaf.py`) | `0x4C168`, `0x8FA8C` and the copies between memory and page, each beside the original with random input: 9,000 rounds, no difference |
-| **The rest of the game** (`handover.py`) | Two reference PCs fly the same mission; on the second everything that the original's drawing wrote is put back, but for what the Falcon's view writes too. The memory at each picture's begin must be the same, but for the two lists of the last picture's stars (`0xDC7E4`, `0xDD3E4`), which `view.s` fills itself when the original needs them: 13 missions |
+| **Pictures in flight** (`picture.py`) | The Falcon build flies in Hatari with random keys and mouse. For some pictures its memory is taken before the drawing; the original then draws the same picture from that memory on the reference PC, and all pixels are compared. The finished program, 12 missions in both sizes: the view 129 pictures, the recorder's desk 168, map, views and pages behind the keys 206; no difference. Before that some 1,300 more. With sound: 430 pictures of all these kinds, and 232 more with the mixer as it is now, no difference |
+| **The logic in flight** (`frames.py`) | The same flights; all 10,813,440 bytes of the PC's memory are taken where one picture begins and where the next one does. The original goes on from the first on the reference PC, with the time that the Falcon took, and has to arrive at the second. This has everything in it that is written by hand. The finished program, 12 missions in both sizes: 180 steps from one picture to the next, no difference; before that 262 more; with sound 172, and 170 with the mixer as it is now, no difference. It finds what no picture shows: last a byte that `flight.s` set to 1 where DOS has 0x40 (`0xD4055`, only ever compared with 0) |
+| **By hand** (`leaf.py`) | `0x4C168`, `0x8FA8C` and the copies between memory and page, each beside the original with random input: 9,000 rounds, no difference. The mixing of the effects, 2,000 blocks of none to four voices, some with up to 39 short pieces, beside the engine's own: each value of the ring is within 3 of 32,768 |
+| **Sound** (`opl.py`, `synth.py`, `compare.py`) | The decoder on the 68030: 41 series of register writes, every event as in F030OPL2. The synthesizer on the DSP: every sample is that of F030OPL2's reference, also between 1,315 pictures of the flight, whose pixels stay the same. The whole, recorded in Hatari beside the reference PC: in the flight 287 of 299 notes are the PC's at the same distance from each other (320×200 and 640×480 alike), what is missing or added lies where one song goes over into another;
+  94 to 99 % of the pieces of 0.2 s are like the reference's music, with the effects above it; the PC's effects are found again with a likeness of 0.86 to 0.99, a speech's 12 pieces where they belong |
+| **The rest of the game** (`handover.py`) | Two reference PCs fly the same mission for 60 s; on the second everything that the original's drawing wrote is put back, but for what the Falcon's view writes too. ~~The memory at each picture's begin must be the same, but for the two lists of the last picture's stars: 13 missions~~ (2027-01-01: that was too much said.) In seven of twelve missions the game goes the same way to the end, and what differs is the two lists of the last picture's stars (`0xDC7E4`, `0xDD3E4`), which `view.s` fills itself when the original needs them, and some variables (`0xED2xx` to `0xED501`, `0xF4D92`, `0xF4E92`, `0xF4FAA`, `0xD4CB4`). In the other five (b4m5gm, b8m6dm, b9m1dw, hd3m, b13m5aw) the two part after 2 to 48 s. The version before the sound gives the same lines. Whether the original reads one of them or the test is at fault is open; `frames.py`, which compares the Falcon's own memory, finds nothing in the same missions |
 | **Who paints** (`seam.py`) | 12 missions of 60 s each: every writer to the VGA in flight is one that the view knows |
 | **Every page** (`picture.py`, CHECK) | Three pages, and notes for each about what the view and the painters left there. After each picture the page is compared with its notes: no group of 16 pixels without one, in all runs since |
-| **Rooms** (`tour.py`) | The same keys on the Falcon and on the PC. What Hatari shows is the program's page, pixel for pixel, but for what changes between the moment of the picture and that of the memory (a door that moves, the line of messages: 10 of 115 pictures); what stands still is as on the PC. 13 tours, one of them switches the resolution there and back |
+| **Rooms** (`tour.py`) | The same keys on the Falcon and on the PC. What Hatari shows is the program's page, pixel for pixel, but for what changes between the moment of the picture and that of the memory (a door that moves, the line of messages: 10 of 115 pictures); what stands still is as on the PC. 13 tours, one of them switches the resolution there and back. Again with sound, 12 tours with longer waits, as fades take longer: 6 of 80 pictures, each in a small place where a text fades in, a ship turns or the briefing's map moves |
 | **Files** (`tour.py mission leave`) | A new pilot flies a mission and leaves: the pilot's file and `FOPTION.CFG` have the same bytes as on the PC, in both sizes |
 
 `frames.py` leaves out, and says why: the display, the sound driver's and the interrupts' counters, return addresses (they are on the 68030's own stack), and two places where the original
@@ -207,7 +256,7 @@ offset is all 32 bits of d0. A recording shows one picture at a time; a flight a
 
 | | DOS | Here |
 |---|---|---|
-| Sound | music, effects, speech | none (the owner's decision for the first version); everything waits as long as in DOS |
+| Sound | music, effects, speech on the cards of `IMUSE.INI` | the same on an Ad Lib and a Sound Blaster Pro (~~none, the owner's decision for the first version~~, 2027-01-01); music up to 0.4 s later in flight; the synthesizer is [not exact to the chip](#unproven) |
 | Resolution in flight | 320×200 or 640×480, an option | the same (~~320×200; the option has no effect yet~~, 2026-12-31); 320×200 where there is no memory for more |
 | Stars in 640×480 | none below line 447 | down to the view's last line, 455 ([640×480](#resolution)) |
 | Joystick | two axes, calibration | none; mouse and keyboard |
@@ -232,9 +281,35 @@ RGB monitor, 2026-12-31:
 | and with `times.py`, the walks through tables and what followed | **159** | **226** |
 | the same on a VGA monitor | 180 | 304 |
 
-So this scene has about 6 pictures a second in 320×200 and 4 in 640×480. In 640×480 the view takes 70 ms, the instruments 29, bringing what was painted onto the planes 19, stars and lines 18 to 25; the
+**With sound** (2027-01-01, the same scene, RGB, nobody at the controls; the means of pictures 19 to 44 and 44 to 69 after the start):
+
+| ms a picture | 320×200 | 640×480 |
+|---|---:|---:|
+| `SILENT=1`: `IMUSE.INI` names no card | 165, 171 | 244, 238 |
+| music and effects | **243, 236** | **351, 324** |
+| the same flight with the guns firing, silent | 195 | |
+| and with sound | **318** | |
+
+So this scene has about 4 pictures a second in 320×200 and 3 in 640×480 with sound, 6 and 4 without. The 68030 spends some 50 ms of a picture on sound: the engine 18, the synthesizer's samples into the ring 17, the decoder 9, the Ad Lib's driver 5; with the guns firing 86.
+The rest of the difference follows from these: the logic has more steps to do for a longer picture. Who wants the old speed leaves the names in `IMUSE.INI` empty.
+
+**The heaviest mission measured**, b12m4mm, among many ships and explosions, in steps of eight pictures from the start:
+
+| ms a picture | 320×200 | 640×480 |
+|---|---:|---:|
+| silent | 188 to 232 | 284 to 451 |
+| with sound | 310 to 616 | 484 to 678, in two of three flights then 1,000 to 2,000 for a while |
+| with sound, as the effects were mixed first | 334 to 807 | |
+
+With the share s of the sound and l of the logic a picture takes V / (1 − l − s), V being the view: where l is large already, sound costs more than its own time. In the slowest stretch (pictures 59 to 64, 1,350 ms) the sound is 19 %. Half of the time, 654 ms, is the view's, and 264 of that one
+routine's that draws turned explosions and unpacks their whole picture each time, however small it is drawn ([what to do about it](dsp-3d.md#what-f030trexs-newer-work-offers)). The music has gaps there, as a picture can take longer than the 1.3 s of the ring; the effects go on.
+
+Without sound, in 640×480, the view takes 70 ms, the instruments 29, bringing what was painted onto the planes 19, stars and lines 18 to 25; the
 game's logic about 100 in both sizes. The logic is 134,600 PC instructions a picture, about 11 cycles each; no function has more than 6 % of it, and most of
 the cycles fetch instructions from ST RAM. So the next step there is not a better translation but fewer instructions.
+
+**Films and the ways between rooms are slow**, with sound and without: the logo takes 35 s here and 7 on the reference PC. From the click into the briefing until its picture is complete it is 14 s in silence and 18 with sound (21 before the effects of 22 kHz were made cheaper). Nobody has looked
+yet where the rest of the time goes. In such a room a picture can take longer than a click: the game asks for the mouse's buttons once a picture, so the layer keeps a click for it, up to a second (`mouse_now`).
 
 ## Unproven
 
@@ -242,6 +317,7 @@ the cycles fetch instructions from ST RAM. So the next step there is not a bette
   which says that each does what the original's does, not that the layer below them (`rt/falcon/`) has all they would want from it. (~~About 550 functions, and the states 182, 183, 190 and 275~~, 2026-12-31.)
 - 1,493 instructions that no run of `blocks.py` reached, unless a player did.
 - Real hardware: everything above is Hatari's.
+- The sound of a real OPL2. F030OPL2 is compared with its own reference only; its envelopes and vibrato go in steps of 32 samples. `SETMUSE`'s other cards (Roland, General MIDI) are not there.
 - The order in which interrupts fall between instructions: in the lockstep they come at function entries only.
 - 640×480 on a real monitor: interlaced on RGB, a third of the bus gone on VGA.
 - `[EB75D]` and `[EB29C]` views have been compared in the lockstep, not as pictures from the Falcon.
