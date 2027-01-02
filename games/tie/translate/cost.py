@@ -9,6 +9,8 @@ import os
 import re
 import sys
 
+import falcon
+
 CLOCK = 16_042_494
 
 
@@ -67,7 +69,7 @@ def main():
     show(d / "002.cyc", names, s.logs[1][2] - s.logs[0][2], least)
 
 
-RUNS_AT = 0xB90000                              # TOP in this machine; the crash report's a5
+RUNS_AT = falcon.TOP_AT
 
 
 def show(path, names, pictures, least=1):

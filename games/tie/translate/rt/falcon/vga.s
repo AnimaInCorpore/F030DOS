@@ -213,7 +213,7 @@ retrace_next:
 F_8fe4c:
         tst.l   d2
         beq     .rts
-        bsr     vga_all
+        bsr     vga_before
 .wait   move.l  ticks,d7
         sub.l   retrace,d7
         bmi     .wait
@@ -325,6 +325,7 @@ F_6659a:
         beq     small
         rts
 F_56048:
+        sub.l   #256,film_when          ; no film any more: page.s, in_film
         tst.b   big_pages
         bne     T_56048
         bsr     small
@@ -361,18 +362,21 @@ F_8e34f:
 vbls:   ds.l    1
 retrace: ds.l   1
 vga_when: ds.l  1
+film_when: ds.l 1                       ; the last picture of a film or a room
 screen: ds.l    1
 base:   ds.l    1
 old_screen: ds.l 1
 old_base: ds.l  1
 old_mode: ds.w  1
 retrace_part: ds.w 1
+strip:  ds.w    1                       ; the line that `vga_idle` compares next
 old_bus: ds.b   1
 dac_at: ds.b    1
 dac_part: ds.b  1
 big:    ds.b    1                       ; 640 x 480
 big_pages: ds.b 1                       ; there is memory for it
 monitor_vga: ds.b 1
+past_film: ds.b  1                       ; something was drawn into the page that no film brought there
 base_new: ds.b  1                       ; from the next retrace on another page
 view_on: ds.b   1                       ; view.s: the view is drawn on the Falcon's pages
 view_new: ds.b  1                       ; a view is ready that is not shown

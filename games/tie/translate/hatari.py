@@ -28,7 +28,17 @@ DEFINES = os.environ.get("DEFINES", "").split()
 FLIGHT = os.environ.get("FLIGHT", "")                            # a mission: the program starts its flight at once
 BIG = int(os.environ.get("BIG", "0"))
 PLACE = ROOT / ("build/falcon/" + (FLIGHT or "test"))
-NOT = {"hatari.py", "tour.py", "cost.py", "play.py", "storm.py", "lock.py", "falcon.py", "picture.py", "seam.py", "handover.py", "leaf.py", "frames.py", "states.py", "blocks.py", "compare.py", "synth.py"}             # changes here need no new build
+NOT = {"hatari.py", "tour.py", "cost.py", "play.py", "storm.py", "lock.py", "falcon.py", "picture.py", "seam.py", "handover.py", "leaf.py", "frames.py", "states.py", "blocks.py", "compare.py", "synth.py", "pace.py"}             # changes here need no new build
+
+
+def taken(f):
+    """Lock an open file, or OSError if another process has."""
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 @contextlib.contextmanager
@@ -38,12 +48,7 @@ def alone(name):
     with open(OUT / f"{name}.lock", "w") as f:
         while True:
             try:
-                if os.name == "nt":
-                    import msvcrt
-                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                taken(f)
                 break
             except OSError:
                 time.sleep(.2)
@@ -85,7 +90,7 @@ def soundtrack(avi, wav):
 
 class Session:
     def __init__(self, name):
-        self.name, self.steps, self.n, self.dumps, self.prof, self.cyc = name, [], 0, set(), set(), {}
+        self.name, self.steps, self.n, self.dumps, self.prof, self.cyc, self.drive = name, [], 0, set(), set(), {}, name
 
     def step(self, what, a=0, b=0, c=0):
         self.steps.append((what, a & 0xFFFF, b & 0xFFFF, c & 0xFFFF))
@@ -185,7 +190,7 @@ class Session:
     # until the last picture, vbls retraces at most (keep: always)
     def run(self, vbls, *more, keep=False, sound=False, debug="", **options):
         build()
-        place = PLACE / "drives" / self.name    # each session has its own copy of the game: several can run at once
+        place = PLACE / "drives" / self.drive   # each session has its own copy of the game: several can run at once
         c = place / "hd/C"
         falcon.game(place)
         fresh(c / "TIECD")
@@ -202,10 +207,12 @@ class Session:
         d = PLACE / self.name
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
+        at = {n: a for a, n in self.names()}    # $3f0: where `colours` is
         for k in range(self.n + 1):             # every picture sets the breakpoint for the next
             f = d / f"{k:03d}.ini"
             f.write_text((f"screenshot {(d / f'{k:03d}.png').as_posix()}\n" if k else f"b VBL = {vbls - 20} :once :trace :quiet :file {(d / 'last.ini').as_posix()}\n")
-                         + (f"savebin {(d / f'{k:03d}.mem').as_posix()} '($3f8).l' ${MEMTOP:x}\nsavebin {(d / f'{k:03d}.pal').as_posix()} '($3f0).l' $400\n" if k in self.dumps else "")
+                         + (f"savebin {(d / f'{k:03d}.mem').as_posix()} '($3f8).l' ${MEMTOP:x}\nsavebin {(d / f'{k:03d}.pal').as_posix()} '($3f0).l' $400\n"
+                            f"savebin {(d / f'{k:03d}.scr').as_posix()} '(($3f0).l-${at['colours'] - at['screen']:x}).l' {640 * 480}\n" if k in self.dumps else "")
                          + (f"savebin {(d / f'{k:03d}.prof').as_posix()} '($3f4).l' $8004\n" if k in self.prof else "")
                          + (f"b ($3fc).w = {k + 1} :once :trace :quiet :file {(d / f'{k + 1:03d}.ini').as_posix()}\n" if k < self.n else "")
                          + ("" if k not in self.cyc else "profile on\n" if self.cyc[k] else f"profile save {(d / f'{k:03d}.cyc').as_posix()}\nprofile off\n")
@@ -215,11 +222,11 @@ class Session:
             with open(d / "000.ini", "a", newline="\n") as f:
                 f.write(debug)
         (d / "last.ini").write_text(f"screenshot {(d / 'last.png').as_posix()}\n")
-        t = time.time()
+        t = time.time()                         # without a window: the mouse on the desktop would fly along
         if sound:
             more = ("--sound", "44100", "--avirecord", "true", "--avi-vcodec", "png", "--png-level", "1", "--avi-file", str(d / "run.avi"), *more)
         r = subprocess.run(falcon.hatari(place, "--fast-forward", "true", "--run-vbls", str(vbls), "--parse", str(d / "000.ini"), "--log-file", str(d / "log.txt"),
-                                         "--conout", "2", "--natfeats", "true", *(() if sound else ("--sound", "off")), *more, **options), env=falcon.ENV, capture_output=True, text=True, errors="replace")
+                                         "--conout", "2", "--natfeats", "true", *(() if sound else ("--sound", "off")), *more, **options), env=dict(falcon.ENV, SDL_VIDEODRIVER="dummy"), capture_output=True, text=True, errors="replace")
         o = r.stdout + r.stderr
         (d / "out.txt").write_text(o, encoding="utf-8")
         for f in d.glob("*.ini"):

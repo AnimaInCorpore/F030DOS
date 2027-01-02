@@ -65,7 +65,7 @@ F_4d9f8:
         bne     T_4d9f8
         bsr     view_leave
         bsr     T_4d9f8
-        bra     vga_all
+        bra     vga_drawn
 ; DOS: 0x626C0: what is drawn goes to the page; for the cockpit's own display that is a part of it
 F_626c0:
         tst.b   view_on

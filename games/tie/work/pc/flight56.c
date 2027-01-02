@@ -35,8 +35,9 @@ void Log_Trace(const char *f, ...) {}
 void Log_ResetMsgRepeat(void) {}
 _Bool Profile_DspAddressData(uint16_t a, float *p, uint64_t *n, uint64_t *c, uint16_t *d) { return 0; }
 
-enum { MOST_W = 640, MOST_H = 480, SPACE = 0xFB, MS = 32085 };
+enum { MOST_W = 640, MOST_H = 480, SPACE = 0xFB, MS = 32085, CODES = 0x1200, SAME = 92 };   /* SAME: the clocks that the host takes for a group of one colour */
 static uint64_t clocks, at[65536], times[65536];
+static long groups, same;
 static int reads = 34, writes = 26, deepest;
 static int watch = -1, stop;
 static uint16_t trail[64]; static unsigned trailed;
@@ -204,7 +205,16 @@ int main(int argc, char **argv)
                 if (g + many > (W + 15) / 16 || !many) die("a line that is too long");
                 for (; many--; g++) {
                     uint32_t mask = take(), plane[8];
-                    words += 9;
+                    if (!(mask & 0xFFFF)) {         /* groups of one colour; the 68030 takes 16 bits */
+                        int v = (take() & 0xFFFF) - CODES, n = v >> 10, colour = (v & 1023) / 2;
+                        if (v < 0 || v & 1 || colour > 255 || !n || n > many + 1) die("groups of one colour that are none");
+                        pass(n * SAME); words += 2; same += n; groups += n;
+                        many -= n - 1;
+                        for (int x = 16 * g; x < 16 * (g + n); x++) if (x < W) seen[y][x] = colour; else die("a pixel outside the window");
+                        g += n - 1;
+                        continue;
+                    }
+                    words += 9; groups++;
                     for (int k = 0; k < 8; k++) plane[k] = take();
                     for (int b = 0; b < 16; b++) {
                         int x = 16 * g + b, v = 0;
@@ -257,8 +267,8 @@ int main(int argc, char **argv)
     bad += periods_bad;
     if (!n) n = 1;
     if (dsp_core.running == 0 || said[0]) printf("the DSP says: %s\n", said);
-    printf("%ld of %ld pictures differ, %ld without room; mean %.2f ms, from `scan` on %.2f, longest %.2f; %ld words back, %ld questions; stack %d\n",
-           bad, n, over, (double)all / MS / n, (double)waited / MS / n, (double)most / MS, words / n, asks, deepest);
+    printf("%ld of %ld pictures differ, %ld without room; mean %.2f ms, from `scan` on %.2f, longest %.2f; %ld words back, %ld questions; stack %d; %ld groups of 16 pixels, %ld of them in one colour\n",
+           bad, n, over, (double)all / MS / n, (double)waited / MS / n, (double)most / MS, words / n, asks, deepest, groups, same);
     if (argc > 5) {
         FILE *f = fopen(argv[5], "w");
         for (int a = 0; a < 65536; a++) if (times[a]) fprintf(f, "%04x %llu %llu\n", a, (unsigned long long)at[a], (unsigned long long)times[a]);

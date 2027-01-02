@@ -14,10 +14,12 @@
 ; must have asked with `ping` before more than 1000 words can be on their way.
 ; `scan` is the last one of a picture.  Then, from the DSP: how far the memory was
 ; used, bit 23: it was not enough and there is nothing more, the picture has to be
-; asked for in parts.  For each line: for each stretch of groups of sixteen pixels a
+; asked for in parts; bit 22: one of the original's limits was reached, so the other
+; parts need every mesh to reach it too.  For each line: for each stretch of groups of sixteen pixels a
 ; word, 256 * the first group + how many, and for each group a word with a bit for each
 ; pixel that is a mesh's or a line's and the eight words for the display, all other
-; pixels as empty space; 0 ends a line.  A word with bit 23 is a question, see
+; pixels as empty space; 0 ends a line.  Groups of one colour are two words together, 0 and
+; 1024 * how many + the colour's place in CODES.  A word with bit 23 is a question, see
 ; `question`; it is answered with a word.
 ;
 ; Numbers are integers in 24 bits; what has 16 bits in the original and has to
@@ -326,8 +328,10 @@ bounds          ds      6
         org     x:$0080
 SPANS           ds      128
 
-M_MARKS         equ     0               ; what is painted on it is drawn
-M_TARGET        equ     1               ; in the target's colours
+M_MARKS         equ     16              ; what is painted on it is drawn
+M_TARGET        equ     17              ; in the target's colours
+M_STATE         equ     18              ; the lower 16 bits: a place for what DOS carries on from mesh to mesh
+M_LATER         equ     19              ; it is there, from the picture's first part
 
         org     y:$0000
 mat7            dsm     9               ; the object's axes in the view, * 128
@@ -359,6 +363,10 @@ fp_right        ds      1
 tr_whole        ds      1
 tr_part         ds      1
 cl_t            ds      1
+c_m1            dc      -1
+c_2             dc      2
+c_8             dc      8
+c_40            dc      $000040
         IF      BIG
         ELSE
         org     y:$0040
@@ -553,7 +561,7 @@ ev_left move    a1,y:(r3)
         move    r0,x:<top
 lv_first
         move    #SF_WHERE,n5
-        move    #>-1,x0
+        move    y:<c_m1,x0
         move    x0,y:(r5+n5)
         jmp     <ev_next
 lv_look jset    #23,x:<seg,lv_covered
@@ -570,12 +578,12 @@ lv_under
 ; None of its faces was open: the surface begins.
 ev_fresh
         move    x:(r6),b
-        tst     b       #>1,a
+        tst     b       x:<c_1,a
         jeq     <fr_one
         move    b1,r2
         move    r1,x0
         cmp     x0,b    y0,x:(r2)
-        move    #>2,a
+        move    y:<c_2,a
         jge     <fr_one
         move    y0,x:(r1)
         move    r2,r1
@@ -606,17 +614,9 @@ fr_one  move    y0,x:(r1)
         move    r0,y:(r5+n5)
         jsr     <run_partner
 en_now  move    #SF_WHERE,n3
-        move    #>-1,x0
+        move    y:<c_m1,x0
         move    x0,y:(r3+n3)
         move    r3,r5
-        jmp     <ev_next
-en_put  move    x:<top,r0
-        clr     a       #SF_WHERE,n3
-        move    a1,x:<sorted
-        move    (r0)+
-        move    r0,x:<top
-        move    r3,x:(r0)
-        move    r0,y:(r3+n3)
         jmp     <ev_next
 en_first
         move    x:<from,x0
@@ -625,20 +625,6 @@ en_first
         jle     <en_now
         move    x1,x:<from
         jmp     <en_now
-
-; DOS: 0x64720; record: flight.md#order
-; r0, r2 = two surfaces: r0 = the one before the other.  Keeps r1, r3, r5, r7.
-nearer  move    x:(r0),a
-        move    x:(r2),x0
-        cmp     x0,a    r2,x1
-        jne     <nr_apart
-        jset    #B_SINGLE,x0,nr_singles
-        move    r0,a                    ; parts of one object: as they were drawn
-        cmp     x1,a
-        jle     <nr_first
-        move    r2,r0
-nr_first
-        rts
 
 ; ----------------------------------------------------------------- to the host
 
@@ -669,7 +655,7 @@ MERGE   macro
 
 sl_end  move    x:<span_at,r0           ; the last span's end
         move    x:<span_end,x0
-        move    #>-1,x1
+        move    y:<c_m1,x1
         move    x0,x:(r0)
         move    x1,x:<last_group
         move    #SPANS+1,r3
@@ -679,7 +665,7 @@ sp_one  move    x:<span_at,x0
         jge     <sl_none
         move    x:(r3)+,x0              ; the first pixel
         move    x:(r3)+,b               ; behind the last
-        move    #>$080000,y0            ; / 16
+        move    #<$08,y0            ; / 16
         mpy     x0,y0,a
         sub     x1,b    a1,a
         move    b1,x0
@@ -698,18 +684,38 @@ sp_apart
         move    x:<c_80,y0
         mpy     x1,y0,a b1,n3
         move    a0,a
-        add     b,a     #>8,y0
+        add     b,a     y:<c_8,y0
         mpy     x1,y0,b #>LINE+16,x0
         move    b0,b
         add     x0,b
         jclr    #1,x:<<M_HSR,*
         movep   a1,x:<<M_HTX
-        move    b1,n2                   ; where they are
+        move    b1,x:<run_from          ; where they are
         move    b1,r4
-        nop
+        move    n3,x:<run_n             ; so many are left
+        move    #14,n2
+cp_next move    #0,r1                   ; from here on so many of one colour
+        move    r4,r2
+        move    y:(r4),a
+cp_like move    y:(r2)+,x0              ; the first, the last, all between them
+        cmp     x0,a    y:(r2+n2),x0
+        jne     <cp_told
+        cmp     x0,a    y:(r2)+,x0
+        jne     <cp_told
+        clr     b       x:<c_1,x1
+        do      #14,cp_all
+        cmp     x0,a    y:(r2)+,x0
+        tne     x1,b
+cp_all  tst     b       x:<run_n,b
+        jne     <cp_told
+        sub     x1,b    r2,r4
+        move    b1,x:<run_n
+        move    (r1)+
+        jne     <cp_like
+cp_told move    r1,b
+        tst     b
+        jne     <cp_same
         move    y:(r4)+,r0
-
-        do      n3,cp_sent
         clr     a       #planes,r6
         clr     b
         do      #4,cp_first
@@ -751,11 +757,15 @@ cp_second
         jclr    #1,x:<<M_HSR,*
         movep   y:(r6)+,x:<<M_HTX
 cp_words
-        nop
-cp_sent
-        move    n2,r4                   ; the line is empty again
+        move    (r4)-                   ; it was one ahead
+        move    x:<run_n,a
+        move    x:<c_1,x0
+        sub     x0,a
+        move    a1,x:<run_n
+cp_rest jne     <cp_next
+        move    x:<run_from,r4          ; the line is empty again
         move    n3,x1
-        move    #>8,y0
+        move    y:<c_8,y0
         mpy     x1,y0,a x:<c_clear,x0
         move    a0,n4
         nop
@@ -845,7 +855,7 @@ run_between                             ; r2 = the edge on the left, r0 = on the
         jlt     <run_slow               ; it goes on where its light has ended
         sub     y0,b
         jlt     <run_slow               ; it begins before it
-        sub     y0,a    #>256,x1        ; the way
+        sub     y0,a    x:<c_100,x1        ; the way
         cmp     x1,a    b1,x1
         jge     <run_wide
         lsl     a       y:(r0),b        ; without what is behind the point
@@ -899,7 +909,7 @@ run_even
         tfr     x0,a    x:<c_10,y0
         and     y1,a    x0,b
         jeq     <re_flat
-        move    #>$780000,y1
+        move    #<$78,y1
         cmp     y1,b    y0,y1
         jge     <re_flat
         mpy     x0,y1,b x:<c_0,y1
@@ -916,6 +926,32 @@ re_flat mpy     x0,y0,a
 ; ============================================================ external program
 
         org     p:$0200
+
+; r1 groups of one colour, a: no pixel, which a group never has, and 1024 * how many + the colour's place.  The 68030 takes
+; the second word without asking.
+cp_same move    r1,x0
+        move    #>$000200,y0
+        mpy     x0,y0,b
+        move    b0,b
+        add     a,b
+        clr     a
+        jclr    #1,x:<<M_HSR,*
+        movep   a1,x:<<M_HTX
+        jclr    #1,x:<<M_HSR,*
+        movep   b1,x:<<M_HTX
+        move    x:<run_n,a
+        tst     a
+        jmp     <cp_rest
+
+; A surface that opens behind others, r3, to the top of STACK.
+en_put  move    x:<top,r0
+        clr     a       #SF_WHERE,n3
+        move    a1,x:<sorted
+        move    (r0)+
+        move    r0,x:<top
+        move    r3,x:(r0)
+        move    r0,y:(r3+n3)
+        jmp     <ev_next
 
 ; The edge is further on the left than x * 256 can say: it comes before all others.
 ad_far  move    r2,x:(r7)
@@ -986,7 +1022,7 @@ so_covered
         tfr     x1,b    x:<c_w,x0
         cmp     x0,b    x1,x:<from
         jge     <sl_none
-        move    #>-1,x0
+        move    y:<c_m1,x0
         move    (r2)-
 so_there
         move    b1,x:<end
@@ -997,7 +1033,7 @@ so_there
         move    r0,x:<top
         move    a1,x:<sorted
         move    #SPANS,r0
-        move    #>-1,x0
+        move    y:<c_m1,x0
         move    r0,x:<span_at
         move    x0,x:<span_end
         jmp     <ev
@@ -1044,7 +1080,7 @@ ev_border
 eb_goes_on
         jset    #23,x:<seg,eb_covered
         move    y0,x:<to
-        tst     a       #>-1,x0
+        tst     a       y:<c_m1,x0
         move    x0,x:<seg
         jeq     <eb_ran
         move    r3,x0
@@ -1074,7 +1110,7 @@ eb_covered
         move    r5,a
         tst     a       #SF_WHERE,n5
         jeq     <eb_known
-        move    #>-1,x0
+        move    y:<c_m1,x0
         move    x0,y:(r5+n5)
 eb_known
         move    x:<mask,r0
@@ -1164,6 +1200,19 @@ tk_out  move    (r2)-
         move    r2,x:<top
 un_none rts
 
+; DOS: 0x64720; record: flight.md#order
+; r0, r2 = two surfaces: r0 = the one before the other.  Keeps r1, r3, r5, r7.
+nearer  move    x:(r0),a
+        move    x:(r2),x0
+        cmp     x0,a    r2,x1
+        jne     <nr_apart
+        jset    #B_SINGLE,x0,nr_singles
+        move    r0,a                    ; parts of one object: as they were drawn
+        cmp     x1,a
+        jle     <nr_first
+        move    r2,r0
+nr_first
+        rts
 ; Two surfaces that are not of one object: a, x0 = whose r0 and r2 are.
 nr_apart
         jset    #B_SINGLE,x0,nr_other_single
@@ -1229,7 +1278,7 @@ nr_mixed                                ; r4 is no mesh, r6 is one
         move    #>$800100,x0
         cmp     x0,b    x:(r6),a
         jle     <nr_mesh                ; behind everything
-        move    #>$010000,x0
+        move    #<$01,x0
         add     x0,a    x:(r4),x0
         cmp     x0,a    #SF_KEY,n4
         jeq     <nr_own
@@ -1278,7 +1327,7 @@ nr_own  move    #SF_KEY,n6              ; of the same object: as they were made
 question
         move    r0,r4
         jsr     <qu_word
-        move    #>$800000,x0
+        move    #<$80,x0
         or      x0,a
         jclr    #1,x:<<M_HSR,*
         movep   a1,x:<<M_HTX
@@ -1297,7 +1346,7 @@ qu_word move    #SF_FACE,n4
         move    x:<c_80,y0
         move    y:(r4+n4),r6
         move    #SF_NAME,n4
-        move    #>$7f0000,x0
+        move    #<$7f,x0
         move    y:(r6),b
         and     x0,b    y:(r4+n4),x0
         mpy     x0,y0,a b1,x1
@@ -1410,7 +1459,7 @@ rw_there
         move    x:(r6+n6),x1
         move    l:<dither,a
         do      x:<run_n,rw_end
-        add     b,a     #>16,x0
+        add     b,a     x:<c_10,x0
         move    a0,x:<sw_err
         move    a1,a
         cmp     x0,a
@@ -1445,7 +1494,7 @@ run_edge
 
 ; A second face of a surface, or two more: r1 is not open yet, b = the other one.
 ev_more move    y0,x:(r1)
-        tst     b       #>2,a
+        tst     b       y:<c_2,a
         jeq     <em_count
         move    b1,r2
         move    r1,x1
@@ -1754,13 +1803,16 @@ scan_all
         movep   a1,x:<<M_HTX
         jset    #23,x0,main
         bclr    #0,x:<<M_HCR
+        move    x:band_0,a              ; the next parts may not have all meshes
+        tst     a
+        jne     <sc_kept
         move    x:gap,x0
         move    x0,x:kept_gap
         move    x:<smooth,x0
         move    x0,x:kept_smooth
         move    x:<level,x0
         move    x0,x:kept_level
-        move    r7,x:q_in
+sc_kept move    r7,x:q_in
         move    #-1,m7
         jmp     <scan
 scanned move    x:q_in,r7
@@ -1808,6 +1860,18 @@ ping    ARGS_END
         jclr    #1,x:<<M_HSR,*
         movep   a1,x:<<M_HTX
         jmp     <main
+; As `roomy` with SOUND, but there is no second region: from then on all goes into the last words before the meshes.
+; Nobody sees that picture.  Changes a, x0
+roomy   move    x:<arena,a
+        move    x:<c_10,x0
+        add     x0,a    x:arena_end,x0
+        cmp     x0,a
+        jle     <ro_done
+        tfr     x0,a    x:<c_10,x0
+        sub     x0,a
+        move    a1,x:<arena
+        jmp     <rc_full
+ro_done rts
         ENDIF
 
 ; ================================================================= a picture
@@ -1932,16 +1996,18 @@ a_mesh  jsr     <get
         jsr     <get
         move    a1,x:<m_flags
         ARGS_END
+        jset    #M_STATE,x:<m_flags,me_state
+me_stated
         move    x:surface_n,a           ; [D4030] from 1 on
         move    #>$7e,x0
         cmp     x0,a    x:mesh_now,r3
-        jge     <main
+        jge     <me_limit
         move    (r3)+
         move    y:(r3)-,x0
         move    x:used,a
         add     x0,a    #>$c000,x1
         cmp     x1,a    a1,x:size_now
-        jgt     <main
+        jgt     <me_limit
         move    #8,m5
         jsr     <box
         jeq     <me_out
@@ -2047,7 +2113,7 @@ ms_front
 ms_sides
         move    x0,x:<lamp_now
         move    y:(r2)+,r6              ; its corners
-        move    #>2,x0
+        move    y:<c_2,x0
         move    y:(r2),a
         cmp     x0,a
         jne     <ms_polygon
@@ -2110,12 +2176,14 @@ ms_faces
         nop
         move    y:(r3),x0               ; what is painted on it
         move    x:marks_n,a
-        add     x0,a    #>$80,x1
+        add     x0,a    x:<c_80,x1
         jclr    #M_MARKS,x:<m_flags,me_unmarked
         cmp     x1,a    a1,x1
-        jge     <me_unmarked
+        jge     <me_no_marks
         move    x1,x:marks_n
         jmp     <me_marked
+me_no_marks
+        bset    #22,x:overflow
 me_unmarked
         bclr    #M_MARKS,x:<m_flags
 me_marked
@@ -2196,6 +2264,9 @@ me_full bset    #23,x:overflow
         ENDIF
 me_out  move    #-1,m5
         jmp     <main
+me_limit                                ; there are as many as DOS draws
+        bset    #22,x:overflow
+        jmp     <main
 
 ; DOS: 0x5A2A8, 0x5A458, 0x5A608, 0x5A7F4, 0x1D61B; record: flight.md#box
 ; r3 = mesh: whether its box can be in the view; crosses, near.  Z: it cannot.
@@ -2271,7 +2342,7 @@ bs_right
         tfr     x1,a
         cmp     x0,a
         jle     <bx_out
-bx_in   move    #>1,a
+bx_in   move    x:<c_1,a
         tst     a
         rts
 bx_out  clr     a
@@ -2364,7 +2435,7 @@ fc_front
         move    x0,x:(r0)
         clr     a       x:<face_now,r2
         move    a1,x:<tr_second
-        move    #>2,x0
+        move    y:<c_2,x0
         move    x:<corners,a
         cmp     x0,a
         jeq     <fc_line
@@ -2542,6 +2613,7 @@ clip
         IF      SOUND
         jsr     cl_room
         ELSE
+        jsr     <roomy
         move    x:<arena,r3
         jsr     clip_place
         ENDIF
@@ -2560,7 +2632,7 @@ clip
         move    a1,x1                   ; what the light changes
         move    x0,b                    ; the way * 128 is a number with a sign here
         jclr    #22,x0,cl_first_half
-        move    #>$800000,y1
+        move    #<$80,y1
         or      y1,b
 cl_first_half
         move    x:<c_high,y1
@@ -2618,7 +2690,7 @@ cl_positive
         nop
         nop
 cl_dot
-        asl     b       #>$ff,x0
+        asl     b       x:<c_ff,x0
         add     b,a     #0,x1
         jset    #0,a2,cl_minus          ; what 32 bits have of that
         move    x1,a2
@@ -2658,7 +2730,7 @@ ends    move    (r0)+
         move    r1,r0
         move    x0,r1
 ed_there
-        move    #>1,a
+        move    x:<c_1,a
         tst     a
         rts
 ed_first
@@ -2680,7 +2752,7 @@ segment move    x:(r6),r0
         jeq     <ed_none
 sg_whole
         move    #E_ENDS,n4
-        move    #>1,a
+        move    x:<c_1,a
         tst     a       r0,x:(r4+n4)
         move    r1,y:(r4+n4)
         rts
@@ -2715,16 +2787,16 @@ is_whole
         move    y:(r0+n0),x0
         move    x:(r0+n0),x1
         move    x:(r1+n1),b
-        sub     x1,b    #>1,y0
+        sub     x1,b    x:<c_1,y0
         jpl     <is_right
-        neg     b       #>-1,y0
+        neg     b       y:<c_m1,y0
 is_right
         move    y0,x:(r4)
         move    b1,y:(r4)+
         move    y:(r1+n1),a
-        sub     x0,a    #>1,y0
+        sub     x0,a    x:<c_1,y0
         jpl     <is_down
-        neg     a       #>-1,y0
+        neg     a       y:<c_m1,y0
 is_down move    y0,x:(r4)
         move    a1,y:(r4)-
         tst     a       (r4)-
@@ -2754,11 +2826,11 @@ is_not_left
         jlt     <is_here
         cmp     y0,b
         jge     <is_beyond
-is_here move    #>8,x0
+is_here move    y:<c_8,x0
         move    x0,x:(r4)
         bset    #0,x:<in_it
         jmp     <is_next
-is_left move    #>2,x0
+is_left move    y:<c_2,x0
         move    x0,x:(r4)
 is_left_again
         move    x:<left_of,a
@@ -2768,7 +2840,7 @@ is_left_again
         jeq     <is_no
         jmp     <is_next
 is_beyond
-        move    #>1,x0
+        move    x:<c_1,x0
         move    x0,x:(r4)
 is_beyond_again
         bset    #0,x:<in_it
@@ -2787,7 +2859,7 @@ is_over move    #>4,x0
         move    a1,x:<beyond
         jmp     <is_next
 is_behind
-        move    #>128,x0
+        move    x:<c_80,x0
         move    x0,x:(r4)
         bset    #0,x:<in_it
         move    #V_PLACE,n0
@@ -2832,7 +2904,7 @@ is_nothing                              ; if it reaches behind the eye it is loo
         move    x:(r6)+,r0
         nop
         move    x:(r0+n0),a
-        tst     a       #>1,x0
+        tst     a       x:<c_1,x0
         tmi     x0,b
 is_ends tst     b
         rts
@@ -2851,7 +2923,7 @@ light   move    x:<face_now,r2
         and     x1,a    a1,y1
         move    a1,n0
         move    y:(r2),b                ; its flags, its number
-        move    #>$7f0000,x0
+        move    #<$7f,x0
         and     x0,b    b1,x:<flags_now
         move    b1,y:face_bits
         move    y1,a
@@ -2865,7 +2937,7 @@ light   move    x:<face_now,r2
         move    a1,n0
         move    #CHOSEN,r0
         move    x0,a
-        move    #>$80,x0
+        move    x:<c_80,x0
         and     x0,a    x:(r0+n0),x1
         or      x1,a
         move    a1,a
@@ -2901,7 +2973,7 @@ lt_bright
         jsr     <in_ramp
 
 ; a byte of RAW: the colour that it is
-colour  move    #>$40,x0
+colour  move    y:<c_40,x0
         cmp     x0,a    a1,x0
         jge     <co_flat
         move    #>9,y0
@@ -2917,7 +2989,7 @@ co_flat asl     a       #>COLOUR_FLAT+CODES,x0
         rts
 ; a = ramp a's byte in the light `level`
 in_ramp move    a1,x0
-        move    #>8,y0
+        move    y:<c_8,y0
         mpy     x0,y0,a #>RAW0-1,x0
         move    a0,a
         add     x0,a    x:<level,x0
@@ -3003,7 +3075,7 @@ bl_distance                             ; DOS: 0x15AF0: the longest and a quarte
         move    b1,b
         add     b,a     y:(r5),x1
         move    x1,y:la_power
-        move    #>$000040,y0
+        move    y:<c_40,y0
         mpy     x1,y0,b a1,y:la_d
         move    b0,b
         cmp     b,a     a1,x1
@@ -3021,7 +3093,7 @@ bl_distance                             ; DOS: 0x15AF0: the longest and a quarte
         move    a1,x0
         jsr     <quotient
         move    a0,x0
-        move    #>$000040,y0
+        move    y:<c_40,y0
         mpy     x0,y0,a (r5)-           ; 1.15 * 128
         move    a0,a
         move    y:(r5)+,b
@@ -3045,7 +3117,7 @@ bl_axes
         jsr     <hold
         move    a1,x0
         move    x:<c_15,y0
-        mpy     x0,y0,a #>$008000,x0    ; as a whole number
+        mpy     x0,y0,a x:<c_15,x0    ; as a whole number
         move    a1,a
         add     x0,a    y:la_power,y0
         jle     <bl_next
@@ -3063,7 +3135,7 @@ bl_axes
         add     x0,a    y1,x0
         jeq     <bl_brightest
         move    a1,y:la_sum
-        abs     a       #>$010000,y1
+        abs     a       #<$01,y1
         move    a1,x1
         mpy     x1,y1,b
         mpy     x0,y0,a
@@ -3635,7 +3707,7 @@ tc_long move    x0,x:<tr_x
         move    x:<c_15,y0
         mpy     x0,y0,a
         move    a0,y:tr_part
-        move    #>2,x0
+        move    y:<c_2,x0
         move    x0,x:<tr_steep
         rts
 
@@ -3671,7 +3743,7 @@ tt_entered
         mpy     x1,y0,a
         clr     b
         move    x0,b0
-        cmp     a,b     #>$010000,y0
+        cmp     a,b     #<$01,y0
         jge     <tt_wide
         jsr     <quotient               ; columns a line, 16.16
         move    a0,x0
@@ -3683,7 +3755,7 @@ tt_wide move    x:<c_1,y0
         mpy     x1,y1,a x0,b
         asr     a
         move    a0,x0
-        sub     x0,b    #>$010000,y0
+        sub     x0,b    #<$01,y0
         move    b1,x0                   ; what is left
         jsr     <quotient
         move    x:<tr_n,x1
@@ -3692,7 +3764,7 @@ tt_wide move    x:<c_1,y0
         move    b0,b
 tt_product                              ; b + tr_n lines of x0 / 65536
         move    x:<tr_n,x1
-        clr     a       #>$010000,y1
+        clr     a       #<$01,y1
         move    y1,a0
         mac     x0,x1,a
         rep     #7
@@ -3713,7 +3785,7 @@ tt_steep
         asr     a
         move    a0,y0
         tfr     x0,a
-        sub     y0,a    #>$010000,y0
+        sub     y0,a    #<$01,y0
         move    a1,x0
         jsr     <quotient
         move    a0,x0
@@ -3733,7 +3805,7 @@ tt_steep
         sub     y1,b    x:<c_80,y0
         mpy     x1,y0,a
         move    a0,y0                   ; 0.16 as 0.24
-        move    #>$000040,y1
+        move    y:<c_40,y1
         mpy     x1,y1,a
         move    a0,y1
         mpy     x0,y1,a
@@ -3790,7 +3862,7 @@ record  move    x:<arena,r3
         clr     a
         move    a1,y:(r3)
         move    x:<arena,r3
-        move    #>1,a
+        move    x:<c_1,a
         tst     a
         rts
         IF      SOUND
@@ -3907,7 +3979,7 @@ ou_below
         jlt     <ou_in
         cmp     x0,b
         jge     <ou_out
-ou_in   move    #>1,a
+ou_in   move    x:<c_1,a
         tst     a
         rts
 
@@ -3945,9 +4017,9 @@ th_not_above
         tfr     x0,b
         cmp     x1,b
         jge     <th_done
-th_tall sub     x0,a    #>1,y0
+th_tall sub     x0,a    x:<c_1,y0
         jpl     <th_down
-        neg     a       #>-1,y0
+        neg     a       y:<c_m1,y0
 th_down move    a1,x:<tr_high
         move    y0,x:<tr_down
         move    x:(r2+n2),a
@@ -3970,9 +4042,9 @@ th_not_left
 th_broad
         move    x:<c_1,b
         move    b1,x:th_in
-        sub     x0,a    #>1,y0
+        sub     x0,a    x:<c_1,y0
         jpl     <th_right
-        neg     a       #>-1,y0
+        neg     a       y:<c_m1,y0
 th_right
         move    y0,x:<tr_right
         jsr     th_fit
@@ -4306,9 +4378,7 @@ sk_done move    y:st_at,r6
 ; A surface that is no mesh: x1 = whose, r0 = where in the world, b = its place in
 ; the order or 0, si_colour.  Keeps r6.
 new_single
-        IF      SOUND
-        jsr     roomy
-        ENDIF
+        jsr     roomy                   ; they take it without a question
         move    x:<arena,r1
         bset    #B_SINGLE,x1
         clr     a       r1,x:tr_surface
@@ -4509,7 +4579,7 @@ mg_target
         jsr     <in_ramp
 mg_darker
         move    y:cl_y,x0
-        move    #>$020000,y0            ; / 64
+        move    #<$02,y0            ; / 64
         mpy     x0,y0,b
         move    b1,x0
         sub     x0,a    x:<c_ff,x0
@@ -4569,7 +4639,7 @@ mg_shaped
 ; their places in the picture, or in the view if it is a line or the ship is near.
 ; Leaves mk_at behind them.
 mark_place
-        move    #>2,x0
+        move    y:<c_2,x0
         cmp     x0,a    x:near,b
         jeq     mp_in_space
         tst     b
@@ -4904,9 +4974,9 @@ fp_falls
         move    a1,x:<tr_high
         move    x:(r0+n0),x0
         move    x:(r1+n1),a
-        sub     x0,a    #>1,y0
+        sub     x0,a    x:<c_1,y0
         jpl     fp_right_on
-        neg     a       #>-1,y0
+        neg     a       y:<c_m1,y0
 fp_right_on
         move    a1,x:<tr_wide
         move    y0,x:<tr_right
@@ -5001,8 +5071,8 @@ fa_above
         move    l:<tr_long,y
         jclr    #0,x:<tr_steep,fa_across
         move    y1,b
-        move    #>$000100,x0
-        cmp     x0,b    #>$ff0000,x0
+        move    x:<c_100,x0
+        cmp     x0,b    #<$ff,x0
         jlt     fa_lines
         move    y0,b                    ; whole lines if there are 65536 or more
         and     x0,b
@@ -5089,7 +5159,7 @@ st_axis
         move    #st_origin,r5
         move    #CELLS,r1
         do      #3,st_cells
-        move    #>$000100,y0            ; (i A + j B + k C) / 128 for -2 to 2
+        move    x:<c_100,y0            ; (i A + j B + k C) / 128 for -2 to 2
         move    y:(r4)+n4,x0
         move    y:(r4)+n4,x1
         move    y:(r4)-n4,y1
@@ -5127,7 +5197,7 @@ st_i
         move    (r1)+
 st_cells
         move    #STARS_OUT,r4
-        move    #>$200000,y0
+        move    #<$20,y0
         move    #FARS+48,r6
         move    #FARS,r0
         jsr     st_plane
@@ -5208,7 +5278,7 @@ st_plane
         jle     st_dim
 st_most tfr     x0,b
 st_dim  move    b1,x0
-        move    #>$080000,x1
+        move    #<$08,x1
         mpy     x0,x1,b #>$003000,x0
         and     x0,b    x:<st_x,x0
         or      x0,b    a0,x0
@@ -5266,13 +5336,26 @@ tell    ARGS_END
         movep   x:(r0)+,x:<<M_HTX
         nop
 te_told jmp     main
+
+; What DOS carries on from mesh to mesh, as it is before this one.  The picture's first part has all
+; meshes and keeps it; the others take it from there, and so the 68030 can leave out what is not on
+; their lines.  Target artefact.
+me_state
+        move    x:<m_flags,r0
+        move    x:gap,x1
+        move    x:<level,x0
+        jset    #M_LATER,x:<m_flags,me_later
+        move    x,l:(r0)+
+        move    x:<tr_step,x0
+        move    x0,x:(r0)
+        jmp     <me_stated
         IF      SOUND
 ; Target artefact: a line's pairs of the outline, y0 = its entry in OUT_ROWS, as `so_find` and what follows it
 ; read them: to VERTICES, which nobody needs now.  Keeps y1, a is `from` again.
         org     p:PACKED
 so_packed
         move    y0,r2
-        move    #>$000080,x0
+        move    x:<c_80,x0
         mpy     x0,y0,b #>$00007f,x1
         and     x1,b    #>VERTICES,r3
         move    #>$000fff,x1
@@ -5343,7 +5426,7 @@ cl_room jsr     roomy
         move    x:<arena,r3
         jmp     clip_place
 roomy   move    x:<arena,a
-        move    #>16,x0
+        move    x:<c_10,x0
         add     x0,a    x:arena_end,x0
         cmp     x0,a
         jle     ro_done
@@ -5388,7 +5471,7 @@ clip_place
         clr     a       #V_PLACE,n3
         move    x:(r0)-,x0
         move    x:(r1)-,b
-        sub     x0,a    #>$010000,y0    ; lines up to the plane
+        sub     x0,a    #<$01,y0    ; lines up to the plane
         sub     x0,b
 cl_shift
         cmp     y0,a
@@ -5403,7 +5486,7 @@ cl_small
         jsr     <quotient               ; of the way, 0.16; the whole way is 0
         move    a0,a
         move    #>$00ffff,x0
-        and     x0,a    #>$000040,y0
+        and     x0,a    y:<c_40,y0
         cmp     x0,a    a1,x1
         mpy     x1,y0,b #>$7fffff,x0    ; the most is the whole way
         move    b0,b
@@ -5477,7 +5560,7 @@ wy_half asr     b
         add     y,b
         move    a0,x:<tr_wide
         move    b0,b
-        tst     b       #>1,x0
+        tst     b       x:<c_1,x0
         teq     x0,b
         move    b1,x:<tr_high
         rts
@@ -5494,20 +5577,20 @@ deltas  move    r0,r3
         jsr     full
         move    l:<half1,x
         sub     x,b     l:<half0,x
-        sub     x,a     #>1,x0
+        sub     x,a     x:<c_1,x0
         jpl     wy_right
-        neg     a       #>-1,x0
+        neg     a       y:<c_m1,x0
 wy_right
         move    x0,x:<tr_right
-        tst     b       #>1,x0
+        tst     b       x:<c_1,x0
         jpl     wy_down
-        neg     b       #>-1,x0
+        neg     b       y:<c_m1,x0
 wy_down move    x0,x:<tr_down
         rts
 ; a, b = twice where vertex r3 is, as whole numbers of 48 bits
 full    move    r3,a
         move    #>ARENA,x0
-        cmp     x0,a    #>1,y0
+        cmp     x0,a    x:<c_1,y0
         jlt     fu_place
         move    #V_NORMAL,n3
         move    #>1<<SHIFT,y1
@@ -5552,6 +5635,13 @@ tf_halve
         move    b1,x:<tr_high
 tf_ok   move    a1,x:<tr_wide
         rts
+me_later
+        move    l:(r0)+,x
+        move    x1,x:gap
+        move    x0,x:<level
+        move    x:(r0),x0
+        move    x0,x:<tr_step
+        jmp     <me_stated
 
 
         end

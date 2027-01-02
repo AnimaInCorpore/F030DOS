@@ -11,6 +11,7 @@ FL_OUTLINE_MOST equ     4096
         endc
 FL_FORM_MOST    equ     FD_SLOT*8+16384 ; a mesh, before it is found to be too large
 FL_FORMS_SIZE   equ     262144
+UNPACKED_SIZE   equ     163840                  ; all the pictures of all the recordings are 256,761 bytes, those of one 71,865 at most
 
         data
         even
@@ -42,15 +43,20 @@ fl_ramps_sent   ds.b    1280
 fl_outline_was  ds.b    FL_OUTLINE_MOST
 fl_rows         ds.l    HEIGHT
 fl_half         ds.l    LINE_LONGS*HEIGHT       ; groups that the cockpit covers in part
+fl_groups       ds.l    LINE_LONGS*HEIGHT       ; groups where flat pictures have any pixels
+fl_solid        ds.l    4*256                   ; the eight planes of a group of one colour
 fl_star_places  ds.l    STAR_PLACES
 fl_stars        ds.l    1+STARS_MOST
 fl_order        ds.l    SPRITES_MOST
-fl_points       ds.b    ACROSS_MOST
+fl_points       ds.b    ACROSS_MOST             ; a line of a picture that is larger than fl_unpacked_space
+                cnop    0,4
+fl_falls_on     ds.w    ACROSS_MOST
+fl_unpacked_at  ds.l    2*UNPACKED_MOST         ; its runs, where it is
+fl_unpacked_space ds.b  UNPACKED_SIZE
+fl_pairs        ds.w    64*256                  ; the colours of two pixels
 fl_open         ds.b    LINE_MASK*HEIGHT        ; a bit for each pixel: the cockpit is not before it,
 fl_taken        ds.b    LINE_MASK*HEIGHT        ; the DSP has painted it,
 fl_cover        ds.b    LINE_MASK*HEIGHT        ; a flat picture is there
-fl_groups       ds.l    LINE_LONGS*HEIGHT       ; and a bit for each group of a line that has any
-fl_right_groups ds.l    1
 fl_flat         ds.l    8
 fl_back         ds.b    WIDTH*HEIGHT            ; the flat pictures' pixels
                 ds.l    1

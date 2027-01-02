@@ -401,7 +401,7 @@ dos_read:
 .done   moveq   #0,d0
 .out    rts
 
-; d0 bytes from a0 to those below a4, which goes down.  Changes d0-d2/a0
+; d0 bytes from a0 to those below a4, which goes down.  Changes d0-d2/d6/a0
 mirror_in:
         move.w  a4,d1
         lsr.w   #1,d1
@@ -409,6 +409,23 @@ mirror_in:
         move.b  (a0)+,-(a4)
         subq.l  #1,d0
 .even   move.w  d0,d2
+        lsr.w   #5,d2
+        bra     .in32
+.more   rept    4                       ; one is written while the next one is turned
+        move.l  (a0)+,d1
+        ror.w   #8,d1
+        swap    d1
+        ror.w   #8,d1
+        move.l  (a0)+,d6
+        move.l  d1,-(a4)
+        ror.w   #8,d6
+        swap    d6
+        ror.w   #8,d6
+        move.l  d6,-(a4)
+        endr
+.in32   dbra    d2,.more
+        moveq   #31,d2
+        and.w   d0,d2
         lsr.w   #2,d2
         bra     .in
 .long   move.l  (a0)+,d1
@@ -847,6 +864,69 @@ rt_int31:
         move.w  #0,ccr
         rts
 
+; the mouse's keys, as the program gets them: d7.w
+mouse_asked:
+        move.w  sr,-(a7)
+        or.w    #$700,sr
+        move.w  ticks+2,d7
+        sub.w   mouse_when,d7
+        cmp.w   #250,d7                 ; a click of the last second counts, one into a fade does not
+        bhi.s   .old
+        move.w  mouse_seen,d7
+        or.w    mouse_keys,d7
+        bra.s   .got
+.old    move.w  mouse_keys,d7
+.got    clr.w   mouse_seen
+        move.w  (a7)+,sr
+        rts
+; DOS: 0x8F2A4(eax, edx = where x and y go, ebx = where the keys are added): the pointer by the mouse's steps, within
+; the rectangle at [0xFB91C], top left bottom right.  The films ask for it some twenty times a picture; the original
+; goes through four functions and two calls of int386x.  Changes d0-d1/d3
+; record: analysis/translation.md#by-hand
+F_8f2a4:
+        move.l  a5,a0
+        sub.l   d0,a0
+        move.l  a5,a1
+        sub.l   d3,a1
+        move.l  a5,a2
+        sub.l   d1,a2
+        bsr     mouse_asked
+        move.w  sr,d3
+        or.w    #$700,sr
+        move.w  mouse_x,d0
+        move.w  mouse_y,d1
+        clr.w   mouse_x
+        clr.w   mouse_y
+        move.w  d3,sr
+        add.w   PC-1-$d2be6,d0
+        add.w   PC-1-$d2be8,d1
+        cmp.w   PC-1-$fb91e,d0
+        bge.s   .left
+        move.w  PC-1-$fb91e,d0
+.left   cmp.w   PC-1-$fb922,d0
+        ble.s   .right
+        move.w  PC-1-$fb922,d0
+.right  cmp.w   PC-1-$fb91c,d1
+        bge.s   .top
+        move.w  PC-1-$fb91c,d1
+.top    cmp.w   PC-1-$fb920,d1
+        ble.s   .bottom
+        move.w  PC-1-$fb920,d1
+.bottom move.w  d0,PC-1-$d2be6
+        move.w  d1,PC-1-$d2be8
+        move.w  d0,-2(a0)
+        move.w  d1,-2(a1)
+        or.w    d7,-2(a2)
+        tst.w   d7
+        beq.s   .none
+        move.w  d0,PC-1-$d2bea          ; where it was clicked
+        move.w  d1,PC-1-$d2bec
+        or.w    d7,PC-1-$d2bfa          ; any key, since somebody looked
+        move.w  d7,d0
+        rts
+.none   or.w    #1,PC-1-$d2bfc          ; and none
+        moveq   #0,d0
+        rts
 ; DOS: 0xB6D94, int386x(esi = number, edi = &in, edx = &out, ebx = &segments).  The structures are
 ; eax ebx ecx edx esi edi and the carry, in longs.  Only what the program asks for.
 F_b6d94:
@@ -892,17 +972,8 @@ F_b6d94:
         clr.w   mouse_x
         clr.w   mouse_y
         bra     .done
-.where  move.w  sr,d1
-        or.w    #$700,sr
-        move.w  mouse_keys,d2
-        move.w  ticks+2,d4
-        sub.w   mouse_when,d4
-        cmp.w   #250,d4                 ; a click of the last second counts, one into a fade does not
-        bhi     .old
-        or.w    mouse_seen,d2
-.old    clr.w   mouse_seen
-        move.w  d1,sr
-        move.w  d2,-6(a1)
+.where  bsr     mouse_asked
+        move.w  d7,-6(a1)
         move.w  #320,-10(a1)            ; the middle: the driver counts to 639 in 320 x 200 also
         move.w  #100,-14(a1)
         bra     .done

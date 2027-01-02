@@ -81,6 +81,10 @@ files, 3,746 pictures:
 Quirk: the original compares half a mask with `0x0B` where `0xB0` was meant; kept. Offsets reach at most 20 lines up or down and never over the edge; a
 tile of 16 × 8 pixels has at most 143 bytes. No other actor than a [line](#lines) ever lies over a stream.
 
+Of the 1,000 blocks of a picture 514 are runs, 420 the same, 34 moved and 31 masked (means over all files); the 5,010 runs are mostly 1 to 7 pixels long. So what counts is the work between two
+runs. In the translated game `0x89600` is written by hand for that: `F_89600`, `translate/rt/falcon/draw.s`, 148 cycles a run instead of 650 ([Speed](../translation.md#films-and-rooms)); difference: none, 1,000 random pictures
+beside the original (`leaf.py streams`).
+
 ## A highlight
 
 `0x64C10` draws a picture whose pixels are what lies under them plus a number: in 130 the actor with flag 15 makes what is behind it lighter by `0x70`.

@@ -271,7 +271,7 @@ export class Scene {
       this.load(COMMAND.l, at, X.flatMap((x, i) => [x, Y[i]]));
     }
     if (u8(m) === 0x41) { this.send(COMMAND.strokes, at); }
-    else { this.send(COMMAND.mesh, at, name, (s.marks ? 1 : 0) | (s.target ? 2 : 0)); }
+    else { this.send(COMMAND.mesh, at, name, ((s.marks ? 1 : 0) | (s.target ? 2 : 0)) << 16); }
   }
   flat(object, x, y, z, top, rows) {
     this.later.push(() => {

@@ -21,6 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import falcon
+
 HERE = Path(__file__).resolve().parent
 NOTHING = 0xF0                          # view.s
 BIG = int(os.environ.get("BIG", "0"))
@@ -167,7 +169,7 @@ def taken(mission, seed):
 
 
 NAME = WHAT + ("big" if BIG else "" if WHAT else "picture")
-TOP_AT = 0xB90000                               # TOP in this machine; the crash report's a5
+TOP_AT = falcon.TOP_AT
 
 
 def chunky(page):

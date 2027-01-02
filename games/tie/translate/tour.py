@@ -5,6 +5,9 @@
 
 Two comparisons for each picture.  "shown": what Hatari shows against the VGA memory and the
 colours the program has at that moment; both come from one run, so every pixel has to agree.
+Hatari shows the last whole frame, though, and the program may have begun the next picture since: then
+the display's own memory, taken together with the VGA's, has to agree ("a moment before"), but for
+the one group of 16 pixels that may be on its way just then.
 "differs": the program's picture against the reference PC's after the same steps; the two clocks
 are not the same, so what moves by itself may differ.
 build/tour/NAME.png has the pictures side by side: Falcon, PC, difference.
@@ -287,6 +290,12 @@ def falcon_colours(raw):
     return [(raw[k], raw[k + 1], raw[k + 3]) for k in range(0, 1024, 4)]
 
 
+def planes(raw, n):
+    """The Falcon's eight planes as bytes"""
+    w = np.unpackbits(np.frombuffer(raw, np.uint8).reshape(n // 16, 8, 2), axis=2)
+    return np.packbits(w[:, ::-1].transpose(0, 2, 1), axis=2).ravel()
+
+
 def compare(name, d, pc, s):
     rows, bad = [], 0
     for k in sorted(s.dumps):
@@ -305,8 +314,12 @@ def compare(name, d, pc, s):
         view = mem == NOTHING                                                   # flight.s has it on the display alone
         if view.sum() < w * y // 10:
             view[:] = False
-        shown = (off(got, want, 4) & ~view).sum()
-        line = f"  {name} {k}: {w} x {y}, shown {shown}" + (f", the view has {view.sum()} pixels" if view.any() else "")
+        shown, moment = (off(got, want, 4) & ~view).sum(), ""
+        if shown and not view.any():
+            now = np.argwhere(planes((d / f"{k:03d}.scr").read_bytes()[:w * y], w * y).reshape(y, w) != mem)
+            shown = len({(a, b // 16) for a, b in now}) > 1
+            moment = f", a moment before; now {len(now)}"
+        line = f"  {name} {k}: {w} x {y}, shown {(off(got, want, 4) & ~view).sum()}{moment}" + (f", the view has {view.sum()} pixels" if view.any() else "")
         ref, dif = Image.new("RGB", (w, y)), Image.new("RGB", (w, y))
         if k in pc and pc[k][:2] != (w, y):
             line += ", another resolution on the PC"

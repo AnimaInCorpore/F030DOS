@@ -4,9 +4,11 @@
 ;
 ; What a picture consists of goes into a list as flight.s finds it, and at once to the
 ; DSP, which turns, lights and clips it while the 68030 looks for more.  If the DSP's
-; memory is not enough for a picture it is made in parts from the same list.  The
-; DSP gives groups of sixteen pixels as eight words for the planes and a mask of what
-; is a mesh's or a line's; behind those are the flat pictures (sprites.s) and stars.
+; memory is not enough for a picture it is made in parts from the same list; from the
+; second part on a mesh is left out that has no line in it.  The DSP gives groups of
+; sixteen pixels as eight words for the planes and a mask of what is a mesh's or a
+; line's, and one word for groups of one colour; behind those are the flat pictures
+; (sprites.s) and stars.
 ; a5, a6 and the FL_ names as in flight.s.
 ;
 ; Target artefact but for the records that are named.
@@ -59,9 +61,11 @@ FD_SECOND       equ     0
 FD_WINDOW       equ     5               ; X: its size
 FD_MIDDLE       equ     $43             ; X: its middle, the pixels' aspect * -128
 FD_GAP          equ     $46             ; X: what the last picture has left
+FD_OVERFLOW     equ     $52             ; X: bit 23: the picture has to be made again
 FD_FLAT         equ     $800000         ; a colour that is no ramp
 
 FD_SLOT         equ     900             ; the largest mesh
+FD_MANY         equ     900             ; so much for them if the picture fits beside it, though without FD_SPARE
 FD_POINTS_MOST  equ     84              ; of a mesh
 FD_EDGES_MOST   equ     113
 QUEUE_HALF      equ     480             ; words on the way before it has to say how far it is
@@ -71,7 +75,7 @@ FL_BLOCKS_MOST  equ     240             ; and in the DSP
 FL_NAMES_MOST   equ     1024
 
 ; What stands in the list: a positive number: so many longs, sent as they are; or
-FE_MESH         equ     -1              ; the original's mesh, its number, its flags
+FE_MESH         equ     -1              ; the original's mesh, its number, its flags << 16, FL_EXTENT
 FE_FLAT         equ     -2              ; the entry's length, then as FC_FLAT without its number
 
 ; --------------------------------------------------------------- words to the DSP
@@ -761,16 +765,20 @@ fl_mesh:
         and.b   #$fc,d0
         cmp.b   #$80,d0
         bne     .none
-.is     cmp.b   #$42,d3                 ; lines have no box
+.is     move.l  #$80007fff,FL_EXTENT(a6)
+        cmp.b   #$42,d3                 ; lines have no box
         blo.s   .in_view
         bsr     fl_find
         tst.w   d0
         beq     .none
         tst.w   KP_BLOCK(a3)
-        bne.s   .in_view
+        bne.s   .known
         bsr     fl_box_seen
         tst.w   d0
         beq     .none
+.known  cmp.w   #1,FL_PARTS(a6)
+        beq.s   .in_view
+        bsr     fl_extent
 .in_view
         cmp.l   #fl_list_most,FL_LIST_AT(a6)
         bhs     .full
@@ -814,8 +822,9 @@ fl_mesh:
         move.l  a2,(a0)+
         ext.l   d1
         move.l  d1,(a0)+
-        ext.l   d3
+        swap    d3
         move.l  d3,(a0)+
+        move.l  FL_EXTENT(a6),(a0)+
         move.l  a0,FL_LIST_AT(a6)
         move.l  a3,a0
         bsr     fl_emit
@@ -979,7 +988,25 @@ fl_emit:
         movem.l d3-d4/a2,-(sp)
         move.l  (a0)+,a2                ; a mesh
         movem.l (a0)+,d3-d4
-        bsr   fl_keep
+        cmp.w   FL_STATES(a6),d3
+        bhs.s   .wanted
+        move.w  d3,d0
+        add.w   d0,d0
+        add.w   FL_STATE_AT(a6),d0
+        tst.w   FL_PART(a6)
+        beq.s   .first
+        tst.b   FL_FEWER_ON(a6)
+        beq.s   .wanted
+        move.w  (a0)+,d1                ; is it on this part's lines?
+        cmp.w   FL_END(a6),d1
+        bge.s   .none
+        move.w  (a0),d1
+        cmp.w   FL_FIRST(a6),d1
+        ble.s   .none
+        bset    #19,d4
+.first  bset    #18,d4
+        move.w  d0,d4
+.wanted bsr     fl_keep
         move.w  d0,d1
         beq.s   .none
         lea     FL_SEND(a6),a0
@@ -1156,6 +1183,10 @@ fl_keep:
         beq     .done
         moveq   #0,d3
         move.w  KP_LENGTH(a3),d3
+        cmp.w   FL_LARGEST(a6),d3
+        bls.s   .not_larger
+        move.w  d3,FL_LARGEST(a6)
+.not_larger
         lea     fl_blocks,a4
         move.w  KP_BLOCK(a3),d1
         beq.s   .new
@@ -1167,6 +1198,8 @@ fl_keep:
         bra     .done
 .new    add.l   d3,FL_LOADS(a6)
 .place  move.w  FL_MOST+2(a6),d7
+        cmp.w   d7,d3
+        bhi     .too_large
 .lap    sf      d5
         move.w  FL_CURSOR(a6),d0
         lea     (a4,d0.w),a0
@@ -1222,6 +1255,18 @@ fl_keep:
 .none_free
         bsr     fl_blocks_forget
         bra     .place
+.too_large                              ; larger than all that the last picture had: once more, with room for any
+        st      FL_TOO_LARGE(a6)
+        lea     fl_again,a0
+        moveq   #FC_LOAD_X,d0
+        moveq   #FD_OVERFLOW,d1
+        moveq   #1,d2
+        bsr     fl_load
+        moveq   #0,d0
+        bra.s   .done
+; what the DSP's answer is like if it had not enough memory
+fl_again:
+        dc.l    $800000
 
 ; a4 = fl_blocks, d1.w = a block: from it to the one before d0.w, or to the last if that is
 ; 0: they are free, and the DSP has not got their meshes.  a1, d1, d2 are used.
@@ -1447,8 +1492,60 @@ fl_box_seen:
         moveq   #0,d0
         rts
 
+; a3 = a mesh as in fl_kept, in the view: FL_EXTENT = the line above all of it, the one
+; below it, from the corners of its box; all lines if it is near.  Target artefact.
+fl_extent:
+        movem.l d3-d6,-(sp)
+        move.l  KP_DATA(a3),a0
+        lea     4*8+2(a0),a0
+        moveq   #16,d2
+        cmp.w   #$5000,FL_SURFACEOF(a6)
+        blo.s   .near
+        moveq   #14,d2
+.near   REACH   FL_MZ,4
+        add.l   FL_P+8(a6),d0
+        cmp.l   #2048,d0                ; what is rounded matters there
+        blt     .done
+        move.l  d0,d3
+        REACH   FL_MZ,0
+        add.l   FL_P+8(a6),d0
+        move.l  d0,d4
+        REACH   FL_MY,0
+        add.l   FL_P+4(a6),d0
+        move.l  d0,d5
+        REACH   FL_MY,4
+        add.l   FL_P+4(a6),d0
+        move.l  d3,d1
+        tst.l   d0
+        bmi.s   .top
+        move.l  d4,d1
+.top    bsr     fl_project_y
+        subq.l  #4,d0
+        cmp.l   #-$8000,d0
+        blt.s   .bottom
+        cmp.l   #$7fff,d0
+        ble.s   .top_is
+        move.w  #$7fff,d0
+.top_is move.w  d0,FL_EXTENT(a6)
+.bottom move.l  d5,d0
+        move.l  d3,d1
+        tst.l   d0
+        bpl.s   .low
+        move.l  d4,d1
+.low    bsr     fl_project_y
+        addq.l  #4,d0
+        cmp.l   #$7fff,d0
+        bgt.s   .done
+        cmp.l   #-$8000,d0
+        bge.s   .low_is
+        move.w  #-$8000,d0
+.low_is move.w  d0,FL_EXTENT+2(a6)
+.done   movem.l (sp)+,d3-d6
+        rts
+
 ; No mesh is known.  The game calls it when it has loaded others.
 fl_forget:
+        bsr     fl_unpacked_forget
         clr.w   FL_KEPT_N(a6)
         move.l  #fl_forms,FL_FORMS_AT(a6)
         lea     fl_kept,a0
@@ -1506,6 +1603,17 @@ flight_open:
         move.l  d1,(a0)+
         move.l  d1,(a0)+
         dbra    d0,.blank
+        lea     fl_solid,a1             ; a colour in all pixels of a group
+        moveq   #0,d0
+.solid  move.w  d0,d1
+        moveq   #8-1,d2
+.plane  lsr.w   #1,d1
+        subx.w  d3,d3
+        move.w  d3,(a1)+
+        dbra    d2,.plane
+        addq.w  #1,d0
+        cmp.w   #256,d0
+        bne.s   .solid
         lea     dosr-$cd200,a0           ; the sine, the arc's tangent and the length
         lea     fl_sines,a1
         move.w  #513-1,d1
@@ -1616,7 +1724,11 @@ flight_open:
 fl_begin:
         bsr     fl_stars_ask
         bsr     fl_ramps
+        move.w  FL_NAME(a6),FL_NAMES_WAS(a6)
         move.w  #1,FL_NAME(a6)
+        move.w  FL_LARGEST(a6),FL_SLOT(a6)
+        clr.w   FL_LARGEST(a6)
+        sf      FL_TOO_LARGE(a6)
         move.l  #fl_list,FL_LIST_AT(a6)
         clr.l   FL_W(a6)
         clr.l   FL_W+4(a6)
@@ -1626,8 +1738,7 @@ fl_begin:
         clr.w   FL_SET_SENT(a6)
         st      FL_NEW(a6)
         clr.w   FL_WAY+WY_KNOWN(a6)
-        move.l  FL_TOP(a6),d1           ; more than one part?
-        sub.l   #FD_ARENA+FD_SLOT-FD_SECOND,d1
+        bsr     fl_room_for             ; more than one part?
         move.l  FL_NEED(a6),d0
         add.l   #64-1,d0
         add.l   d1,d0
@@ -1639,7 +1750,16 @@ fl_begin:
         clr.l   FL_HITS(a6)
         clr.l   FL_LOADS(a6)
         bsr.s   fl_memory
-        bra.s   fl_part
+        bra     fl_part
+
+; d1.l = the most that a part of a picture can have: all but room for the largest mesh.  Target artefact.
+fl_room_for:
+        moveq   #0,d1
+        move.w  FL_SLOT(a6),d1
+        neg.l   d1
+        add.l   FL_TOP(a6),d1
+        sub.l   #FD_ARENA-FD_SECOND,d1
+        rts
 
 ; Room for the meshes: what FL_NEED, or the stars of the next picture, leave of the rest.
 ; Those that stand below it go.
@@ -1652,9 +1772,18 @@ fl_memory:
 .enough move.l  FL_TOP(a6),d0
         sub.l   #FD_ARENA,d0
         sub.l   d1,d0
-        cmp.l   #FD_SLOT,d0
+        moveq   #0,d1
+        move.w  FL_SLOT(a6),d1
+        cmp.w   #1,FL_PARTS(a6)
+        bne.s   .least
+        move.l  FL_TOP(a6),d2
+        sub.l   #FD_ARENA+FD_MANY-FD_SECOND,d2
+        cmp.l   FL_NEED(a6),d2          ; it fits beside more of them
+        blt.s   .least
+        move.w  #FD_MANY,d1
+.least  cmp.l   d1,d0
         bge.s   .some
-        move.l  #FD_SLOT,d0
+        move.l  d1,d0
 .some   move.l  d0,FL_MOST(a6)
         move.l  a4,-(sp)
         lea     fl_blocks,a4
@@ -1675,7 +1804,24 @@ fl_memory:
 
 ; FL_PART of FL_PARTS: its lines, and the DSP begins with it.
 fl_part:
-        moveq   #0,d1
+        tst.w   FL_PART(a6)
+        bne.s   .places
+        sf      FL_FEWER_ON(a6)
+        moveq   #0,d0
+        cmp.w   #1,FL_PARTS(a6)
+        beq.s   .one
+        moveq   #16,d0
+        add.w   FL_NAMES_WAS(a6),d0
+        cmp.w   #192,d0
+        bls.s   .one
+        move.w  #192,d0
+.one    move.w  d0,FL_STATES(a6)
+        add.w   d0,d0
+        neg.w   d0
+        add.w   FL_TOP+2(a6),d0
+        sub.w   FL_MOST+2(a6),d0
+        move.w  d0,FL_STATE_AT(a6)
+.places moveq   #0,d1
         move.w  FL_PARTS(a6),d1
         move.w  FL_PART(a6),d0
         mulu.w  FL_HEIGHT(a6),d0
@@ -1691,8 +1837,8 @@ fl_part:
         lea     FL_SEND(a6),a0
         moveq   #FC_PICTURE,d0
         move.l  d0,(a0)+
-        move.l  FL_TOP(a6),d0
-        sub.l   FL_MOST(a6),d0
+        moveq   #0,d0
+        move.w  FL_STATE_AT(a6),d0
         move.l  d0,(a0)+
         moveq   #0,d0
         move.w  FL_FIRST(a6),d0
@@ -2086,28 +2232,44 @@ fl_scan:
         beq     .dead
         btst    #23,d0
         bne.s   .more
-        add.l   d0,FL_USED(a6)
+        bclr    #22,d0                  ; one of DOS's limits: then every part needs all meshes
+        bne.s   .limit
+        tst.w   FL_PART(a6)
+        bne.s   .limit
+        move.w  FL_NAME(a6),d1
+        cmp.w   FL_STATES(a6),d1
+        bhi.s   .limit
+        st      FL_FEWER_ON(a6)
+.limit  add.l   d0,FL_USED(a6)
         sub.l   #FD_ARENA,FL_USED(a6)
         bsr     fl_lines
         addq.w  #1,FL_PART(a6)
         move.w  FL_PART(a6),d0
         cmp.w   FL_PARTS(a6),d0
         bhs.s   .whole
-        bsr.s   .again                  ; the next part
+        bsr     .again                  ; the next part
         bra.s   .answer
-.more   move.l  FL_NEED(a6),d0          ; it was not enough: all of the memory for the
-        move.l  FL_TOP(a6),d1           ; picture, or more parts
-        sub.l   #FD_ARENA+FD_SLOT-FD_SECOND,d1
+.more   move.w  FL_LARGEST(a6),d0       ; it was not enough.  By now all meshes are known
+        cmp.w   FL_SLOT(a6),d0
+        bls.s   .slot
+        move.w  d0,FL_SLOT(a6)
+.slot   move.l  FL_NEED(a6),d0
+        bsr     fl_room_for
+        tst.b   FL_TOO_LARGE(a6)
+        sf      FL_TOO_LARGE(a6)
+        bne.s   .retry                  ; it was only a mesh that had no room
         cmp.w   #1,FL_PARTS(a6)
         bne.s   .halves
-        sub.l   #64,d1
-        cmp.l   d1,d0
+        move.l  FL_TOP(a6),d2           ; more memory for it, or more parts
+        sub.l   #FD_ARENA+FD_MANY-FD_SECOND+64,d2
+        cmp.l   d2,d0
         bge.s   .halves
-        move.l  d1,FL_NEED(a6)
+        move.l  d2,FL_NEED(a6)
         bra.s   .retry
 .halves addq.w  #1,FL_PARTS(a6)
         add.l   d1,FL_NEED(a6)
 .retry  clr.w   FL_PART(a6)
+        move.w  FL_NAME(a6),FL_NAMES_WAS(a6)
         clr.l   FL_USED(a6)
         bsr     fl_memory
         bsr     fl_parted
@@ -2134,7 +2296,7 @@ fl_scan:
 .special
         cmp.l   #FE_FLAT,d0
         beq.s   .flat
-        lea     3*4(a2),a2
+        lea     4*4(a2),a2
         bra.s   .emit
 .flat   move.l  (a2),d0
         lea     -4(a2,d0.l*4),a2
@@ -2272,95 +2434,128 @@ fl_clear:
         rts
 
 ; The DSP's lines from FL_FIRST to FL_END onto the page; FL_DRAWN is then what they have,
-; `fl_taken` which pixels of a group are the DSP's.
+; `fl_taken` which pixels of a group are the DSP's.  What each line and each group needs is together, in less than the 256
+; bytes of the 68030's cache; what some of them need is behind it.  a1, a5, a4, d6.l = the line in FL_DRAWN, in fl_half
+; and fl_groups, on the page, in `fl_taken`, d7.w = its number, FL_HAS = the groups that it has now.
 fl_lines:
-        movem.l d3-d7/a2-a4,-(sp)
+        movem.l d3-d7/a2-a5,-(sp)
         move.w  FL_FIRST(a6),d7
         move.w  d7,d0
         mulu.w  #WIDTH,d0
         move.l  FL_PAGE(a6),a4
         add.l   d0,a4
-.begin  lea     HOST_STATUS.w,a1
+        move.l  FL_DRAWN(a6),a1
+        lea     (a1,d7.w*LINE_SIZE),a1
+        lea     fl_half,a5
+        lea     (a5,d7.w*LINE_SIZE),a5
+        move.w  d7,d6
+        mulu.w  #LINE_MASK,d6
+        add.l   #fl_taken,d6
         lea     HOST_WORD.w,a2
-.line   moveq   #0,d6                   ; its groups
-        ifeq    LINE_LONGS-2
-        clr.l   fl_right_groups
-        endc
+        clr.l   FL_HAS(a6)
+        clr.l   FL_HAS+4(a6)
 .header moveq   #-1,d1
-.poll   btst    #0,(a1)
+.poll   btst    #0,HOST_STATUS-HOST_WORD(a2)
         dbne    d1,.poll
         beq     .slow
 .there  move.l  HOST_LONG-HOST_WORD(a2),d0
+        bne.s   .stretch
+        move.l  (a1),d0                 ; the line ends: has it anything, or had it?
+        or.l    fl_groups-fl_half(a5),d0
+        or.l    FL_HAS(a6),d0
+        ifeq    LINE_LONGS-2
+        or.l    4(a1),d0
+        or.l    fl_groups-fl_half+4(a5),d0
+        or.l    FL_HAS+4(a6),d0
+        endc
+        bne     .something
+.next   lea     WIDTH(a4),a4
+        addq.l  #LINE_SIZE,a1
+        addq.l  #LINE_SIZE,a5
+        add.l   #LINE_MASK,d6
+        addq.w  #1,d7
+        cmp.w   FL_END(a6),d7
+        blo.s   .header
+.done   movem.l (sp)+,d3-d7/a2-a5
+        rts
+.stretch
         btst    #23,d0
         bne     .question
         moveq   #0,d5
-        move.b  d0,d5                   ; how many
-        beq     .ends
-        lsr.w   #8,d0                   ; from here on
-        and.w   #$ff,d0
-        ifeq    LINE_LONGS-2
-        move.w  d0,d2
-        add.w   d5,d2                   ; to here
-        moveq   #-1,d1
-        lsr.l   d0,d1                   ; nothing if it is 32 or more
-        moveq   #-1,d3
-        lsr.l   d2,d3
-        eor.l   d3,d1
-        or.l    d1,d6
-        lea     fl_half,a5
-        and.l   (a5,d7.w*8),d1
-        sub.w   #32,d2
-        ble.s   .to_left
-        moveq   #-1,d3
-        lsr.l   d2,d3
-        moveq   #-1,d4
-        moveq   #-32,d2
-        add.w   d0,d2
-        bmi.s   .from_left
-        lsr.l   d2,d4
-.from_left
-        eor.l   d3,d4
-        or.l    d4,fl_right_groups
-        and.l   4(a5,d7.w*8),d4
-        or.l    d4,d1
-.to_left
-        tst.l   d1
-        else
-        moveq   #32,d2
-        sub.w   d5,d2
-        moveq   #-1,d1
-        lsl.l   d2,d1
-        lsr.l   d0,d1
-        or.l    d1,d6
-        lea     fl_half,a5
-        and.l   (a5,d7.w*4),d1
-        endc
-        sne     d1                      ; the cockpit covers some of them in part
-        move.w  d7,d2
-        mulu.w  #LINE_MASK,d2
-        lea     fl_taken,a3
-        add.l   d2,a3
+        move.b  d0,d5                   ; so many groups
+        lsr.w   #8,d0                   ; from this one on
+        move.l  d6,a3
         lea     (a3,d0.w*2),a3
-        lsl.w   #4,d0
-        lea     (a4,d0.w),a0
-        tst.b   d1
-        bne.s   .careful
-.group  btst    #0,(a1)                 ; the DSP has the words of a group faster than they
-        beq.s   .group                  ; can be read here
-        move.w  (a2),(a3)+
+        move.w  d0,d1
+        lsl.w   #4,d1
+        lea     (a4,d1.w),a0
+        ifeq    LINE_LONGS-2
+        cmp.w   #32,d5
+        bhi     .long
+        endc
+        bfset   FL_HAS(a6){d0:d5}
+        bftst   (a5){d0:d5}
+        bne     .careful                ; the cockpit covers some of them in part
+.group  btst    #0,HOST_STATUS-HOST_WORD(a2)    ; the DSP has the words of a group faster than
+        beq.s   .group                  ; they can be read here
+        move.w  (a2),d0
+        beq.s   .same
+        move.w  d0,(a3)+
         rept    8
         move.w  (a2),(a0)+
         endr
         subq.w  #1,d5
         bne.s   .group
         bra     .header
+; Groups of one colour, as a macro: the DSP's word says how many and which; the cockpit covers nothing of them.
+FL_SAME macro
+        move.w  (a2),d0
+        sub.w   #FD_CODES,d0
+        move.w  d0,d4
+        lsr.w   #8,d4
+        lsr.w   #2,d4
+        sub.w   d4,d5
+        and.w   #$1fe,d0
+        lsl.w   #3,d0
+        movem.l (fl_solid,d0.w),d0-d3
+.all\@  move.l  d0,(a0)+
+        move.l  d1,(a0)+
+        move.l  d2,(a0)+
+        move.l  d3,(a0)+
+        move.w  #-1,(a3)+
+        subq.w  #1,d4
+        bne.s   .all\@
+        tst.w   d5
+        endm
+.same   FL_SAME
+        bne.s   .group
+        bra     .header
+
+        ifeq    LINE_LONGS-2
+.long   bfset   FL_HAS(a6){d0:32}       ; more than 32: 32 and the rest
+        moveq   #32,d1
+        move.w  d5,d2
+        sub.w   d1,d2
+        add.l   d0,d1
+        bfset   FL_HAS(a6){d1:d2}
+        endc
 .careful
+        btst    #0,HOST_STATUS-HOST_WORD(a2)
+        beq.s   .careful
+        move.w  (a2),d0
+        beq     .same_here
         move.w  (fl_open-fl_taken)(a3),d3
-        move.w  d3,d4
+        move.w  d0,(a3)+
+        cmp.w   #-1,d3
+        bne.s   .part
+        rept    8
+        move.w  (a2),(a0)+
+        endr
+        subq.w  #1,d5
+        bne.s   .careful
+        bra     .header
+.part   move.w  d3,d4
         not.w   d4
-.wait   btst    #0,(a1)
-        beq.s   .wait
-        move.w  (a2),(a3)+
         rept    8
         move.w  (a2),d0
         and.w   d3,d0
@@ -2370,57 +2565,56 @@ fl_lines:
         move.w  d1,(a0)+
         endr
         subq.w  #1,d5
-        bne.s   .careful
+        bne     .careful
         bra     .header
-.ends   move.l  FL_DRAWN(a6),a0
+.same_here
+        FL_SAME
+        bne     .careful
+        bra     .header
+
+.something
         ifeq    LINE_LONGS-2
-        lea     (a0,d7.w*8),a5
-        move.l  4(a5),d1                ; what the page has had there and has no more
-        move.l  fl_right_groups,d0
-        move.l  d0,4(a5)
-        not.l   d0
-        and.l   d0,d1
-        else
-        lea     (a0,d7.w*4),a5
+        move.l  4(a1),d1                ; what the page has had there and has no more
+        move.l  FL_HAS+4(a6),d3
+        move.l  d3,4(a1)
+        clr.l   FL_HAS+4(a6)
+        not.l   d3
+        and.l   d3,d1
         endc
-        move.l  (a5),d0
-        move.l  d6,(a5)
+        move.l  (a1),d0
+        move.l  FL_HAS(a6),d2
+        move.l  d2,(a1)
+        clr.l   FL_HAS(a6)
         tst.b   FL_LATER(a6)
-        bne.s   .behind
-        not.l   d6
-        and.l   d6,d0
+        bne     .next
+        not.l   d2
+        and.l   d2,d0
         ifeq    LINE_LONGS-2
         move.l  d0,d2
         or.l    d1,d2
         endc
         beq.s   .clean
+        move.l  a1,-(sp)
         bsr     fl_clear
-.clean  lea     fl_groups,a0
-        ifeq    LINE_LONGS-2
-        lea     (a0,d7.w*8),a0
-        move.l  4(a0),d1
+        move.l  (sp)+,a1
+.clean  lea     fl_groups-fl_half(a5),a0
         move.l  (a0),d0
+        ifeq    LINE_LONGS-2
+        move.l  4(a0),d1
         move.l  d0,d2
         or.l    d1,d2
-        else
-        lea     (a0,d7.w*4),a0
-        move.l  (a0),d0
         endc
-        beq.s   .behind
+        beq     .next
+        movem.l a1/a5,-(sp)
+        move.l  a1,a5
         bsr     fl_merge_line
-.behind lea     HOST_STATUS.w,a1
-        lea     HOST_WORD.w,a2
-        lea     WIDTH(a4),a4
-        addq.w  #1,d7
-        cmp.w   FL_END(a6),d7
-        blo     .line
-.done   lea     dosr-$e8000,a5
-        movem.l (sp)+,d3-d7/a2-a4
-        rts
+        movem.l (sp)+,a1/a5
+        bra     .next
 .slow   bsr     fl_answer_wait
         bne     .there
-        bra.s   .done
+        bra     .done
 .question
+        movem.l a1/a5,-(sp)
         lea     dosr-$e8000,a5
         and.l   #$7fffff,d0
         move.l  d0,d3
@@ -2429,8 +2623,7 @@ fl_lines:
         move.l  d3,d0
         bsr     fl_by_plane
         bsr     fl_word
-        lea     HOST_STATUS.w,a1
-        lea     HOST_WORD.w,a2
+        movem.l (sp)+,a1/a5
         bra     .header
 
 ; Whether a word comes at all: Z: it does not.

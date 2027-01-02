@@ -8,6 +8,7 @@
 ; pixels themselves are put onto the page by fview.s: `fl_cover` has a bit for each one.
 
 ACROSS_MOST     equ     4096            ; of a line of a picture
+UNPACKED_MOST   equ     256             ; places for unpacked pictures: a power of 2
 
 ; DOS: 0x48D88, 0x491C4, 0x48EF0; record: flight.md#turned
 ; `wayOf`: d0.w = an angle: FL_WAY.  The reference has a table of all points of the line;
@@ -245,6 +246,7 @@ fl_image:
         neg.l   d0
         lea     (a2,d0.l),a0
         move.l  -$28-4(a2),d1
+        move.w  d1,FL_SP_COLOURS(a6)
         lea     dosr-$d5e78,a1
         bra.s   .colours
 .colour move.b  -(a0),-(a1)
@@ -270,6 +272,9 @@ fl_image:
         bsr.s   .spot
         move.l  -$20-4(a2),d3
         lea     -$10(a3),a0
+        move.w  -$10-2(a2),d0
+        addq.w  #1,d0
+        move.w  d0,FL_SP_WIDE(a6)
         movem.w FL_CORNERS(a6),d0-d1
         move.w  d6,d2
         bsr.s   fl_copy_turned
@@ -292,6 +297,13 @@ fl_image:
 ; format, a0 = the runs: the picture's runs along the turned lines into the back buffer.
 ; Point k of a line is at main0 + k on the axis along which the line goes, x or, if it
 ; is steep, y, and at FL_SP_OTHER + FL_SP_WAY * ($8000 + k * slope) / 65536 on the other.
+;
+; The original goes through the runs for each line of the picture.  A run ends at the sum of
+; the lengths before it times the size, so from a point of a line the way to its pixel is the
+; same in all of them: the picture is unpacked once (`fl_unpacked`), and `fl_falls_on` has the
+; last pixel that falls on each point or before it.  A run also paints the point on which the
+; one before it ended; a gap does not.  So a pixel of a gap says how far it is behind the last
+; colour, and the point has that colour if it falls on it too.  Most lines have no gap.
 fl_copy_turned:
         movem.l d3-d7/a2-a4,-(sp)
         lea     FL_WAY(a6),a2
@@ -412,100 +424,91 @@ fl_copy_turned:
         muls.w  FL_SP_MINOR(a6),d0
         muls.w  d4,d0
         move.l  d0,FL_SP_DOWN(a6)
-        moveq   #0,d0
-        move.w  FL_SP_PIXEL(a6),d0
-        lsl.l   #8,d0
-        move.l  d0,FL_SP_STEP(a6)
         bsr     .gone
         beq     .done
+        bsr     fl_unpacked
+        moveq   #0,d1                   ; the last pixel on each point: that of point k is
+        move.w  FL_SP_PIXEL(a6),d1      ; (256 * (k + 1) - 1) / the size of one
+        lea     fl_falls_on,a0
+        move.w  #-1,(a0)+
+        move.w  FL_SP_WIDE(a6),d2
+        move.w  d2,d7
+        mulu.w  d1,d7
+        lsr.l   #8,d7                   ; the last one that has any
+        beq.s   .last
+        cmp.w   #ACROSS_MOST-2,d7
+        bls.s   .across
+        move.w  #ACROSS_MOST-2,d7
+.across move.l  #$ff,d3
+        divu.w  d1,d3
+        move.l  #$100,d4
+        divu.w  d1,d4
+        move.l  d3,d0                   ; what is left of it, and of each step
+        swap    d0
+        move.l  d4,d5
+        swap    d5
+        subq.w  #1,d7
+.step_on
+        move.w  d3,(a0)+
+        add.w   d4,d3
+        add.w   d5,d0
+        cmp.w   d1,d0
+        blo.s   .step_next
+        sub.w   d1,d0
+        addq.w  #1,d3
+.step_next
+        dbra    d7,.step_on
+.last   move.w  d2,(a0)+
 
-.line   cmp.b   #$ff,-1(a3)             ; a line of the picture: `fl_points` gets its points,
-        beq     .done                   ; $ff where it has none
+.line   move.l  FL_SP_ROW(a6),a3        ; a line of the picture
+        moveq   #0,d0
+        move.w  FL_SP_STRIDE(a6),d0
+        bne.s   .kept
+        move.l  FL_SP_RUNS(a6),a0       ; there was no room for the picture
+        move.l  a3,a1
+        bsr     fl_unpack_line
+        move.l  a0,FL_SP_RUNS(a6)
+        moveq   #0,d0
+.kept   add.l   a3,d0
+        move.l  d0,FL_SP_ROW(a6)
+        move.w  (a3)+,d1                ; its first colour,
+        bmi     .done
+        move.w  (a3)+,d2                ; and behind the last one
+        spl     FL_SP_SOLID(a6)
+        and.w   #$7fff,d2
         moveq   #0,d0
         move.w  FL_SP_LINE(a6),d0
-        moveq   #0,d1
-        move.b  FL_SP_ACC(a6),d1
-        add.l   d1,d0
+        moveq   #0,d3
+        move.b  FL_SP_ACC(a6),d3
+        add.l   d3,d0
         move.b  d0,FL_SP_ACC(a6)
         lsr.l   #8,d0
         move.w  d0,FL_SP_COUNT(a6)
-        lea     fl_points,a1            ; behind the point where the next run begins
-        st      (a1)+
-        moveq   #0,d3                   ; the parts of a point
-        moveq   #0,d4                   ; what is added to a colour
-        move.w  FL_SP_SHIFT(a6),d5
-        move.w  FL_SP_BITS(a6),d6
-        move.l  FL_SP_STEP(a6),d7
-        moveq   #0,d0                   ; it often begins and ends with nothing
-        cmp.b   #$fc,-1(a3)
-        bne.s   .first
-        subq.l  #1,a3
-        move.b  -(a3),d0
-        addq.w  #1,d0
-        mulu.w  FL_SP_PIXEL(a6),d0
-        lsl.l   #8,d0
-        move.w  d0,d3
-        swap    d0
-        add.w   d0,a1
-        st      -1(a1)
-.first  move.w  d0,FL_SP_FIRST(a6)
-.run    moveq   #0,d0
-        move.b  -(a3),d0
-        cmp.b   #$fb,d0
-        bhs.s   .code
-        move.w  d0,d1
-        lsr.w   d5,d1
-        add.b   d4,d1
-        and.w   d6,d0
-        bne.s   .long
-        move.l  d7,d0
-.paint  move.b  d1,-1(a1)               ; its first point was the last one's last
-.go     add.w   d0,d3
-        swap    d0
-        moveq   #0,d2
-        addx.w  d2,d0
-        subq.w  #1,d0
-        bmi.s   .run
-.point  move.b  d1,(a1)+
-        dbra    d0,.point
-        bra.s   .run
-.long   addq.w  #1,d0
-        mulu.w  FL_SP_PIXEL(a6),d0
-        lsl.l   #8,d0
-        bra.s   .paint
-.code   cmp.b   #$fd,d0
-        blo.s   .other
-        bhi.s   .end
-        move.b  -(a3),d0
-        move.b  -(a3),d1
-        bra.s   .long
-.other  cmp.b   #$fc,d0
-        bne.s   .add
-        move.b  -(a3),d0                ; nothing there
-        cmp.b   #$fd,-1(a3)
-        bhi.s   .rest
-        addq.w  #1,d0
-        mulu.w  FL_SP_PIXEL(a6),d0
-        lsl.l   #8,d0
-        moveq   #-1,d1
-        bra.s   .go
-.add    move.b  -(a3),d4
-        subq.l  #1,a3
-        bra.s   .run
-.rest   subq.l  #1,a3
-.end    sub.l   #fl_points,a1
-        move.w  a1,FL_SP_LENGTH(a6)
-        move.w  FL_SP_COUNT(a6),d7
+        move.w  d0,d7
+        move.w  FL_SP_PIXEL(a6),d0
+        mulu.w  d0,d1
+        lsr.l   #8,d1
+        move.w  d1,FL_SP_FIRST(a6)
+        mulu.w  d0,d2
+        beq.s   .length                 ; an empty one, or all of it on one point
+        lsr.l   #8,d2
+.length tst.w   -2(a3)
+        beq.s   .none_there
+        addq.w  #1,d2
+.none_there
+        move.w  d2,FL_SP_LENGTH(a6)
 
 .again  move.w  FL_SP_I(a6),d0          ; `drawLine`: from this point, d0, to this one, d1
         move.w  d0,d1
         add.w   FL_SP_LENGTH(a6),d1
-        lea     fl_points,a1
+        lea     fl_falls_on+2,a1
         move.w  FL_SP_FIRST(a6),d2
         add.w   d2,d0
         add.w   d2,a1
+        add.w   d2,a1
         tst.w   d0
         bpl.s   .begins
+        sub.w   d0,a1
         sub.w   d0,a1
         moveq   #0,d0
 .begins move.w  WY_N(a2),d2
@@ -552,16 +555,36 @@ fl_copy_turned:
         muls.w  d2,d3
         add.l   d3,a0
         swap    d2
+        tst.b   FL_SP_SOLID(a6)
+        beq.s   .pixel_of
+.solid  move.w  (a1)+,d0
+        move.b  (a3,d0.w),(a0)
+        add.w   a4,a0
+        add.w   d4,d2
+        dbcs    d1,.solid
+        bcc.s   .drawn
+        add.w   d5,a0
+        dbra    d1,.solid
+        bra.s   .drawn
 .pixel_of
-        move.b  (a1)+,d3
-        bmi.s   .hole
-        move.b  d3,(a0)
+        move.w  (a1)+,d0
+        move.b  (a3,d0.w),d3
+        bmi.s   .gap
+.colour move.b  d3,(a0)
 .hole   add.w   a4,a0
         add.w   d4,d2
         dbcs    d1,.pixel_of
         bcc.s   .drawn
         add.w   d5,a0
         dbra    d1,.pixel_of
+        bra.s   .drawn
+.gap    and.w   #$7f,d3
+        sub.w   d3,d0
+        cmp.w   -4(a1),d0
+        blt.s   .hole
+        move.b  (a3,d0.w),d3
+        bpl.s   .colour
+        bra.s   .gap                    ; it is farther than a byte can say
 .drawn  tst.w   FL_SP_COUNT(a6)
         beq     .line
         move.w  FL_SP_MOVE(a6),d0       ; the next line
@@ -685,6 +708,8 @@ fl_copy_turned:
 .until  cmp.w   d6,d0
         bge.s   .since
         sub.w   d0,a1                   ; the first of its points
+        sub.w   d0,a1
+        add.w   d6,a1
         add.w   d6,a1
         move.w  d6,d0
 .since  cmp.w   d0,d1
@@ -696,6 +721,190 @@ fl_copy_turned:
         bra     .visible
 .out    addq.l  #4,sp
         bra     .nothing
+
+; DOS: 0x49F44 and the eight directions behind it, their first half; record: flight.md#turned
+; One line of a picture, unpacked: a0 = behind its runs, which are read downwards, a1 = where to.  First two words: its first
+; colour, -1 if there is no line any more, and what is behind its last one, 0 if it has none, and $8000 if there are holes
+; between them; then FL_SP_WIDE + 1 bytes: a colour, or in a hole $80 + how far it is from the last one before it, $7f at
+; most.  Behind the last colour there is that colour: it also paints the point on which it ends.  What is before the first
+; one says nothing.  a0 and a1 are behind it then, a1 at a long again; up to three bytes more are written.  Changes d0-d2.
+fl_unpack_line:
+        cmp.b   #$ff,-1(a0)
+        beq     .no_line
+        movem.l d3-d7/a2-a4,-(sp)
+        move.l  a1,a2
+        clr.l   (a1)+
+        move.l  a1,a3
+        moveq   #0,d4                   ; what is added to a colour
+        move.w  FL_SP_SHIFT(a6),d5
+        move.w  FL_SP_BITS(a6),d6
+        moveq   #0,d7                   ; where the first hole is
+.before moveq   #0,d0                   ; what is before the first colour
+        move.b  -(a0),d0
+        cmp.b   #$fe,d0
+        beq     .empty
+        cmp.b   #$fb,d0
+        beq.s   .add_before
+        cmp.b   #$fc,d0
+        bne.s   .first
+        move.b  -(a0),d0
+        lea     1(a1,d0.w),a1
+        bra.s   .before
+.add_before
+        move.b  -(a0),d4
+        subq.l  #1,a0
+        bra.s   .before
+.first  move.l  a1,d2
+        sub.l   a3,d2
+        move.w  d2,(a2)
+        bra.s   .is
+.run    moveq   #0,d0
+        move.b  -(a0),d0
+.is     cmp.b   #$fb,d0
+        bhs.s   .code
+        move.w  d0,d1
+        lsr.w   d5,d1
+        add.b   d4,d1
+        and.w   d6,d0
+.paint  move.b  d1,d2                   ; four at a time, and over the end
+        lsl.w   #8,d2
+        move.b  d1,d2
+        move.w  d2,d1
+        swap    d1
+        move.w  d2,d1
+        lea     1(a1,d0.w),a4           ; behind the last colour
+.put    move.l  d1,(a1)+
+        subq.w  #4,d0
+        bpl.s   .put
+        move.l  a4,a1
+        bra.s   .run
+.code   cmp.b   #$fd,d0
+        blo.s   .other
+        bhi.s   .end
+        move.b  -(a0),d0
+        move.b  -(a0),d1
+        bra.s   .paint
+.other  cmp.b   #$fc,d0
+        bne.s   .add
+        move.b  -(a0),d0                ; nothing there
+        tst.l   d7
+        bne.s   .again
+        move.l  a1,d7
+.again  move.l  a1,d1
+        sub.l   a4,d1
+        add.w   #$81,d1
+        cmp.w   #$ff,d1
+        bls.s   .far
+        move.w  #$ff,d1
+.far    move.b  d1,(a1)+
+        cmp.b   #$ff,d1
+        beq.s   .farther
+        addq.b  #1,d1
+.farther
+        dbra    d0,.far
+        bra.s   .run
+.add    move.b  -(a0),d4
+        subq.l  #1,a0
+        bra.s   .run
+.end    move.l  a4,d0
+        sub.l   a3,d0
+        tst.l   d7
+        beq.s   .solid
+        cmp.l   a4,d7
+        bhs.s   .solid
+        or.w    #$8000,d0
+.solid  move.w  d0,2(a2)
+        move.b  -1(a4),d1               ; up to one behind the picture
+        move.b  d1,d2
+        lsl.w   #8,d2
+        move.b  d1,d2
+        move.w  d2,d1
+        swap    d1
+        move.w  d2,d1
+        move.w  FL_SP_WIDE(a6),d2
+        and.w   #$7fff,d0
+        sub.w   d0,d2
+        bmi.s   .filled
+.fill   move.l  d1,(a4)+
+        subq.w  #4,d2
+        bpl.s   .fill
+.filled
+.empty  moveq   #1+4+3,d0
+        add.w   FL_SP_WIDE(a6),d0
+        and.w   #-4,d0
+        lea     (a2,d0.w),a1
+        movem.l (sp)+,d3-d7/a2-a4
+        rts
+.no_line
+        move.l  #-1<<16,(a1)+
+        rts
+
+; Target artefact: a3 = the runs of a picture, FL_SP_WIDE, FL_SP_SHIFT and FL_SP_BITS what they are like: FL_SP_ROW is its
+; first line, unpacked, and FL_SP_STRIDE the way to the next one.  If the picture is larger than all the room there is, that
+; is 0, and `fl_copy_turned` unpacks each line when it needs it, from FL_SP_RUNS on.  Changes d0-d2/a0-a1.
+fl_unpacked:
+        move.l  a3,d0
+        lsr.l   #2,d0
+        move.l  d0,d1
+        lsr.l   #7,d1
+        eor.w   d1,d0
+.look   and.w   #UNPACKED_MOST-1,d0
+        lea     fl_unpacked_at,a0
+        lea     (a0,d0.w*8),a0
+        cmp.l   (a0),a3
+        beq.s   .there
+        addq.w  #1,d0
+        tst.l   (a0)
+        bne.s   .look
+        cmp.w   #UNPACKED_MOST*3/4,FL_UNPACKED_N(a6)
+        bhs.s   .full
+        move.l  a2,-(sp)
+        move.l  a0,a2
+        move.l  a3,a0
+        move.l  FL_UNPACKED_TO(a6),a1
+        move.l  a1,4(a2)
+.line   moveq   #1+4+3+4,d0
+        add.w   FL_SP_WIDE(a6),d0
+        add.l   a1,d0
+        cmp.l   #fl_unpacked_space+UNPACKED_SIZE-4,d0
+        bhi.s   .no_room
+        cmp.b   #$ff,-1(a0)
+        beq.s   .end
+        bsr     fl_unpack_line
+        bra.s   .line
+.end    bsr     fl_unpack_line          ; that there is no more
+        move.l  a3,(a2)
+        move.l  a1,FL_UNPACKED_TO(a6)
+        addq.w  #1,FL_UNPACKED_N(a6)
+        move.l  a2,a0
+        move.l  (sp)+,a2
+.there  move.l  4(a0),FL_SP_ROW(a6)
+        moveq   #1+4+3,d0
+        add.w   FL_SP_WIDE(a6),d0
+        and.w   #-4,d0
+        move.w  d0,FL_SP_STRIDE(a6)
+        rts
+.no_room
+        move.l  (sp)+,a2
+        tst.w   FL_UNPACKED_N(a6)
+        beq.s   .alone
+.full   bsr.s   fl_unpacked_forget
+        bra     fl_unpacked
+.alone  clr.w   FL_SP_STRIDE(a6)
+        move.l  a3,FL_SP_RUNS(a6)
+        move.l  #fl_points,FL_SP_ROW(a6)
+        rts
+
+; Target artefact: there is no picture that is unpacked.  Changes d1/a0.
+fl_unpacked_forget:
+        clr.w   FL_UNPACKED_N(a6)
+        move.l  #fl_unpacked_space,FL_UNPACKED_TO(a6)
+        lea     fl_unpacked_at,a0
+        move.w  #UNPACKED_MOST-1,d1
+.none   clr.l   (a0)
+        addq.l  #8,a0
+        dbra    d1,.none
+        rts
 
 ; DOS: 0x486F8; record: flight.md#turned
 ; `outline`: FL_CORNERS: where the picture has pixels in the back buffer: a surface of
@@ -753,7 +962,8 @@ fl_outline:
 .side   tst.w   d0
         bpl.s   .box
         moveq   #0,d0
-.box    move.l  FL_LIST_AT(a6),a4
+.box    bsr     fl_pairs_of
+        move.l  FL_LIST_AT(a6),a4
         move.l  a4,a0
         moveq   #-2,d4
         move.l  d4,(a0)+
@@ -894,7 +1104,25 @@ fl_outline:
 .back   subq.l  #1,a1
         rts
 .use    move.l  a0,-(sp)
-        lea     dosr-$d5e78-256,a0      ; from its last colour to its first
+        tst.b   FL_SP_PAIRS(a6)
+        beq.s   .by_one
+        lea     fl_pairs,a0
+        move.l  a4,d2
+        subq.l  #4,d2
+        bra.s   .fours
+.pairs  move.l  (a1),d0                 ; four at a time as long as each is less than $40
+        move.l  d0,d4
+        and.l   #$c0c0c0c0,d4
+        bne.s   .by_one
+        move.w  (a0,d0.w*2),d4
+        swap    d0
+        move.w  (a0,d0.w*2),d0
+        swap    d0
+        move.w  d4,d0
+        move.l  d0,(a1)+
+.fours  cmp.l   d2,a1
+        bls.s   .pairs
+.by_one lea     dosr-$d5e78-256,a0      ; from its last colour to its first
         moveq   #0,d0
         bra.s   .test
 .uses   move.b  (a1),d0
@@ -906,6 +1134,45 @@ fl_outline:
         blo.s   .uses
 .used   move.l  (sp)+,a0
         rts
+
+; Target artefact: d0.w, d1.w, d2.w, d3.w = the first and the last column and line of a picture in the view: if it is large
+; enough, fl_pairs has the colours for any two of its pixels, and FL_SP_PAIRS is set.  Changes d4-d5/a0-a1.
+fl_pairs_of:
+        sf      FL_SP_PAIRS(a6)
+        move.w  FL_SP_COLOURS(a6),d4
+        cmp.w   #$40,d4
+        bhi.s   .no
+        movem.l d6-d7/a2,-(sp)
+        move.w  d2,d5
+        sub.w   d0,d5
+        move.w  d3,d6
+        sub.w   d1,d6
+        mulu.w  d6,d5
+        move.w  d4,d6
+        mulu.w  d6,d6
+        add.l   d6,d6
+        cmp.l   d6,d5
+        blo.s   .small
+        st      FL_SP_PAIRS(a6)
+        move.w  #256,d6
+        sub.w   d4,d6
+        add.w   d6,d6
+        subq.w  #1,d4
+        move.w  d4,d7
+        lea     dosr-$d5e78,a0
+        lea     fl_pairs,a1
+.first  move.b  -(a0),d5
+        lsl.w   #8,d5
+        lea     dosr-$d5e78,a2
+.second move.b  -(a2),d5
+        move.w  d5,(a1)+
+        dbra    d4,.second
+        move.w  FL_SP_COLOURS(a6),d4
+        subq.w  #1,d4
+        add.w   d6,a1
+        dbra    d7,.first
+.small  movem.l (sp)+,d6-d7/a2
+.no     rts
 
 ; Target artefact: d1.w to d2.w: these pixels of the line a2 in fl_cover are a flat
 ; picture's.  Changes d0-d2.

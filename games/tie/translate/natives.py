@@ -21,6 +21,8 @@ HAND = {0x86E7F, 0x86EFC, 0x86F19, 0x88A61, 0x8D520, 0x895B0,       # interrupts
         0x8B4CB, 0x8B775, 0xB0BBB, 0xB451C, 0xB4521, 0xB64FF, 0xB6D94, 0xB75AF,
         0x8D220, 0x8D2BC, 0x8ED68, 0x8FA8C, 0x8FE4C, 0xA4280, 0xAFF2D, 0xAFF61, 0xB09C4,
         0x4C168, 0x23E44,                       # load.s, to be faster
+        0x8F2A4,                                # dos.s, to be faster
+        0xB3584, 0xB3605, 0xB453C, 0x8C3A4, 0x8FEB7, 0x89600,        # draw.s, to be faster
         # sound.s: what the drivers do to the cards, to the interrupts and to a second screen; the mixing
         FM + 0xA1A, FM + 0xA89, FM + 0xD8C, FM + 0xE4E, FM + 0xE80, FM + 0xFA2, FM + 0x100D, FM + 0x101B, FM + 0x1028, FM + 0x1044,
         ENG + 0xB7E, ENG + 0xC67, ENG + 0xC90, ENG + 0xCCD, ENG + 0xE15, ENG + 0xE41, ENG + 0x2222, ENG + 0x228D, ENG + 0x229B,
@@ -28,6 +30,7 @@ HAND = {0x86E7F, 0x86EFC, 0x86F19, 0x88A61, 0x8D520, 0x895B0,       # interrupts
 
 # and these are translated as T_xxxxx, called by an F_xxxxx of rt/falcon/vga.s that does something before or after
 WRAP = {0x8E185, 0xB2284, ENG + 0x21AB,         # sound.s
+        0x877E0, 0x8BA84, 0x8BB34,              # draw.s: what it leaves to the translation
         0xB2928, 0xB2982, 0xB29C8, 0x3FB04, 0x8FA75, 0x6659A, 0x56048, 0x8E34F,
         0x55A60, 0x56574, 0x6258C, 0x626C0, 0x4D9F8, 0x2F1BC, 0x2E870, 0x2E89C, 0x2E978, 0x8BDC4, 0x8C044}        # view.s
 # these paint a picture's, a letter's or a line's pixels onto the display while the view is there: each of their
@@ -38,6 +41,11 @@ MARK = (0x4C280, 0x4C4B0, 0x4C994, 0x4CEE4, 0x4D37C, 0x4D444, 0x4D5A0, 0x4D6B8, 
 # 0x2AD90, the goals: a flight without any (the training) has a list of less than no height, di = -9.  "Down" then moves
 # it a line below its place, and the next "up" has 0x8FA8C copy nearly 4 GB.  Such a list does not move.
 MEND = {0x2BADA: ("tst.w d5", "bpl mended_2bada", "moveq #0,d5")}
+# Loops of the translation that draw.s goes through by hand.  This comes before the loop's head, a label, and leaves it
+# nothing to do, or goes on behind it: the same colours? a palette's colours to another one, those that are new to the
+# display; a line of a picture in another size.
+LOOPS = {0x986D3: ("bsr palette_same",), 0x980E8: ("bsr palette_move",), 0x99726: ("bsr palette_new",),
+         0xB408B: ("bsr scaled_row", "bra L_b40f1"), 0xB40CA: ("bsr scaled_same", "bra L_b40f1"), 0xB4110: ("bsr scaled_row", "bra L_b413f")}
 
 
 def find(f, entries):

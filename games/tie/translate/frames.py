@@ -117,6 +117,8 @@ class Original(picture.Original):
             L.dirty_clear()
             to(back)
             view.update(dirty[:n.value])
+            pc.mem[0xEBF22 + SHIFT:0xEBF24 + SHIFT] = mem[0xEBF22 + SHIFT:0xEBF24 + SHIFT]      # the light's step, which flight.s leaves as
+                                                    # it was: a face without light takes it into its edge's points, where nobody reads it
         L.dirty_clear()
         to(TICK)
         to(TICK + 5)                            # it has read the clock: the time that the Falcon took

@@ -102,7 +102,7 @@ It needs gcc (`C:/msys64/ucrt64/bin`), capstone, numpy and Pillow; Musashi 4.10,
 
 In the environment: `BIG=1` flies in 640×480 (0 or unset: 320×200; not empty), `MONITOR=vga` takes a VGA monitor for the Falcon, `FLIGHT=b1m3bm` starts a mission at once, `DEFINES=CHECK` builds with the test of the
 notes about each page, `CATCH=1` keeps all memory at the first wrong note (`caught.ram`), `WHAT=desk` or `pages` has `picture.py` look at the flight recorder's desk, or at the map, views and pages
-behind the flight's keys, `JOBS=6` lets `picture.py` run that many Hataris at once (8), `blocks.py` that many processes.
+behind the flight's keys, `JOBS=6` lets `picture.py` run that many Hataris at once (8), `blocks.py` that many processes. `picture.py all` and `frames.py all` build each mission in the same folder, one with `CHECK` and one without: run them one after the other, or in two copies of the repository.
 
 | artifact, check | command | doc |
 |---|---|---|

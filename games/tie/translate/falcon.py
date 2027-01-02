@@ -45,8 +45,9 @@ PROGRAM = 0x1C0000              # the translation lies at the PC's addresses bel
 HOLE = 0xD5000                  # and has so much room, down to the end of a picture of 640 x 480 at 0xA0000;
 LOW = 0x11000                   # the rest is below that, down to what DOS and the BIOS keep, as main() finds it,
 REST = 0x12000                  # and 256 bytes that the program gets from DOS
-UNDER = 0x110000                # memory of the flight's view, below the PC's
-FILES = ("host", "dos", "vga", "load", "sound")
+UNDER = 0x150000                # memory of the flight's view, below the PC's: a multiple of 64 KB
+TOP_AT = 0x30000 + UNDER + MEMTOP  # TOP in the test machine, where TOS gives the block: the crash report's a5
+FILES = ("host", "dos", "vga", "load", "draw", "sound")
 TWICE = ("page", "view", "check")                       # what is there twice, for 320 x 200 and for 640 x 480
 FILM = ROOT / "src/target/falcon/film"
 VIEW = ("flight", "sprites", "space", "fview", "fvars")                         # what the game and the film player share, with planar.s and dspio.s
@@ -106,15 +107,15 @@ def marked_twice(text):
 
 
 def mended(text):
-    """natives.MEND: a crash of the original less"""
-    for a, more in natives.MEND.items():
+    """natives.MEND: a crash of the original less; natives.LOOPS, by hand"""
+    for a, more in (natives.MEND | natives.LOOPS).items():
         k = text.index(f"L_{a:x}:")
         text = text[:k] + ["\t" + x for x in more] + [f"mended_{a:x}:"] + text[k:]
     return text
 
 
 LABEL = re.compile(r"^(\w+)(?=:|\s+(?:equ|macro)\b|\s*$)|^(\w+)(?=\s+(?:rs|ds|dc|dcb|incbin)\b)|^\s+macro\s+(\w+)")
-ENTRY = re.compile(r"^(F_[0-9a-f]{5,6}|page_mode|vga_idle|vga_all|vga_rect|view_leave|view_flush):", re.M)
+ENTRY = re.compile(r"^(F_[0-9a-f]{5,6}|page_mode|vga_idle|vga_all|vga_before|vga_rect|view_leave|view_flush):", re.M)
 
 
 def twins():

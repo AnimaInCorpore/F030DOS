@@ -13,10 +13,10 @@ It is the original's code, translated from the player's `Z_TIE__.EXE` to the 680
 
 - **Faithful:** the translation runs beside the original: over 124 million function entries every register and every byte written agree, and so do all 16,658 blocks of its code, begun one by one from random states (99 % of the instructions). In random flights of 12 missions the finished
   program's pictures are DOS's pixel for pixel in both sizes, and its whole memory one picture later is the original's. A pilot's file after a mission has the same bytes.
-- **Speed**, patched Hatari `c01bdebf…`, 16 MHz, RGB: in a mission with eight ships in sight about 240 ms a picture in 320×200 and 340 ms in 640×480, 4 and 3 a second; without sound, as `IMUSE.INI` can say, 168 and 241 ms, 6 and 4 a second. In the heaviest mission measured 300 to 600 and 500 to 700 ms, for a while up to 2 s in 640×480. The game's clock compensates, as it did on slow PCs.
+- **Speed**, patched Hatari `77997245…`, 16 MHz, RGB: in a mission with eight ships in sight about 240 ms a picture in 320×200 and 335 ms in 640×480, 4 and 3 a second; without sound, as `IMUSE.INI` can say, 164 and 231 ms, 6 and 4 a second. In the heaviest mission measured 300 to 600 and 500 to 700 ms, for a while up to 2 s in 640×480. The game's clock compensates, as it did on slow PCs.
   The game's logic takes 100 to 160 ms of it. With 320×200 set in the options (Escape in the menu, Flight Res) it runs faster.
 - **Needs** a Falcon with 14 MB, 12 of them free, an RGB or VGA monitor, and the player's own files.
-- **Missing:** joysticks (mouse and keys work), a test on a real Falcon, somebody who compares the sound by ear. The opening's films run slower than on a PC of its time, with sound and without. 239 of the program's 2,190 functions no player has run; those are compared block by block only.
+- **Missing:** joysticks (mouse and keys work), a test on a real Falcon, somebody who compares the sound by ear. The films and the ways between rooms take 1.5 to 3.3 times as long as on the reference PC without sound, 1.8 to 4.4 times with it (until 2027-01-02 3.5 to 9.8). 239 of the program's 2,190 functions no player has run; those are compared block by block only.
 
 ```text
 python translate/falcon.py play          build it from your own files and start it in Hatari
@@ -49,8 +49,8 @@ TIE Fighter and 59 for a TIE Defender near the viewer (Hatari, 16 MHz, VGA). If 
 68030 draws the same pictures alone, in 95, about 175 and 269 ms; frames then go by without one.
 
 **The view of the flight.** Put into the memory of 1,315 recorded moments of 32 missions, the program draws 1,314 of them as DOS does, pixel for
-pixel and in its 256 colours: ships, bolts, explosions, planets and stars behind the cockpit's window. A picture takes 70 ms in the median and 90 in the mean, about 14 and 11 a second
-(patched Hatari `c01bdebf…`, 16 MHz, VGA), without the game's own logic and the instruments. In 640×480 it is 93 ms in the median and 174 in the mean, and 294 of 313 pictures are the same; the others differ by one pixel
+pixel and in its 256 colours: ships, bolts, explosions, planets and stars behind the cockpit's window. A picture takes 67 ms in the median and 86 in the mean, about 15 and 12 a second
+(patched Hatari `77997245…`, 16 MHz, VGA), without the game's own logic and the instruments. In 640×480 it is 86 ms in the median and 156 in the mean, and 294 of 313 pictures are the same; the others differ by one pixel
 at the edge of an outline, one of them by three more. The DSP does the vertices, light, hidden surfaces and pixels.
 
 **A second version of that view, in 16-bit colours,** is a trial beside the program (`src/target/falcon/flight/`); the game does not use it. The DSP makes ships, lines, sprites and the cockpit's

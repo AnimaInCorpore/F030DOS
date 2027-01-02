@@ -18655,6 +18655,15 @@
    "sha256": "0886996c4e4deb3641ca40a9804398f9bf6308ec1f8f450c1e8bc5336f7c9e43"
   },
   {
+   "path": "games/tie/translate/pace.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "7acd9fa0900674ba9d6ecc93fae318b8f7a1461f",
+   "bytes": 9018,
+   "sha256": "7e6524a8f665dc10ac8e94881b5c6bbcb9ff399940fffaf721c2308120021fbf"
+  },
+  {
    "path": "games/tie/translate/pc/blocks.h",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -18779,6 +18788,15 @@
    "git_object": "9002c9d0d6513c7c0fb9b38a9794191287ada97a",
    "bytes": 27762,
    "sha256": "897af28bf7f914aabed31e36a7774afcfdba9c0dab1feb384984bc0e2a87bbd0"
+  },
+  {
+   "path": "games/tie/translate/rt/falcon/draw.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "1213d576ff1c822e4e23ae2d7868668372f134b4",
+   "bytes": 34088,
+   "sha256": "767bf7095846ea7d6f3c6ac3bcf3bd483c57a12a085ff5530997e046d6af9816"
   },
   {
    "path": "games/tie/translate/rt/falcon/host.s",

@@ -102,27 +102,27 @@ What follows (inferred):
 [functions/flight.md](functions/flight.md#scene)). It keeps the original's 256 colours and its window of up to 320×200: **1,314 of 1,315 recorded frames
 are DOS's pixel for pixel**, drawn from the same memory; the other one is known.
 
-| ms a picture, patched Hatari `c01bdebf…`, 68030 at 16 MHz, DSP at 32 | mean | median | 95 % | most |
+| ms a picture, patched Hatari `77997245…`, 68030 at 16 MHz, DSP at 32, 2027-01-02 | mean | median | 95 % | most |
 |---|---:|---:|---:|---:|
-| all of it | 89.7 | 70.0 | 225 | 529 |
-| the camera, the window, new ramps | 5.3 | 2.4 | 12.8 | 50 |
-| planets and galaxies | 16.1 | 12.7 | 34.7 | 56 |
-| objects, their parts, which mesh; meshes to the DSP | 31.0 | 23.2 | 85 | 163 |
-| explosions, bolts | 9.5 | 5.4 | 18.9 | 241 |
-| waiting for the DSP | 6.2 | 0.1 | 39 | 295 |
-| its lines onto the page, flat pictures and empty space behind them | 20.0 | 11.7 | 81 | 132 |
+| all of it | 85.7 | 66.5 | 220 | 538 |
+| the camera, the window, new ramps | 5.3 | 2.4 | 12.7 | 50 |
+| planets and galaxies | 13.5 | 10.3 | 29.2 | 52 |
+| objects, their parts, which mesh; meshes to the DSP | 30.7 | 23.0 | 85 | 162 |
+| explosions, bolts | 9.3 | 5.2 | 19.6 | 218 |
+| waiting for the DSP | 6.2 | 0.1 | 40 | 301 |
+| its lines onto the page, flat pictures and empty space behind them | 18.9 | 10.5 | 79 | 137 |
 | stars | 1.3 | 1.2 | 2.0 | 2.6 |
-| *the DSP alone, from the first word (`work/flight_dsp.py check`)* | *24.2* | *12.1* | *94* | *227* |
+| *the DSP alone, from the first word (`work/flight_dsp.py check`)* | *23.7* | *12.0* | *90* | *209* |
 
 These are single frames from 47 recordings, most of them ten of the game's frames apart, so a mesh is less often still in the DSP than in a real flight. The game itself,
-instruments and sound are not in it. Before the last round of work it was 130 ms in the mean and 98 in the median.
+instruments and sound are not in it. On 2026-12-31 it was 89.7 ms in the mean and 70.1 in the median, and before the last round of work of that day 130 and 98.
 
 **Who does what.** The 68030 finds what there is to draw, which mesh of it and where, as the original does, and turns the flat pictures. The DSP does the rest:
 vertices, near plane, faces, light, lamps, edges, marks, the scan with the cockpit's outline, the order between faces, runs, and a line at a time the words for the
 eight planes; and it finds the stars before anything else is there to do. It has the scene's commands in a queue of 1,024 words that an interrupt fills, so the 68030
-seldom waits for it. The program is 4,830 words.
+seldom waits for it. The program is 5,045 words.
 
-**640×480** has the same program with other constants (`flight.asm` assembled twice, `flight6.bin`): 93 ms in the median, 174 in the mean, 95 % below 517, 313 pictures, not counting the bus that the display takes there. The pixels are 4.8 times as many, the
+**640×480** has the same program with other constants (`flight.asm` assembled twice, `flight6.bin`): 86 ms in the median, 156 in the mean, 95 % below 422, 313 pictures, not counting the bus that the display takes there (2027-01-02; before that day's work 93, 174 and 518: [what made the difference](#what-f030trexs-newer-work-offers)). The pixels are 4.8 times as many, the
 vertices the same. In the finished game a busy scene's view takes 70 ms (`translation.md` §Speed).
 
 **The open choice below is closed: 256 colours in eight planes.** The planes cost the DSP a sixth of its time and the 68030 nine words for sixteen pixels; a 16-bit
@@ -130,13 +130,13 @@ picture would be sixteen words. Palette effects stay as they are.
 
 | Command | Words | |
 |---|---|---|
-| 0 `scan` | | the last one of a picture. Answer: how far the memory was used, bit 23: not enough, and nothing follows. Then for each line stretches of groups: `256 * first + n`, for each group a mask and eight plane words; 0 ends the line |
+| 0 `scan` | | the last one of a picture. Answer: how far the memory was used, bit 23: not enough, and nothing follows. Then for each line stretches of groups: `256 * first + n`, for each group a mask and eight plane words; 0 ends the line. Groups of one colour: 0, then `1024 * n + the colour's place` in the table of colours. Bit 22 of the answer: one of DOS's limits was reached |
 | 1, 2, 3, 4 | n, address, words | loads X, Y, P, L (pairs) |
 | 5 `ping` | | answered with 0 |
-| 6 `picture` | end of its memory, first line, end | a picture or a part of one |
+| 6 `picture` | end of its memory, first line, end | a picture or a part of one. Behind the end of its memory are two long words for each mesh, if there are parts |
 | 7 `object` | 30 | axes in the view and in the world, light, place, number, radius, flags |
 | 8 `lamps` | n, 4 each | |
-| 9 `mesh` | address, number, flags | its box is tested first |
+| 9 `mesh` | address, number, flags | its box is tested first. Flags: bit 16 marks, 17 the target's colours, 18: what DOS carries on from mesh to mesh has a place, which is in the lower 16 bits, 19: it is there from the first part |
 | 10 `strokes` | address | lines in space |
 | 11 `flat` | object, place, key, lines, stretches | where a flat picture has pixels. `$800000` before a line is answered like `ping` |
 | 12 `posts` | | the frame round the target |
@@ -153,7 +153,8 @@ the first one's face on which the eye and the other object are (`0x1BBF4`); the 
 
 **What a picture needs** (measured): 33 meshes are named and 21 of them are in the view; the DSP's arena for vertices, edges and faces takes 1,480 long words in the
 mean and 6,100 near large ships; the cockpit's outline 1,400 to 2,500 of Y. The meshes get the rest of 10,304. A mesh is 112 long words in the mean, 791 at most.
-If a picture does not fit, it is made in two or three parts from the same list; that was needed for 2 of 1,315.
+If a picture does not fit, it is made in parts from the same list: 2 of 1,315, but 52 of 313 in 640×480, and the big battles' are among them. Each part has some of the lines and its edges alone. The first one gets
+every mesh; the others leave out what has no line in them, [see below](#what-f030trexs-newer-work-offers). The largest mesh of the last picture says how much room the meshes get at least.
 
 **What made it faster**, in the mean a picture: meshes stay compiled in main memory and in the DSP in a ring of blocks, and those whose box is out of the view are
 not sent (−21 ms; 42 % of what was sent was never seen); the stars on the DSP (−11); the turned pictures expand a line once, then walk it (−7); flat pictures and
@@ -293,8 +294,8 @@ Where the time goes, mean of 213 frames of all eight recordings, Hatari's profil
 
 ## What F030TREX's newer work offers
 
-**Looked into 2027-01-01, nothing built but the page's address.** F030TREX (`C:\Arbeit\F030TREX`, `3d4285c`, its `OPTIMIZATION.md`) has gone on since the table above: 68030 code written by the DSP, spans as pairs of
-colours over SSI and DMA, and an X-wing among asteroids at 256 and 640 columns. TIE's figures here are **measured** in the translated game (patched Hatari `c01bdebf…`, RGB, 640×480, nobody at the controls), F030TREX's are from its document and another build of Hatari.
+**Looked into 2027-01-01, ~~nothing built but the page's address~~ built 2027-01-02, [results below](#built-and-measured).** F030TREX (`C:\Arbeit\F030TREX`, `3d4285c`, its `OPTIMIZATION.md`) has gone on since the table above: 68030 code written by the DSP, spans as pairs of
+colours over SSI and DMA, and an X-wing among asteroids at 256 and 640 columns. TIE's figures here are **measured** in the translated game (patched Hatari `77997245…`, RGB, 640×480, nobody at the controls), F030TREX's are from its document and another build of Hatari.
 
 **Where a picture's time goes decides what can help:**
 
@@ -312,10 +313,10 @@ What carries over, in the order of what it should bring (*the gains are estimate
 
 | F030TREX | TIE today | What it should bring |
 |---|---|---|
-| **Textures lie unpacked, and a pixel is a step and a fetch**, 16 to 22 clocks (its 1.7) | `fl_copy_turned` unpacks a picture's runs each time that it is drawn: 24,300 codes and 30,600 points for 18,800 pixels, 14 µs a pixel. (~~Again for each line~~, corrected 2027-01-01: each row of the picture once, which then serves all lines that it covers. But most pictures are drawn smaller than they are, so most of what is unpacked is never seen.) A run ends at the sum of the lengths before it times the size, so the way from a point to its source is the same in every line of a picture: one table for each picture drawn, and the pixels stay DOS's | some 200 of the 264 ms in the worst pictures; 3 to 5 ms in ordinary ones. Costs memory for unpacked pictures, to be counted |
-| **One colour needs no pixels from the DSP** (single-colour spans) | the DSP sends nine words for each group of 16 pixels. 37 % of the groups have one colour in the recordings of 640×480, 22 % in 320×200; 86 % near the large ship of b12m4mm, where 75 % are like their left neighbour. One word for a stretch and four `move.l` a group would do | about 8 µs for each such group: 27 ms near that ship, 3 ms in the mean at 640×480, 0.4 at 320×200 |
-| **A loop that runs for each row has to fit in the 68030's cache of 256 bytes**: its largest gain, 38 % (its 3.9) | `fl_lines` spreads what every line needs over 392 bytes, so each line fetches it again: about 10 ms a picture for 456 lines with hardly anything in them. A short way for an empty line, and a count of empty lines from the DSP | 6 to 8 of these 10 ms at 640×480, about half at 320×200 |
-| Meshes packed tighter: two heights or three parts of a normal in a word (its 3.23f) | a face's corner is a long word for two numbers of 7 bits; meshes that do not fit are sent again in each picture | up to 60 ms in the worst pictures, nothing where all fit |
+| **Textures lie unpacked, and a pixel is a step and a fetch**, 16 to 22 clocks (its 1.7) | `fl_copy_turned` unpacks a picture's runs each time that it is drawn: 24,300 codes and 30,600 points for 18,800 pixels, 14 µs a pixel. (~~Again for each line~~, corrected 2027-01-01: each row of the picture once, which then serves all lines that it covers. But most pictures are drawn smaller than they are, so most of what is unpacked is never seen.) A run ends at the sum of the lengths before it times the size, so the way from a point to its source is the same in every line of a picture: one table for each picture drawn, and the pixels stay DOS's | some 200 of the 264 ms in the worst pictures; 3 to 5 ms in ordinary ones. Costs memory for unpacked pictures, to be counted. **Built** |
+| **One colour needs no pixels from the DSP** (single-colour spans) | the DSP sends nine words for each group of 16 pixels. 37 % of the groups have one colour in the recordings of 640×480, 22 % in 320×200; 86 % near the large ship of b12m4mm, where 75 % are like their left neighbour. One word for a stretch and four `move.l` a group would do | about 8 µs for each such group: 27 ms near that ship, 3 ms in the mean at 640×480, 0.4 at 320×200. **Built** |
+| **A loop that runs for each row has to fit in the 68030's cache of 256 bytes**: its largest gain, 38 % (its 3.9) | `fl_lines` spreads what every line needs over 392 bytes, so each line fetches it again: about 10 ms a picture for 456 lines with hardly anything in them. A short way for an empty line, and a count of empty lines from the DSP | 6 to 8 of these 10 ms at 640×480, about half at 320×200. **Built** |
+| Meshes packed tighter: two heights or three parts of a normal in a word (its 3.23f) | a face's corner is a long word for two numbers of 7 bits; meshes that do not fit are sent again in each picture | up to 60 ms in the worst pictures, nothing where all fit. **Not built:** counted again it is 2 ms in the mean and 14 in the battle. Meshes without a line in a part are left out instead |
 | **The screen's address in three bytes can be read half written** (its 3.23h) | written in the vertical blank, which was safe. Since there is sound an interrupt of IPL 5 can hold that up | **built** (`vbl` in `vga.s`): not while the Videl takes it. In some 60 pictures of b12m4mm none came late, so it is a precaution |
 
 What does not:
@@ -325,6 +326,36 @@ What does not:
 - **68030 code made by the DSP, and pairs of colours:** both are for 16 bits a pixel. Here a word is a plane of 16 pixels. 256 colours are decided, and the Videl has no 640 true-colour columns on VGA.
 - **`movem` for long stretches** brought 4 % of the drawing there. Here it only makes sense together with stretches of one colour.
 - **Levels of detail that grow into each other, rocks mixed from forms, a budget of time for the scene, the order by tangents:** they change what is shown, or solve what DOS's own scan already does to the pixel.
+
+### Built and measured
+
+2027-01-02. Every step kept the pixels: 1,314 of 1,315 recorded pictures at 320×200 and 294 of 313 at 640×480 are DOS's, and the others are the same ones with the same few pixels as before. The view alone over all recordings, patched Hatari `77997245…`, VGA, without sound, in ms:
+
+| | 640×480 mean | median | 95 % | most | 320×200 mean | median | 95 % | most |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| before | 174.3 | 92.8 | 518 | 1,621 | 89.7 | 70.1 | 220 | 530 |
+| 1: explosions unpacked once | 170.7 | 88.2 | 517 | 1,487 | 86.7 | 67.7 | 222 | 531 |
+| 2, 3: a short way for empty lines, a word for groups of one colour | 163.2 | 85.3 | 463 | 1,496 | 84.9 | 65.8 | 217 | 532 |
+| 4: a picture's later parts without the meshes that they do not show | **156.1** | 86.2 | **422** | 1,492 | 85.7 | 66.5 | 220 | 538 |
+
+What the game gains from it is in [translation.md](translation.md#speed).
+
+1. **Explosions** (`sprites.s`). `fl_unpacked` keeps up to 160 KB of pictures with a byte for each point (the pictures of one recording are 72 KB at most, those of all 47 together 257); a drawn picture gets one table from its points to those of the source, which all its lines use. In the battle of b12m4mm with sound a drawn picture takes 7.8 ms instead
+   of 12.8, unpacking included; the estimate of 200 out of 264 ms was too high, because most of what is left is the pixels. The view's memory is 1.3 MB instead of 1.1, as that store came and both sizes share the room.
+2. **`fl_lines`** (`fview.s`). What every line needs now fits into the 68030's cache; the rare cases are behind it, and a line with nothing in it goes a short way.
+3. **Groups of one colour** (`flight.asm`, `scan`): 0 and one word, `1024 * n + the colour's place`, stand for n groups. Near the large ship of b12m4mm-ships the lines take 165 ms instead of 328 (picture 105) and 127 instead of 225 (60): more than estimated, since those groups now need four `move.l` and no mask.
+4. **Pictures in parts.** In 640×480, 52 of 313 pictures do not fit into the DSP's memory at once and are made in up to five parts, with every mesh sent for each. From the second part on, those that have no line in it are left out. Pictures in three parts take 395 instead of 475 ms,
+   in four 351 instead of 608, in five 287 instead of 655. What made it difficult is that DOS carries some numbers on from one mesh to the next (it does not clear them), and they decide pixels. So the first part, which sees every mesh, leaves them in a table of two long words a mesh
+   behind the picture's memory, and each mesh of a later part takes them from there. Where one of DOS's limits was reached (bit 22 of `scan`'s answer), nothing is left out.
+   The room that is kept free for meshes follows the last picture's largest mesh; 900 words, as before, where a picture fits in one part beside them.
+
+Some pictures got slower by more than 5 ms. At 640×480 it is 16 of 313: 12 are their recording's first picture, when everything is set up (6 to 10 ms, once a flight), and four have less room for meshes than before, by 8, 13, 51 and 86 ms (b5m4aw 105). At 320×200 it is 16 of 1,315, by 21 ms at most.
+
+**An old mistake came to light.** The DSP's version without sound took memory for a clipped face without asking if there was any. The 900 words that always stayed free had hidden it: no recording had gone wrong. With less room, picture 75 of b5m4aw wrote beyond the end and the
+program stopped. Both versions ask now (`roomy`).
+
+**What is left** in the slowest pictures (b5m4aw 100, b12m4mm): `fl_merge_line`, 363 ms, some 320 cycles for each group of explosions that is brought onto the planes; `fl_copy_turned`'s pixels, 458; the explosions' outlines for the DSP, `fl_outline`, 283. Not tried: the DSP turns the explosions
+and converts them to planes itself, or works on the next picture while the 68030 does the game's logic (with sound it makes music then).
 
 ## Proposed split
 

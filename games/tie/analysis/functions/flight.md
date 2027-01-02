@@ -320,6 +320,9 @@ count runs below 0. They read whatever is in the pool there until the picture's 
 **Reference:** `wayOf`, `spot`, `image`, `copyTurned`, `outline`. **Difference:** DOS keeps account of which part of a line is in the view;
 the reference looks at each point. The same pixels, also the last one that DOS leaves out.
 
+**On the Falcon** (`fl_copy_turned` in `sprites.s`, 2027-01-02) a picture's runs are unpacked once into a store of 160 KB, a byte a point, and stay there. A run ends at the sum of the lengths before it times the size, so a point's way to its source is the same in all lines of a
+picture: one table for each picture drawn serves them all, and the pixels are still DOS's.
+
 ## Target
 
 `0x603EC`. The target too far to be seen well gets a small frame of four upright edges, `0x447F8`, colour 0xCE. None is drawn
@@ -348,6 +351,7 @@ frame), `fview.s` (the DSP and the page) and `flight.asm` (everything from the v
 | A flat picture without lines | shows where its edges are read from: memory that is another picture's | has none | the 318 pixels of `b11m1mw-ships-missiles-mem10`, frame 100. Not repeated: it is what lies in memory by chance |
 | Edges at the same place on a line | in the order in which they were made | the same, but in a picture that is made in parts the first line of a part begins anew | 2 pixels in one of 1,315 frames when all are made in two parts on purpose; none seen otherwise |
 | Points far to the side | 32 bits, and they run over | held at 2²² and 2²³; lengths from 2²³ on halved; x beyond ±32,767 clamped | none in the recordings |
+| What one mesh leaves to the next | DOS does not clear some numbers between two meshes, and they decide pixels | the same. In a picture made in parts, the first part sees every mesh and keeps these numbers in a table for the later ones, which leave out meshes without a line in them | none, also when every picture is made in three parts or more on purpose |
 | `0x6F` single surfaces, the pool of 48 KB, the marks' pool | at the limit a mesh is left out | the same for meshes; the marks' pool is not counted | none in the recordings |
 | A turned picture's points | tables of a line's places, `0x48D88` | the same places as a product | none in the recordings |
 | The last picture's stars | put out one by one from a list | the page has its own list of groups that are not empty | none. But the original does not put out a star on the display's first pixel: an empty entry of its table is 0, too. The port keeps that star (`FL_STUCK`) |
@@ -457,7 +461,7 @@ with `BIG=1`.
 - **The size** comes from `[EB14C]`, `[EB150]` and the window's own numbers. The projection shifts by 9 instead of 8 and has no factor for the height, as the pixels are square.
 - **The cockpit's outline** ([Outline](#outline), `0x62A72`) is 640 columns wide, and some of the cockpits' end at column 641. DOS then writes one pixel at the beginning of the next line. The port stops at the line's end: the stray pixel is its only difference there. Nothing
   puts that pixel right in DOS either until something is drawn over it.
-- **Memory:** lines, covered places and the cockpit's outline are larger; the DSP keeps two ends of the cockpit's holes in one long word (X the covered, Y the open one), and what does not fit makes the picture in up to four parts.
+- **Memory:** lines, covered places and the cockpit's outline are larger; the DSP keeps two ends of the cockpit's holes in one long word (X the covered, Y the open one), and what does not fit makes the picture in parts, ~~up to four~~ up to five in the recordings (corrected 2027-01-02).
 - **Points far to the side** need more than 24 bits before the division: the edges of the near plane are cut in 48.
 - **Stars** end at line 447 in DOS with its window of 64 KB, see [translation.md](../translation.md#resolution).
 - **Two faults of the port** that 320×200 had not shown: an outline's line without a pixel (`bfset` with the width 0 sets 32), and the flag that stars are due, set before the question was sent.

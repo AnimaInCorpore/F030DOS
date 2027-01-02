@@ -161,11 +161,27 @@ FL_SP_MINOR     rs.w    1
 FL_SP_BASE      rs.l    1               ; and where point 0 is
 FL_SP_LENGTH    rs.w    1               ; points of the line, up to the last one that is there
 FL_SP_FIRST     rs.w    1               ; and the first of those
-FL_SP_STEP      rs.l    1               ; 16.16: a pixel of the picture
+FL_SP_WIDE      rs.w    1               ; pixels of a line of the picture, and one
+FL_SP_STRIDE    rs.w    1               ; unpacked: from line to line, or 0: one line at a time,
+FL_SP_ROW       rs.l    1               ; the next one,
+FL_SP_RUNS      rs.l    1               ; and its runs, if it is not there yet
+FL_SP_COLOURS   rs.w    1               ; how many it has
+FL_SP_SOLID     rs.b    1               ; its line has no holes
+FL_SP_PAIRS     rs.b    1               ; fl_pairs is for it
+FL_UNPACKED_TO  rs.l    1               ; the end of fl_unpacked_space
+FL_UNPACKED_N   rs.w    1               ; pictures in it
 FL_SP_DOWN      rs.l    1               ; from line to line in the buffer
 FL_BOX          rs.w    4               ; left, right, top, bottom
 ; fview.s
 FL_LIST_AT      rs.l    1               ; the list of the picture: its end
+FL_EXTENT       rs.w    2               ; the last mesh is between these lines
+FL_STATES       rs.w    1               ; places for the state before a mesh, if there are several parts
+FL_STATE_AT     rs.w    1               ; where they are in the DSP
+FL_NAMES_WAS    rs.w    1               ; the names of the last picture
+FL_SLOT         rs.w    1               ; the meshes get so much of the DSP's memory at least
+FL_LARGEST      rs.w    1               ; the largest mesh of this picture
+FL_FEWER_ON     rs.b    1               ; this part leaves out meshes
+FL_TOO_LARGE    rs.b    1               ; a mesh found no room, though the picture may have
 FL_SINCE        rs.w    1               ; words since the last ping
 FL_ASKED        rs.w    1               ; pings that are not answered yet
 FL_NAME         rs.w    1
@@ -197,6 +213,7 @@ FL_KIND         rs.b    1               ; the last mesh's
 FL_SEND         rs.l    6               ; words for the DSP
 FL_PAGE         rs.l    1
 FL_DRAWN        rs.l    1               ; its groups that are not empty
+FL_HAS          rs.l    2               ; and those of the line that the DSP gives just now
 FL_STARS_AT     rs.l    1
 FL_STARS_DUE    rs.b    1               ; the DSP has them, or will have them
 FL_LATER        rs.b    1               ; the flat pictures come behind all lines
