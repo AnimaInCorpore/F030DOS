@@ -63,16 +63,18 @@ def assemble(name, lines):
     return (OUT / f"{name}.bin").read_bytes()
 
 
-# What is written by hand, in rt/shapes.s and rt/plan.s: functions, and parts from a label to another with what stands there instead.
+# What is written by hand, in rt/shapes.s, rt/plan.s, rt/ground.s and rt/panes.s: functions, and parts from a label to another with what stands there instead.
 # At the end of a loop its last line stays when it puts a6 where the other label expects it.  LEFT: places at the ends
 # where ecx and edx are left as they happen to be; nobody looks at them, but some function may save them (lock.c).
 HAND = {"f58eb8": None, "f59476": None, "f58ab4": ("L58c34", " bra clip_58ab4"), "f58f9e": ("L5911e", " bra clip_58f9e"),
         "L58c34": ("L58e9a", " moveq #0,d7", " bsr shape_rows"), "L5911e": ("L59458", " moveq #1,d7", " bsr shape_rows"),
         "L5c756": ("L5c772", " bsr letter_rows"),
-        "f4874f": ("f",), "f48dfe": ("f",), "f4d211": ("f",), "f6bc17": ("f",)}
+        "f4874f": ("f",), "f48dfe": ("f",), "f4d211": ("f",), "f6bc17": ("f",), "f5aa27": ("f",)}
 # What is added to a function: behind its label, and behind a line of it.  None of it touches a register.
-MORE = {"f14aef": (" bsr shapes_begin", (" bsr f47d28", " sf shapes_map")), "f58f7f": (" clr.w shape_now", None)}
-AGAIN = {"f485be": "R485be"}        # the one written by hand goes on in the translation's for what it does not do itself
+MORE = {"f14aef": (" bsr shapes_begin", (" bsr f47d28", " sf shapes_map")), "f58f7f": (" clr.w shape_now", None),
+        "f67e50": (" bsr ground_file", None), "f6b929": (" bsr ground_file", None),
+        "f5a948": (" bsr mark_fill", None), "f595a9": (" bsr mark_scaled", None), "f5c5eb": (" bsr mark_letter", None)}
+AGAIN = {"f485be": "R485be", "f11448": "R11448"}        # the one written by hand goes on in the translation's for what it does not do itself
 # The heads of loops through the 200 units, where rt/plan.s goes on to the next one that counts, and the labels up to there.
 LOOPS = {0x2A271: (0x2A27C, 0x2A284, 0x2A2A3), 0x2A339: (0x2A344, 0x2A34C, 0x2A36B), 0x46097: (0x460A2, 0x460AA, 0x460C9),
          0x461E9: (0x461F4, 0x461FC, 0x4621B), 0x14F7C: (0x14F87, 0x14F8F), 0x23D37: (0x23D42, 0x23D4A), 0x26EDB: (0x26EE8, 0x26EF0),
@@ -186,9 +188,9 @@ def build(name="pg"):
     t = time.time()
     text = d["text"]
     ext = sorted({l[6:-3] for l in text if l.startswith(" jsr (")})
-    lines = ["        mc68030", "POOL equ 1", f"B equ ${TOP:x}", f"        org ${ORG - 8:x}", " dc.l evtab,last", *text, (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(), (HERE / "rt/plan.s").read_text(),
+    lines = ["        mc68030", "POOL equ 1", f"B equ ${TOP:x}", f"        org ${ORG - 8:x}", " dc.l evtab,last", *text, (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(), (HERE / "rt/plan.s").read_text(), (HERE / "rt/ground.s").read_text(), (HERE / "rt/panes.s").read_text(),
              *(f"{x}:" for x in ext), " illegal", " cnop 0,4", "evtab:", *(f" dc.l {l}" for l, *_ in d["events"]), "pointed:", *(f" dc.l f{v:05x}" for v in d["pointed"]),
-             *(f" dc.l L{v:05x}" for v, _ in d["places"]), *driver_tables(d), "last:", "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " SHAPE_VARS kept,kept_end,-1", "kept:", f" ds.b {KEPT}", "kept_end:"]
+             *(f" dc.l L{v:05x}" for v, _ in d["places"]), *driver_tables(d), " cnop 0,4", "last:", "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " GROUND_VARS 0", " PANE_VARS", " SHAPE_VARS kept,kept_end,-1", "kept:", f" ds.b {KEPT}", "kept_end:", " ds.b GR_BYTES+GR_SPARE"]
     b = assemble(name, lines)
     pickle.dump({k: d[k] for k in ("events", "pointed", "code", "own", "bad", "places", "owner")}, open(OUT / f"{name}.pick", "wb"))
     print(f"{len(d['events'])} events, {len(b)} bytes, {round(time.time() - t, 1)} s")

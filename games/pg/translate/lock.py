@@ -21,6 +21,8 @@ from pcrun import HERE, PC, SP
 
 MUS = pcrun.OUT / "musashi"
 MAIN = 0x12A82
+GROUND = 0x11448
+GROUND_BYTES = 640 * 480 + 8       # ground.s: GR_BYTES + GR_SPARE
 DLL = pcrun.OUT / "lock.dll"
 
 
@@ -30,7 +32,7 @@ def newer(a, *b):
 
 def library():
     made = OUT / "pg.bin"
-    if newer(made, HERE / "rt/rt.s", HERE / "rt/shapes.s", HERE / "rt/plan.s", *(HERE / f"{x}.py" for x in build.SOURCES)):
+    if newer(made, HERE / "rt/rt.s", HERE / "rt/shapes.s", HERE / "rt/plan.s", HERE / "rt/ground.s", HERE / "rt/panes.s", *(HERE / f"{x}.py" for x in build.SOURCES)):
         build.build()
     src = [HERE / "pc/cpu.c", HERE / "pc/hw.c", HERE / "pc/lock.c"]
     objs = []
@@ -54,8 +56,10 @@ class Over(Exception):
 
 class Lock(PC):
     def __init__(self, name="lock", fine=frozenset(), **k):
-        """fine: functions in which every block is an event; True for all.  sound=True: with the shipped SOUND.CFG."""
+        """fine: functions in which every block is an event; True for all.  sound=True: with the shipped SOUND.CFG, and the
+        map's ground is kept (rt/ground.s); without, its translation is compared event by event."""
         self.fine = fine
+        self.ground = bool(k.get("sound"))
         L = library()
         C.c_uint32.in_dll(L, "memtop").value = MEMTOP
         super().__init__(name, lib=L, **k)
@@ -108,6 +112,14 @@ class Lock(PC):
         C.memmove(C.addressof(self.host) + ORG - 8, self.bin, len(self.bin))
         for a, x in build.jumps(self.bin, self.info):
             C.memmove(C.addressof(self.host) + a, x, len(x))
+        if self.ground:
+            self.keep_ground()
+
+    def keep_ground(self):
+        """Memory for the picture, at the end of what the translation has, and no event in the function that uses it."""
+        vhi = ORG - 8 + len(self.bin)
+        C.memmove(C.addressof(self.host) + struct.unpack_from(">I", self.bin, 4)[0] + 4, struct.pack(">I", vhi - GROUND_BYTES & ~3), 4)
+        (C.c_uint8 * 0x80000).in_dll(self.lib, "whole")[GROUND] = 1
 
     def lerr(self):
         return C.string_at(C.addressof((C.c_char * 1024).in_dll(self.lib, "lerr"))).decode("latin-1")

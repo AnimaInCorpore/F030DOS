@@ -200,7 +200,12 @@ static void came_back(u32 v, u32 stay, int n) {
 static u32 mut[4096][3], nmut;                          /* what is read on the way: it gets other values */
 static u32 wmut[4096], nwmut;                           /* what is written: rubbish, or a write of what is there already is not missed */
 static int may_change(u32 a) { return a + 4 <= memtop_l && !(a + 4 > CODE && a < CODE + NCODE) && !iscode[code_v(a)] && !iscode[code_v(a + 1)] && !iscode[code_v(a + 2)] && !iscode[code_v(a + 3)] && !(a + 4 > 0xA0000 && a < 0xB0000); }
+/* rt/panes.s asks whether a picture is the map's before the original has looked at its size, which may be none.  With a picture at a random
+ * address it then reads beyond the memory, where the original only would in the next block, and there the run would be thrown away: so here, too. */
+u32 early_from, early_to, early;
+u32 reads_at;                                           /* rt/ground.s: file_reads.  Other values in a shape have come from a file */
 static void prepare(u32 at) {
+    w32(reads_at, r32(reads_at) + 1);
     remember(); undo(); inside = 0; near = code_l(at); nwas = 0; memset(was, 0, sizeof was);
     s32 d = depth_of[at]; int entry = xkind[at] == 1;
     ra = sp0 - 4 * (rnd() % 64); lowest = ra - 4 * nsave[at];
@@ -275,6 +280,7 @@ static int trial(u32 at) {                              /* 1 one block or more a
         if (!(host_of[to] == pc && (just && k > 1 || k == 3 && to > from))) {            /* or there is no code between the two on the 68030 */
             skip = pc;
             int r = t_run(400000);
+            if (r < 0 && bad == 1 && T(PC) - early_from < early_to - early_from) { early++; return n > 0; }
             if (r < 0) w = lerr; else if (!r) w = "the 68030 does not come to a label";
             else if (T(PC) != (k ? host_of[to] : BACK)) { snprintf(why, sizeof why, "another way: %x", T(PC) == BACK ? RETX : taddr[T(PC) >> 1]); w = why; }
         }

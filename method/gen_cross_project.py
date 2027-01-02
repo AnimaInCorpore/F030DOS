@@ -3265,6 +3265,16 @@ Then its sound: the two Miles drivers of the game translated like the program, t
   a loop head at which registers are still read that the search changes. With the map's lookup done at once for the usual case (three nested functions in the original) the opponent's turn took a quarter less time. PG `translate/rt/plan.s`, `LOOPS` in `build.py`.
 - **Two long routes without a difference did not show a wrong field; the blocks from random states did, in seconds.** One of thirteen such searches looked at the byte beside the one that the original's loop tests. In a real game both are mostly zero together. When hand-written code takes calls
   away that the original makes, the block test must follow the original through them, or it throws each of these runs away and says nothing: count its calls and returns.
+- **Before making a redraw faster, count how much of it changes.** PG draws its whole map for each click and several times for a move. On the reference PC six of nine such drawings made the picture that was there already, and three changed 42 of 117 hexes. So the finished
+  ground is kept with a key for each hex (shape, light, line, flag), and only rectangles around hexes whose key differs are drawn, with all that reaches into them in the original's order. Keep in one record what all cells share, and compare that first. A move went from 4.7 to 3.6 s by this. PG `translate/rt/ground.s`.
+- **Two bits for each square of a picture that is rebuilt and copied as a whole:** it is not the kept background there; it may differ from the screen there. Every writer sets both, restoring the background looks at the first, the copy to the screen at the second. With this, and a cheaper check whether a kept sprite is still the same, a move took 2.2 s.
+  The list of writers must be complete, and a lockstep that compares all memory is what shows one that was forgotten. Take a mark away before reading what it stands for, or an interrupt that draws in between is lost. PG `translate/rt/panes.s`.
+- **A cache that works in the silent test may never work for the player.** "A file was read" stood for "the shapes may be others" and was right. But with sound each move reads its noise from a file, and the whole ground was drawn anew each time; a profile with sound on showed it. Count what throws a cache away, in the
+  settings that people play with, and make the condition as narrow as the facts allow: here, where the file is read to.
+- **Test incremental drawing against the full one, and let only the inputs change at random.** The original's function draws everything, the new one what it takes for changed, both from the same memory, call after call without a fresh start: 250 maps in a minute. Plant errors to see whether the inputs are varied enough, and look at each
+  that is not noticed: one showed that a value one bit away from a special one never came up.
+- **Keys posted to Hatari's window are taken one a blank.** On a busy computer they queue, and a test that looks after a fixed time sees the movement before last. Count the messages and look when as many blanks have passed. A window that gets the focus makes SDL let go of all keys: press the held one (Alt) again before each movement.
+  PG `translate/mouse.py`.
 
 ### A console's programs by way of C
 

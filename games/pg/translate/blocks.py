@@ -282,6 +282,10 @@ def begin(name):
             h = h + 1 & (1 << 14) - 1
         pair[h] = key
     C.c_uint32.in_dll(L, "sp0").value = 0x780000
+    sym = {m[2]: int(m[1], 16) for x in open(OUT / "pg.lst", errors="replace") if (m := re.match(r"([0-9A-F]{8}) (\w+)\s*$", x))}
+    C.c_uint32.in_dll(L, "reads_at").value = sym["file_reads"]
+    C.c_uint32.in_dll(L, "early_from").value = sym["mark_begin"]            # rt/panes.s, from its first function to what comes behind its last
+    C.c_uint32.in_dll(L, "early_to").value = min(x for x in sym.values() if x > sym["pane_box"])
     L.blocks_begin.argtypes = [C.c_uint32]
     L.blocks_begin(TOP - emit.A3L)
     L.blocks.argtypes = [C.POINTER(C.c_uint32), C.c_uint32, C.c_uint32, C.c_uint32, C.c_uint64]
@@ -346,7 +350,7 @@ def part(k, of, most, enough, seed):
     n, lines = run(L, at, most, enough, seed)
     proved, good, tried = ((ty * VMAX).in_dll(L, x) for ty, x in ((C.c_uint8, "proved"), (C.c_uint32, "good"), (C.c_uint32, "tried")))
     passed, went = (C.c_uint32 * VMAX).in_dll(L, "passed"), (C.c_uint32 * VMAX * 2).in_dll(L, "went")
-    pickle.dump({"passed": {v: passed[v] for v in d["labels"] if passed[v]}, "went": {(v, t): went[t][v] for v in d["jumps"] for t in (0, 1) if went[t][v]}, "proved": [v for v in p.info["own"] if proved[v]], "never": [v for v in at if not good[v]], "differ": n, "lines": lines, "segments": C.c_uint64.in_dll(L, "segments").value,
+    pickle.dump({"passed": {v: passed[v] for v in d["labels"] if passed[v]}, "went": {(v, t): went[t][v] for v in d["jumps"] for t in (0, 1) if went[t][v]}, "proved": [v for v in p.info["own"] if proved[v]], "never": [v for v in at if not good[v]], "differ": n, "lines": lines, "segments": C.c_uint64.in_dll(L, "segments").value, "early": C.c_uint32.in_dll(L, "early").value,
                  "runs": sum(tried[v] for v in at), "starts": len(at), "labels": len(d["labels"])}, open(OUT / f"blocks{k}.part", "wb"))
     print(f"part {k}: {len(at)} blocks, {n} differ, {time.time() - t:.0f} s")
 
@@ -368,7 +372,7 @@ def summary(of):
     went = [sum(x["went"].get((v, t), 0) for x in p) for v in pickle.load(open(OUT / "blocks.table", "rb"))["jumps"] for t in (0, 1)]
     print(f"{sum(n >= 50 for n in went)} of {len(went)} ways out of a conditional jump gone fifty times or more, {sum(0 < n < 50 for n in went)} less often, {sum(not n for n in went)} never")
     print(f"{of} of {of} parts; {sum(x['runs'] for x in p)} runs, {sum(x['segments'] for x in p)} pieces compared; {sum(x['differ'] for x in p)} blocks differ; {sum(x['starts'] for x in p)} of {p[0]['labels']} labels begun at, "
-          f"{sum(len(x['never']) for x in p)} of them without a result; {len(proved)} of {len(own)} instructions ({100 * len(proved) / len(own):.1f} %), with the routes {len([v for v in own if v in proved or routes[v]])}")
+          f"{sum(len(x['never']) for x in p)} of them without a result; {sum(x['early'] for x in p)} runs thrown away as panes.s read beyond the memory; {len(proved)} of {len(own)} instructions ({100 * len(proved) / len(own):.1f} %), with the routes {len([v for v in own if v in proved or routes[v]])}")
     return left, [v for v in left if not routes[v]]
 
 
@@ -384,7 +388,7 @@ if __name__ == "__main__":
         n, lines = run(L, at, int(a[2]) if len(a) > 2 else 200, 20, int(a[3]) if len(a) > 3 else 1)
         print(*lines, sep="\n")
         good, tried = ((C.c_uint32 * VMAX).in_dll(L, x) for x in ("good", "tried"))
-        print(n, "differ;", {hex(x): (good[x], tried[x]) for x in at})
+        print(n, "differ;", C.c_uint32.in_dll(L, "early").value, "thrown away in panes.s;", {hex(x): (good[x], tried[x]) for x in at})
     elif a and a[0] == "error":
         errors(*map(int, a[1:]))
     elif a and a[0] == "errors":

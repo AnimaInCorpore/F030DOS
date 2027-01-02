@@ -143,12 +143,22 @@ CLIP    macro
         move.l  d0,SH_SHAPE(a4)
         move.l  a5,a2
         sub.l   a1,a2
-        move.l  -4(a2),SH_PIXELS(a4)
-        move.l  -8(a2),d0
+        move.l  -4(a2),d0
+        move.l  d0,SH_PIXELS(a4)
+        cmp.l   mark_map,d0
+        bne.s   .other\@
+        bsr     mark_shape              ; panes.s
+.other\@ move.l -8(a2),d0
         addq.l  #1,d0
         move.l  d0,SH_WIDE(a4)
         bra     \7
-.whole\@ sub.l  d7,d5
+.whole\@ move.l a5,a0
+        sub.l   a1,a0
+        move.l  -4(a0),d0
+        cmp.l   mark_map,d0
+        bne.s   .not\@
+        bsr     mark_box
+.not\@ sub.l  d7,d5
         move.l  d5,d4                   ; lines - 1
         move.l  a5,a0
         sub.l   a1,a0
@@ -492,13 +502,15 @@ shape_rows:
 ;       (63-n)*2+odd, n bytes           n pixels, 2 to 62; odd: they begin an odd way from the shape's corner
 ;       (64+3)*2+odd                    the end
 ; so that the longs can go to even addresses.  Before it is used the shape is compared with what was kept by a sum over
-; all its bytes: each time, but only once while 0x14AEF draws the map, as nothing writes to a shape then.  What is not a
-; part of the map is kept when it comes for the second time.
+; all its bytes, if the game has read from a file since, and else by one over its first: a shape comes from a file.  That
+; is done each time, but only once while 0x14AEF draws the map.  What is not a part of the map is kept when it comes for
+; the second time.
 KEPT_TABLES equ 8
 KEPT_HEADS equ  256
 KEPT_MOST equ   62                      ; pixels in one piece
 KEPT_ROOM equ   256                     ; more than what a token, the end and an entry need
 KEPT_BYTES equ  $10000                  ; no larger ones
+KEPT_FIRST equ  32                      ; the first bytes: the size and the place are in them
         rsreset
 EN_NEXT rs.l    1
 EN_SHAPE rs.l   1                       ; its host address, 0: not valid any more
@@ -506,6 +518,8 @@ EN_KEY  rs.l    1                       ; the table's number, the bitmap's width
 EN_EPOCH rs.l   1                       ; when it was compared
 EN_BYTES rs.l   1                       ; the shape's bytes
 EN_SUM  rs.l    1
+EN_READS rs.l   1                       ; file_reads then
+EN_HEAD rs.l    1                       ; the sum of its first bytes
 EN_LIST rs.l    1                       ; behind the list's first word, 0: it cannot be kept
 EN_END  rs.l    1                       ; its last word
 EN_SIZE rs.w    0
@@ -594,11 +608,20 @@ shape_find:
         beq.s   .good
         move.l  a0,-(a7)
         move.l  d1,a0
-        move.l  EN_BYTES(a2),d6
+        move.l  file_reads,d3
+        cmp.l   EN_READS(a2),d3
+        bne.s   .all
+        bsr.s   shape_head
+        move.l  (a7)+,a0
+        cmp.l   EN_HEAD(a2),d0
+        beq.s   .same
+        bra.s   .another
+.all    move.l  EN_BYTES(a2),d6
         bsr.s   shape_sum
         move.l  (a7)+,a0
         cmp.l   EN_SUM(a2),d0
         beq.s   .same
+.another
         clr.l   EN_SHAPE(a2)            ; another shape lies there now
         tst.b   shapes_map
         bne.s   .make
@@ -612,6 +635,7 @@ shape_find:
         bra.s   .cannot
 .make   bsr     shape_make
 .same   move.l  shapes_epoch,EN_EPOCH(a2)
+        move.l  file_reads,EN_READS(a2)
 .good   move.l  EN_SHAPE(a2),d1
         tst.l   EN_LIST(a2)
         beq.s   .cannot
@@ -624,6 +648,12 @@ shape_find:
         moveq   #1,d0
         rts
 
+; The sum of the first bytes of the shape a0, whose entry is a2 -> d0.  Changes d6 d7 a0
+shape_head:
+        moveq   #KEPT_FIRST,d6
+        cmp.l   EN_BYTES(a2),d6
+        bls.s   shape_sum
+        move.l  EN_BYTES(a2),d6
 ; The sum of the d6 bytes before a0 -> d0.  Changes d6 d7 a0
 shape_sum:
         sub.l   d6,a0
@@ -970,6 +1000,9 @@ shape_make:
         move.l  a5,a0
         bsr     shape_sum
         move.l  d0,EN_SUM(a2)
+        move.l  a5,a0
+        bsr     shape_head
+        move.l  d0,EN_HEAD(a2)
         lea     SM_SIZE(a7),a7
         movem.l (a7)+,d4-d5/a0-a1/a4-a5
         rts

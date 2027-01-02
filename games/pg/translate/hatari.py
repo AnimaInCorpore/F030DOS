@@ -29,7 +29,7 @@ DEFINES = os.environ.get("DEFINES", "").split()
 os.environ.setdefault("SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "0")     # else whoever types meanwhile types into the game
 PLACE = falcon.ROOT / os.environ.get("PLACE", "build/falcon/test")
 NOTMINE = ("hatari.py", "box86.py", "cycles.py", "lock.py", "route.py", "mouse.py", "compare.py", "blocks.py", "screen.py")
-LOADED = 0x510000                               # where TOS and the loader put the program here
+LOADED = 0x560000                               # where TOS and the loader put the program here
 W, H = 640, 480
 COUNTERS = (("dsp", "opl_host_running", 20), ("events", "opl_dec_overflow", 2), ("lost", "test_lost", 20))      # file, place, bytes
 

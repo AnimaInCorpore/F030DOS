@@ -8,15 +8,15 @@ The ZIP and its floppy images in `assets/` are immutable local reference
 material. The installed game tree belongs under `game/` and is derived from
 those images; generated listings, DOS images and probes belong under `work/`.
 
-## Current status — 2026-12-31
+## Current status — 2027-01-02
 
 **The game is playable on the Falcon in Hatari**, from the credits to the
 desktop: all menus, the scenarios, the map with movement, fights, purchases and
 refitting, the computer's turns, the campaign, saving and loading, in 640×480
 with 256 colours on a VGA monitor or a television, with music and sound effects.
 **It needs 14 MB and has never run on a real Falcon.** It is slow: choosing a unit takes
-1.6 s, moving it 4.7 s and the computer's first turn in Poland 6.0 s, about twice as long as the original on a 386DX/16
-and three times as long as on a 386DX/33 ([figures](analysis/translation.md#speed); both sides emulated, Hatari and 86Box).
+1.2 s, moving it 2.4 s and the computer's first turn in Poland 5.8 s, on average one and a half times as long as the original on a 386DX/16
+and twice as long as on a 386DX/33 ([figures](analysis/translation.md#speed); both sides emulated, Hatari and 86Box).
 
 ```text
 python translate/falcon.py play

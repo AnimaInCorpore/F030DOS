@@ -11563,6 +11563,15 @@
    "sha256": "a52067784a93ab86f70f107369607d09fd1ea204bfd4faaf99844c3d5303c00c"
   },
   {
+   "path": "games/pg/translate/ground.py",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "36939301d5526f02985c095767030fd223e93f6e",
+   "bytes": 20013,
+   "sha256": "c43d7a3a9ca39cbf22cdb1eac0f62137fd83679e0dce70e47a64d54d80963e26"
+  },
+  {
    "path": "games/pg/translate/hatari.py",
    "decision": "candidate",
    "reason": "source/tool/documentation candidate; ownership and license review pending",
@@ -11750,6 +11759,24 @@
    "git_object": "e77393aa715506cd4da41f91ff3ef44806531213",
    "bytes": 17694,
    "sha256": "e1313b4cfaaa6abca021b365de4154e352f4997b5e27de35db40e9d4dbe84b33"
+  },
+  {
+   "path": "games/pg/translate/rt/ground.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4a4bec5d76a3d50a467a350655543cf6efb02035",
+   "bytes": 23365,
+   "sha256": "71643d6d9607dafecd033be1aae1d31a75fb16d9f1576ca21428aa2725d7c255"
+  },
+  {
+   "path": "games/pg/translate/rt/panes.s",
+   "decision": "candidate",
+   "reason": "source/tool/documentation candidate; ownership and license review pending",
+   "git_mode": "100644",
+   "git_object": "4026182427b2dfea733eb72271e9f2a3466ce82b",
+   "bytes": 17115,
+   "sha256": "a209fe1cc55ddfbee7787bb33b1ac8a6e280f251368b283d59451da33e904362"
   },
   {
    "path": "games/pg/translate/rt/plan.s",

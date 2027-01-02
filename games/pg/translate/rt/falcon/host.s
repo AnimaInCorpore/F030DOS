@@ -31,8 +31,9 @@ host_start:
         move.l  (a0)+,heap_end          ; the game's memory ends here, linear
         move.l  (a0)+,shape_low         ; for the map's shapes: shapes.s
         move.l  (a0),shape_high
-        move.l  (a0),shape_at
+        move.l  (a0)+,shape_at
         sne     shapes_on
+        move.l  (a0),ground_mem         ; for the map's ground: ground.s
         lea     B,a5
         lea     B-A3L,a3
         lea     jumps_tab,a0            ; where a function called by its address lies on the PC

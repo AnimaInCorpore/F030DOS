@@ -90,7 +90,7 @@ def make(place=PLACE, defines=()):
     files = FILES + (("test",) if "TEST" in defines else ())
     for org in (ORG, ORG + 0x10000):
         lines = ["        mc68030", f"B equ ${org + TOPOFF:x}", f"A3L equ ${emit.A3L:x}", f"MAINSP equ ${sp:x}", f"MAINEBP equ ${bp:x}", *(f"{x} equ 1" for x in defines),
-                 f"        org ${org:x}", "        jmp host_start", *d["text"], (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(), (HERE / "rt/plan.s").read_text(),
+                 f"        org ${org:x}", "        jmp host_start", *d["text"], (HERE / "rt/rt.s").read_text(), (HERE / "rt/shapes.s").read_text(), (HERE / "rt/plan.s").read_text(), (HERE / "rt/ground.s").read_text(), (HERE / "rt/panes.s").read_text(),
                  *((HERE / f"rt/falcon/{q}.s").read_text() for q in files), *synth, "        cnop 0,4", "pointed:", *(f" dc.l f{v:05x}" for v in d["pointed"]), *jumps(d), *build.driver_tables(d),
                  *space, "rt_es: dc.w 0", "rt_df: dc.b 0", "rt_if: dc.b -1", " cnop 0,4", "last:"]
         out.append(assemble("falcon", lines))

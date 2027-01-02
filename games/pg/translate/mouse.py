@@ -55,14 +55,15 @@ class Play:
                                                  + (f"b VBL > {2700 + k * EVERY} :once :trace :quiet :file {(self.d / f'{k + 1:03d}.ini').as_posix()}\n" if k < n - 1 else ""))
         self.p = subprocess.Popen(falcon.hatari(c, "--parse", str(self.d / "000.ini"), "--sound", "off"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                   env=dict(os.environ, SDL_AUDIODRIVER="dummy", SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0"))
-        self.k, self.h, self.alt = 0, None, 0
+        self.k, self.h, self.alt, self.last, self.taken = 0, None, 0, 0, 0
         user.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
 
     def state(self, skip=1):
         """A snapshot from now on, the next but `skip`: the pointer in pixels, its buttons, the screen."""
-        self.k = max([int(f.suffix[1:]) for f in self.d.glob("mouse.*")], default=0) + 1 + skip
+        self.k = max([int(f.suffix[1:]) for f in self.d.glob("mouse.*")], default=0)
+        self.k = max(self.k, int(self.taken) + 1) + 1 + skip
         f, g = self.d / f"mouse.{self.k:03d}", self.d / f"mouse.{self.k + 1:03d}"
-        end = time.time() + 600                 # the computer may have other things to do
+        end = time.time() + 3600                # the computer may have other things to do
         while not g.exists():                   # then this one is complete
             if time.time() > end or self.p.poll() is not None:
                 raise SystemExit(f"no snapshot {self.k}")
@@ -71,16 +72,22 @@ class Play:
         self.shown = (self.d / f"shown.{self.k:03d}").read_bytes()[::-1]
         return x / 8, y / 8, b
 
+    def post(self, *message):
+        """Hatari takes one key a blank.  On a busy computer they wait, so it is counted when the last will have been taken."""
+        user.PostMessageW(self.h, *message)
+        while (self.d / f"mouse.{self.last + 1:03d}").exists():
+            self.last += 1
+        self.taken = max(self.taken, self.last + 1) + 1 / EVERY
+        time.sleep(.045)
+
     def key(self, scan, code, times=1, extended=1, up=True):
         """code is Windows' own; with Alt held it says so in every message."""
         if not self.h:
             self.h = window(self.p.pid)
         for _ in range(times):
-            user.PostMessageW(self.h, 0x104 if self.alt else 0x100, code, 1 | scan << 16 | extended << 24 | self.alt << 29)
-            time.sleep(.045)
+            self.post(0x104 if self.alt else 0x100, code, 1 | scan << 16 | extended << 24 | self.alt << 29)
             if up:
-                user.PostMessageW(self.h, 0x101, code, 1 | scan << 16 | extended << 24 | 3 << 30)
-                time.sleep(.045)
+                self.post(0x101, code, 1 | scan << 16 | extended << 24 | 3 << 30)
 
     def hold(self, on):
         self.alt = 0
@@ -88,7 +95,8 @@ class Play:
         self.alt = int(on)
 
     def move(self, dx, dy):
-        """In steps of eight pixels."""
+        """In steps of eight pixels.  Alt again each time: when another window gets the focus, SDL lets go of all keys."""
+        self.hold(True)
         self.key(0x4D if dx > 0 else 0x4B, 0x27 if dx > 0 else 0x25, abs(dx))
         self.key(0x50 if dy > 0 else 0x48, 0x28 if dy > 0 else 0x26, abs(dy))
 
@@ -97,6 +105,7 @@ class Play:
             u, v, _ = self.state()
             dx, dy = round((x - u) / 8), round((y - v) / 8)
             if not dx and not dy:
+                self.hold(True)
                 return self.key(0x52, 0x2D)
             self.move(dx, dy)
         raise SystemExit(f"the pointer does not get to {x}, {y}: {u}, {v}")

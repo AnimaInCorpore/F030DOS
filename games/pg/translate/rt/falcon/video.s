@@ -131,6 +131,7 @@ BL_DX   rs.l    1                       ; the screen's
 BL_DY   rs.l    1
 BL_DX1  rs.l    1
 BL_DY1  rs.l    1
+BL_MAP  rs.l    1                       ; 0: it is from the map's bitmap
 BL_SIZE rs.w    0
 
 ; DOS: exports 6 and 7 name a bitmap, 11 a record {bitmap, x0, y0, x1, y1}; all then x0 y0 x1 y1 on the screen.
@@ -220,6 +221,10 @@ to_screen:
         move.l  BL_SY(a2),d0
         muls.l  BL_WIDE(a2),d0
         add.l   BL_SX(a2),d0
+        move.l  #B,d1
+        sub.l   mark_map,d1
+        sub.l   BL_PIX(a2),d1
+        move.l  d1,BL_MAP(a2)
         sub.l   d0,BL_PIX(a2)           ; behind the rectangle's first pixel
         move.l  BL_DX1(a2),d3
         sub.l   BL_DX(a2),d3
@@ -237,15 +242,85 @@ to_screen:
         bmi     .out                    ; an empty rectangle
         tst.l   d1
         bmi     .out
-        move.l  d1,d2                   ; lines - 1
+        tst.l   BL_MAP(a2)
+        beq.s   .map
+.other  bsr.s   .copy
+        bsr     over_map
+.out    lea     BL_SIZE(a7),a7
+        movem.l (a7)+,d0-d5/a2-a4
+        rts
+.copy   move.l  d1,d2                   ; lines - 1
         addq.w  #1,d3                   ; pixels a line
         move.l  BL_PIX(a2),a0
         move.l  BL_WIDE(a2),d6
         movem.l BL_DX(a2),d0-d1
+        move.l  a2,-(a7)
         bsr     blit
-.out    lea     BL_SIZE(a7),a7
-        movem.l (a7)+,d0-d5/a2-a4
+        move.l  (a7)+,a2
         rts
+
+; From the map's bitmap.  All of it: only what is marked (../panes.s), as the screen has the rest
+.map    move.l  BL_DX(a2),d5            ; where its first pixel would be
+        sub.l   BL_SX(a2),d5
+        move.l  BL_DY(a2),d6
+        sub.l   BL_SY(a2),d6
+        move.l  BL_SX(a2),d0
+        or.l    BL_SY(a2),d0
+        bne.s   .part
+        cmp.l   mark_wide,d3
+        bne.s   .part
+        cmp.l   mark_high,d1
+        bne.s   .part
+        cmp.l   map_x,d5
+        bne.s   .moved
+        cmp.l   map_y,d6
+        beq.s   .marked
+.moved  movem.l d5-d6,map_x             ; not where it was before
+        moveq   #31,d0
+        and.l   d5,d0
+        move.l  d0,mark_off
+        bsr     mark_all
+.marked lea     marks+4,a0
+.next   bsr     mark_screen
+        beq.s   .out
+        movem.l a0/a2,-(a7)
+        move.l  BL_WIDE(a2),d6
+        move.l  d1,d4
+        mulu.w  d6,d4
+        add.l   d0,d4
+        move.l  BL_PIX(a2),a0
+        sub.l   d4,a0                   ; behind its first pixel
+        sub.l   d0,d2
+        sub.l   d1,d3
+        exg     d2,d3                   ; lines - 1
+        addq.w  #1,d3                   ; pixels a line
+        add.l   map_x,d0
+        add.l   map_y,d1
+        bsr     blit
+        movem.l (a7)+,a0/a2
+        bra.s   .next
+.part   cmp.l   map_x,d5                ; a part of it to its place is as good as not marked
+        bne     .other
+        cmp.l   map_y,d6
+        bne     .other
+        bsr     .copy
+        bra     .out
+
+; The rectangle at a2 was drawn on the screen, and not from the map: what of it lies on that is marked.  Changes d0-d7 a0
+over_map:
+        tst.l   mark_map
+        beq.s   .out
+        movem.l BL_DX(a2),d6-d7
+        move.l  BL_DX1(a2),d4
+        move.l  BL_DY1(a2),d5
+        move.l  map_x,d0
+        move.l  map_y,d1
+        sub.l   d0,d6
+        sub.l   d1,d7
+        sub.l   d0,d4
+        sub.l   d1,d5
+        bra     mark_over
+.out    rts
 
 ; Each line of the screen takes one of the source's, each pixel one of its pixels: the 65536ths that are passed
 ; over are cut off, as the driver's division does it.
@@ -269,6 +344,7 @@ stretch:
         addq.l  #1,d5
         divu.l  d5,d4                   ; its lines for one of the screen's
         moveq   #0,d5                   ; where in them
+        move.l  BL_DY(a2),-(a7)
         lea     -WIDE(a7),a7            ; a line, stretched
 .line   movem.l d1-d5,-(a7)
         clr.w   d5
@@ -298,6 +374,8 @@ stretch:
         add.l   d4,d5
         dbra    d2,.line
         lea     WIDE(a7),a7
+        move.l  (a7)+,BL_DY(a2)
+        bsr     over_map
 .out    lea     BL_SIZE(a7),a7
         movem.l (a7)+,d0-d5/a2-a4
         rts
@@ -711,6 +789,8 @@ scr_line: ds.w  1
 old_mode: ds.w  1
 screen_new: ds.w 1                      ; something is marked
 drawing: ds.w   1                       ; a copy is at work
+map_x:  dc.l    -10000                  ; where the map is on the screen; not yet
+map_y:  dc.l    -10000
 lines_new: ds.b HIGH                    ; these lines,
         cnop    0,4
 groups_new: ds.b HIGH*GROUPS            ; these groups of 16 pixels

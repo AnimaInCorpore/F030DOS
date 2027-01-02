@@ -21,6 +21,7 @@ u32 plo, phi, vhi;                  /* the translation, its variables behind it 
 u8 tkind[HOST / 2]; u32 taddr[HOST / 2];                /* by address: 1 a function begins, 2 the reference alone, 3 a block, 4 the end of what is written by hand */
 u8 xkind[VMAX], xlen[VMAX]; u32 xneed[VMAX];            /* by vaddr: the same, the instruction's length, registers needed */
 u8 own[VMAX];                       /* instructions that are in the translation */
+u8 whole[VMAX];                     /* a function that is one step: its calls are no events */
 u32 host_of[VMAX];                  /* the address of an event or a block in the translation */
 u8 nocmp[MEMSIZE];                  /* where the translation has jumps in the sound drivers */
 /* DOS: 0x651F3, the sound library's timer interrupt: it calls what is due at 652A0h, on a stack of its own */
@@ -66,13 +67,14 @@ void m68k_write_memory_32(unsigned int a, unsigned int v) { put(a, v >> 24), put
 #ifdef BLOCKS
 u8 ran[HOST / 2];                   /* the 68030 has been there */
 #endif
-static jmp_buf out; static u32 skip; u32 back;
+static jmp_buf out; static u32 skip, deaf, deaf_a7; u32 back;       /* deaf: no events until it comes back to there */
 void lock_hook(unsigned int pc) {
     tcount++; pcs[npcs++] = pc;
 #ifdef BLOCKS
     if (pc < HOST) ran[pc >> 1] = 1;
 #endif
     if (back && pc == back && !bad) longjmp(out, 1);
+    if (deaf && pc == deaf && m68k_get_reg(0, M68K_REG_A7) == deaf_a7 && !bad) { deaf = 0; longjmp(out, 1); }
 #ifdef BLOCKS
     if (pc < HOST && host[pc] >= 0xF0) bad = 5;     /* Musashi passes over some of these */
 #endif
@@ -80,7 +82,7 @@ void lock_hook(unsigned int pc) {
         if (guest(pc) >= 0 && !bad && host[pc] == 0x4E && host[pc + 1] == 0xF9) return;     /* a jump on the way to a function called by its address */
         longjmp(out, 2);
     }
-    if (tkind[pc >> 1] && pc != skip) longjmp(out, 1);
+    if (!deaf && tkind[pc >> 1] && pc != skip) longjmp(out, 1);
     skip = 0;
 }
 void lock_exit(int n) { bad = 5; strayed = 0; longjmp(out, 2); }      /* Musashi meets what the 68030 does not have */
@@ -173,6 +175,26 @@ static int t_run(u64 n) {           /* 1 event, 0 limit, <0 error */
     while (tcount < end) m68k_execute(2000);
     return 0;
 }
+/* both through the whole function at whose entry they are.  1: the reference is at its next event already */
+static int through_it(void) {
+    u32 to = *(u32 *)(mem + R.r[SP]), sp = R.r[SP] + 4, a7 = T(A7), at = pc_at();
+    brkmask = 0;
+    for (u32 n = 0; R.ip != to || R.r[SP] != sp; n++) {
+        int r = pc_run(1);
+        if (r == STOP_ERROR) return lfail("reference: %s", err);
+        if (R.r[SP] < stack_lo + 0x100 && R.r[SP] > AIL_TOP) stack_lo = R.r[SP] - 0x100;
+        if (n == 50000000) return lfail("the reference does not come back from %x", at);
+    }
+    brkmask = brknow;
+    deaf = r32(a7); deaf_a7 = a7 + 4; skip = T(PC);
+    for (int n = 0;; n++) {
+        int r = t_run(3000000);
+        if (r < 0) return -1;
+        if (r == 1) break;
+        if (n == 30) return lfail("the translation does not come back from %x, pc %x", at, T(PC));
+    }
+    return xkind[pc_at()] != 0;
+}
 static int t_next(void) {
     skip = T(PC);
     for (int n = 0;; n++) {
@@ -216,7 +238,7 @@ void lock_start(u32 pc, u32 a3) {
     TS(A6, TOP - R.r[SP] - 4);
     manual_time = 1; dirty_on = 1; dirty_clear(); ntdirty = 0; tgen++; events = 0; ntrail = 0; nested = 0; back = 0; brknow = 1; nests = nest_events = ticked = 0;
     for (int k = 0; k < 3; k++) brk[HANDLER[k]] |= 4;
-    bad = 0; brkmask = 1; lerr[0] = 0; npend = 0;
+    bad = 0; brkmask = 1; lerr[0] = 0; npend = 0; deaf = 0;
     stack_lo = R.r[SP] - 0x100;
 }
 static int one(void) {              /* from this event to the next.  1: the interrupt's part ends here; -1: something differs */
@@ -237,8 +259,14 @@ static int one(void) {              /* from this event to the next.  1: the inte
             if (tkind[T(PC) >> 1] && taddr[T(PC) >> 1] == pc_at()) return 0;
             npend = 0;
         } else if (ref_next() < 0) return -1;
-    } else if (ref_next() < 0) return -1;
+    } else {
+        int r = k == 1 && whole[at] ? through_it() : 0;
+        if (r < 0) return -1;
+        if (!r && ref_next() < 0) return -1;
+        if (r && tkind[T(PC) >> 1]) goto there;
+    }
     if (t_next() < 0) return -1;
+there:
     at = pc_at(); pc = T(PC);
     if (nested) {
         int a = R.ip == end_ip && R.r[SP] == end_sp, b = pc == back;
@@ -285,6 +313,20 @@ int lock_run(u64 n) {               /* 0: went n events; -1: something differs (
     return 0;
 }
 u32 t_reg(int k) { return m68k_get_reg(0, k); }
+/* One call of a whole function from where the reference is, with the same memory on both sides: 0, or -1 (lerr).  need: three bits for each register that somebody reads behind it.  ground.py */
+int lock_call(u32 v, u32 need) {
+    u32 sp = R.r[SP] -= 4, ip = R.ip;
+    *(u32 *)(mem + sp) = ip; R.ip = code_l(v); R.at = v; *(u32 *)(host + hostof(sp) - 3) = __builtin_bswap32(ip);
+    dirty_clear(); ntdirty = 0; tgen++; dirty_on = 1; bad = 0; lerr[0] = 0; brkmask = 0; brknow = 0; manual_time = 1; stack_lo = sp - 0x100;
+    for (int k = 0; k < 8; k++) tset(k, R.r[k]);
+    TS(A6, TOP - sp - 4); TS(A5, TOP); TS(A3, start_a3); TS(A7, 0xF000); w32(0xF000, NBACK); TS(PC, host_of[v]);
+    TS(D6, 0xBAD0BAD1), TS(D7, 0xBAD2BAD3), TS(A0, 0xBAD4BAD5), TS(A1, 0xBAD6BAD7), TS(A2, 0xBAD8BAD9);
+    if (through_it() < 0) return -1;
+    if (T(A3) != start_a3 || T(A5) != TOP) return lfail("a3 or a5 is %x, %x", T(A3), T(A5));
+    if (treg(SP) != R.r[SP]) return lfail("esp is %x in the translation, not %x", treg(SP), R.r[SP]);
+    if (regs_same(need, v, "after") < 0) return -1;
+    return compare();
+}
 #ifdef BLOCKS
 #include "blocks.h"
 #endif
