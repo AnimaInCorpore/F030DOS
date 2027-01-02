@@ -200,7 +200,7 @@ instructions of the original and 2.5 billion bytes compared, more than 200 minut
 **Every block** (`pc/blocks.h`, `blocks.py`). What no player of these ways meets is run all the same. A run begins at any
 label with random registers, flags and stack, in the memory of the Poland map, and goes from label to label; a call comes back
 at once. At each label these have to agree: registers and flags that are still read, the stack pointer, every byte written, the
-registers put away, the port of an `in` or `out`. What need not agree is filled with rubbish, differently on both sides: registers
+registers put away, ebp at calls and returns, the port of an `in` or `out`. What need not agree is filled with rubbish, differently on both sides: registers
 that nobody reads, the stack below its pointer, arguments that are used up.
 
 So that a run also gets behind conditions, the original first goes alone, up to three times, and shows which bytes it reads and
@@ -210,17 +210,17 @@ whatever it writes. Pointers to functions get
 the addresses of real ones. It is counted how often each block is passed and each conditional jump taken and not taken, and a
 label gets more runs until both have come often enough.
 
-22.1 million runs with 303 million comparisons, the drivers' code included, showed no difference (`blocks.py 20000 1000 17`). They reach 103,617 instructions;
-with the ways above it is **105,519 of 106,127 (99.4 %)**. Of 15,580 ways out of a conditional jump 14,790 were gone fifty times or more,
-275 less often and 515 never. Where the code written by hand does not call what the original calls, the original is followed through those calls.
-`panes.s` looks at a picture's address before the original has looked at its size; with a picture at a random address it then reads beyond the memory. Such runs are thrown away, as they are when the original does it, and counted.
-In the long run that was not so yet, and it reported the four functions concerned; they were run again, a thousand runs for each of their blocks, without a difference.
+22.4 million runs with 310 million comparisons, the drivers' code included, showed no difference (`blocks.py 20000 1000 17`). They reach 103,617 instructions;
+with the ways above it is **105,519 of 106,127 (99.4 %)**. Of 15,580 ways out of a conditional jump 14,811 were gone fifty times or more,
+256 less often and 513 never. Where the code written by hand does not call what the original calls, the original is followed through those calls.
+`panes.s` looks at a picture's address before the original has looked at its size; with a picture at a random address it then reads beyond the memory. Such runs are thrown away, as they are when the original does it: 2,100 of them.
 
 **Does it see an error?** `blocks.py errors` turns one bit of the translation at a time. Of 1,200 it noticed
-1,145 in one run and 1,135 in the next, which planted others; of those that looked as if they mattered four more with a hundred times as many runs. The rest but one are of kinds that change nothing the program does: the next instruction overwrites the
-register, that bit of the instruction means nothing, the other condition is always the same there, a variable that nobody reads again. The one is a gap of the test: at a return it compares ebp only where the translator takes it for read by a caller, and does not count
-the caller's own end in the translation, which takes the stack from it. So an ebp that `0x5D19B` puts away wrongly is not seen; all 34 ways pass that function. In earlier runs some did
+1,136 in the last run and 1,145 in another, which planted others; of those that looked as if they mattered four more with a hundred times as many runs. The rest are of kinds that change nothing the program does: the next instruction overwrites the
+register, that bit of the instruction means nothing, the other condition is always the same there, a variable that nobody reads again. In earlier runs some did
 change something, and each showed what the test had not looked at.
+The last of these was an ebp that `0x5D19B` put away wrongly. The test gave each caller the right ebp after a call, as every function gives it back, but did not look whether the function had done so where nobody in the original reads it; the caller's end in the
+translation does, as it takes the stack from it. Now ebp has to be right at each call, each return and each jump to another function, or neither side may have touched it. Of 180 errors planted only in the code that handles ebp 179 are noticed; the other one stores a value more than it should, in a place not yet in use.
 
 That covers what is translated. In `rt/plan.s` 300 errors of a bit were planted in the same way, and each of the 1,392 possible ones in `0x4874F`, whose cases at the map's edges come up seldom. What was not noticed there, with up to
 200 times as many runs, changes nothing either, would need a map of 256 rows or columns, or lets a search stop earlier than it should, and then the translated loop goes on by itself.

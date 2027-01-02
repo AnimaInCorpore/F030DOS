@@ -93,6 +93,9 @@ static void give1(u32 a, u8 v, int which) {             /* which: 1 the PC, 2 th
 static void give(u32 a, int n, u32 v, int which) { for (int k = 0; k < n; k++) give1(a + k, v >> 8 * k, which); }
 static u32 flags_at(void) { return R.cf | R.of << 1 | R.zf << 2 | R.sf << 3; }        /* as the 68030 has them: C V Z N */
 static u32 bytes_of(u32 m) { return (m & 1 ? 0xFF : 0) | (m & 2 ? 0xFF00 : 0) | (m & 4 ? 0xFFFF0000u : 0); }
+/* ebp as it was handed over last, on both sides.  At a call, a return and a jump to another function it is right, or neither side has touched it,
+ * whether the original reads it later or not: came_back() takes that for granted, and a function's end in the translation takes the stack from it. */
+static u32 bp_had, bp_got;
 /* the 68030's registers: what is needed as on the PC, the rest anything; those of `stay` keep what they have, at the start the PC's */
 static void hand(u32 need, u32 fl, u32 stay, int start) {
     for (int k = 0; k < 8; k++) {
@@ -102,6 +105,7 @@ static void hand(u32 need, u32 fl, u32 stay, int start) {
         tset(k, R.r[k] & m | rnd() & ~m);
     }
     TS(SR, T(SR) & 0xFF00 | flags_at() & fl | rnd() & ~fl & 15 | (rnd() & 1) << 4);
+    bp_had = R.r[BP]; bp_got = treg(BP);
 }
 static void scratch(void) { TS(D6, pick()); TS(D7, pick()); TS(A0, rnd()); TS(A1, rnd()); TS(A2, rnd()); }
 
@@ -173,6 +177,7 @@ static const char *agree(u32 at) {
     }
     if ((T(SR) ^ flags_at()) & fl) { snprintf(why, sizeof why, "the flags CVZN are %x, not %x, of %x", T(SR) & 15, flags_at(), fl); return why; }
     if (regs_same(need & 0xFFFFFF, at, "at") < 0) { snprintf(why, sizeof why, "%s", lerr); return why; }
+    if (k != 3 && k != 4 && treg(BP) != R.r[BP] && !(treg(BP) == bp_got && R.r[BP] == bp_had)) { snprintf(why, sizeof why, "ebp is %x %s, not %x", treg(BP), called || k == 2 ? "at a call" : "when it returns", R.r[BP]); return why; }
     return 0;
 }
 /* What the nth call or INT of a run leaves in register k, if anything: the same whether the PC goes alone or not. */

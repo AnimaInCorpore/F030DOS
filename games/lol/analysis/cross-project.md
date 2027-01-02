@@ -3288,6 +3288,8 @@ Then its sound: the two Miles drivers of the game translated like the program, t
   that is not noticed: one showed that a value one bit away from a special one never came up.
 - **Keys posted to Hatari's window are taken one a blank.** On a busy computer they queue, and a test that looks after a fixed time sees the movement before last. Count the messages and look when as many blanks have passed. A window that gets the focus makes SDL let go of all keys: press the held one (Alt) again before each movement.
   PG `translate/mouse.py`.
+- **What a block test takes for granted after a call it has to check at the return.** PG's gave each caller the right frame pointer back, "as every function does", and compared it at a return only where the original's callers read it. A function that put it away wrongly passed, though the translation's own epilogues read it.
+  One planted error that nobody noticed showed it. Write such assumptions down as a rule for both sides; then errors planted only in the code concerned say whether the rule is enough (179 of 180). PG `translate/pc/blocks.h`.
 
 ### A console's programs by way of C
 
