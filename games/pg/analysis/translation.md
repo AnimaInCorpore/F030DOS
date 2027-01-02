@@ -217,8 +217,9 @@ with the ways above it is **105,519 of 106,127 (99.4 %)**. Of 15,580 ways out of
 In the long run that was not so yet, and it reported the four functions concerned; they were run again, a thousand runs for each of their blocks, without a difference.
 
 **Does it see an error?** `blocks.py errors` turns one bit of the translation at a time. Of 1,200 it noticed
-1,145 in the last run, and two more with a hundred times as many runs. The other 53 are of kinds that change nothing the program does: the next instruction overwrites the
-register, that bit of the instruction means nothing, the other condition is always the same there, a variable that nobody reads again. In earlier runs some did
+1,145 in one run and 1,135 in the next, which planted others; of those that looked as if they mattered four more with a hundred times as many runs. The rest but one are of kinds that change nothing the program does: the next instruction overwrites the
+register, that bit of the instruction means nothing, the other condition is always the same there, a variable that nobody reads again. The one is a gap of the test: at a return it compares ebp only where the translator takes it for read by a caller, and does not count
+the caller's own end in the translation, which takes the stack from it. So an ebp that `0x5D19B` puts away wrongly is not seen; all 34 ways pass that function. In earlier runs some did
 change something, and each showed what the test had not looked at.
 
 That covers what is translated. In `rt/plan.s` 300 errors of a bit were planted in the same way, and each of the 1,392 possible ones in `0x4874F`, whose cases at the map's edges come up seldom. What was not noticed there, with up to
@@ -248,8 +249,8 @@ Of 200 errors of a bit planted in `ground.s` and `panes.s` 172 were noticed in 5
 - *Music:* an exact model of the chip plays the original's writes. Each three seconds of that are found in the recording at the same distance, to a hundredth of a second,
   with a likeness of 0.78 to 0.95; at any other place it is 0.00. The rest of the way to 1 is F030OPL2, which does not follow the chip exactly, and the recording.
 - *Effects:* each block is looked for in pieces of 1/15 s. The click, a speech and the sound of a moving unit are there, whole and in step, as often as the game has played them.
-- *Time:* in 13 runs with sound (five of the seven ways above, the clicks of [Speed](#speed) on both monitors, the pictures, the memory, two recordings) none of 271,592 periods of the DSP,
-  70 minutes, came late, and no interrupt of the PC's clock was lost once the game wanted them. The same held for the version before, with the other two ways and with each choice of music and effects.
+- *Time:* in 11 runs with sound (`fight`, `saves`, `monkey1`, `campaign1` and `through`, the clicks of [Speed](#speed) twice on a VGA monitor and once on a television, the pictures, the memory, a recording of `turn`) none of 255,793 periods of the DSP,
+  66 minutes, came late. Of the PC's clock no interrupt was lost once the game wanted them, but for one on the television, 1/256 s in which the game had its interrupts off; the version before had that, too. Earlier versions were also run with each choice of music and effects.
 
 <a name="faults"></a>
 ## Faults found
